@@ -18,7 +18,7 @@
 //   onboarding.state { v, step, done, legacy?, season, nudged }     onboarding.pending(ep?) → bool
 //   onboarding.start(ep) → bool (the talk opened)                  onboarding.update(dt) (the door's line, the staffer)
 //   onboarding.isWaltItem(id) → bool                              onboarding.give() → [item ids] (the gear, once)
-//   onboarding.showCounter(landing): set by main.js (the counter's own show, unwrapped), opened as the talk ends
+//   onboarding.showCounter(landing): set by main.js (the counter's own show, unwrapped); no longer opened as the talk ends (ux round 3)
 //   onboarding.skip() (a co-op guest: never the scene; coop-give.js gives the plain kit instead)
 //   onboarding.sandboxKit() (r5: a Sandbox season is kitted at once, no staff talk: update() calls it; → ids or null)
 //   onboarding.noPfd → bool: no life jacket to wear afloat (none owned and no canoe lent yet: canoe.noPfd, main.js)
@@ -218,7 +218,9 @@ export class Onboarding {
     const shop = this.t.outfitter && this.t.outfitter.shop;
     const keeper = shop && typeof shop.keeperName === 'function' ? shop.keeperName(ep) : null;
     const P = this.permits(), grant = !!(P && typeof P.grant === 'function');
-    const close = () => { this.finish(ep, grant); return { end: true, after: () => this.openCounter(landing) }; };
+    // (ux round 3: the talk just ends. The counter's paper (the permit calendar, the truck, the bunk) used to open as it
+    // did, over the shelves the player had just been sent to; E at the counter opens it when it's wanted)
+    const close = () => { this.finish(ep, grant); return { end: true }; };
     // (the start round: then the keeper's first night out, the way pencilled on your map and a small job with it: starter.js)
     const st = this.t.starter, by = keeper || 'The keeper';
     const next = st && typeof st.available === 'function' && st.available(ep) ? () => st.talk(ep, close, { by }) : close;

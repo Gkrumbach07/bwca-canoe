@@ -239,6 +239,7 @@ async function main() {
   // and rivers are graded (scripts/water-grade.mjs, applied to each tile in the worker by water-levels.js; levelAt is
   // bilinear in grid.js and water.js): the canoe pitches with the water's own slope as well, so it noses down a rapids.
   chase.seeHull(canoe, scene);
+  chase.seeSelf(canoe); // (ux round 3: your own figure near the lens seen through, camera.js SELF_SEE)
   const p2b = { pitch: 0, lid: canoe.lid || canoe.hull.children.find((c) => c.isMesh && c.material && c.material.colorWrite === false) };
   p2b.afterPlayer = (dt) => {
     if (p2b.lid) p2b.lid.visible = player.mode !== 'carry';
@@ -1223,6 +1224,8 @@ async function main() {
     story.attach({ profile, day, trip }); // (k1a: the v2 story stamps facts by the clock and the trip; v1 reads only profile)
     onboarding.attach({ outfitter, profile, inventory, talk, hud, day, story, npcs, sheets, player, permits: () => (window.__game && window.__game.permits) || null });
     walt.attach({ trip, camp, inventory, hud, veil, day, story, world, player });
+    hud.holdNotes = () => walt.quiet; // (ux round 3: the morning after night one, the notebook alone on the screen a while)
+    window.__game.walt = walt;
     const showC = outfitter.show.bind(outfitter);
     onboarding.showCounter = (l) => showC(l, 'counter');
     outfitter.show = (landing, tab = null, focus = null) => {

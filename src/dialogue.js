@@ -259,7 +259,9 @@ export class Dialogue {
   choose(i) {
     const c = this.convo; if (!c || c.wait || !c.node) return false;
     const ch = (c.node.choices || [])[i]; if (!ch) return false;
-    c.you = ch.text;
+    // (ux round 3: a "…" taken to keep listening is not something you said: nothing printed back above their next line)
+    c.you = /^\s*(…|\.\.\.)\s*$/.test(String(ch.text || '')) ? null : ch.text;
+    c.answered = true;
     let r = null;
     // st-t (campaign-design §5.2): pick: 'lake' asks for a lake on the map first (story.ui.pickLake, the canary trap):
     // go(answer) with { lake, name } or null; show: [{ id, label }] lists the things you could show, go(thing) for the
@@ -304,14 +306,14 @@ export class Dialogue {
     const c = this.convo; if (!c) return;
     const n = c.node || {}, list = n.choices || [];
     const opts = list.map((o, i) => `<li class="opt${o.kind ? ` ${o.kind}` : ''}${o.dim ? ' dim' : ''}" data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o.text)}</span>${o.kind === 'task' ? '<em>a task</em>' : o.kind === 'counter' ? '<em>the counter</em>' : o.tag ? `<em>${esc(o.tag)}</em>` : ''}</li>`).join('');
-    const L = c.last && !c.you ? c.last : null; // fb4 D: what they said to you last time, until you answer
+    const L = c.last && !c.you && !c.answered ? c.last : null; // fb4 D: what they said to you last time, until you answer
     const role = n.by ? n.byRole || '' : c.role; // (r3 replay: a line said by someone else, the keeper in the staffer's talk, never takes the staffer's role)
     this.panel.innerHTML = `<div class="head"><span class="name">${esc(n.by || c.name || c.speaker.name)}</span>${role ? `<span class="role">${esc(role)}</span>` : ''}</div>`
       + (L ? `<div class="last"><span class="when">Last time · ${esc(this.whenWords(L.at))}</span>${L.you ? `<span class="you-then">You: ${esc(quote(L.you))}</span>` : ''}<span class="then">${esc(quote(L.say))}</span></div>` : '')
       + (c.you ? `<div class="you">${esc(quote(c.you))}</div>` : '')
       + `<div class="say${c.wait ? ' wait' : ''}">${esc(c.wait ? '…' : n.plain ? n.say : quote(n.say || '…'))}</div>`
       + (list.length ? `<ol class="opts">${opts}</ol>` : '')
-      + `<div class="foot">${list.length > 1 ? `<kbd>1</kbd>–<kbd>${list.length}</kbd>` : '<kbd>1</kbd>'} or click &nbsp;·&nbsp; <kbd>Esc</kbd> to leave</div>`;
+      + `<div class="foot">${list.length > 1 ? `<kbd>1</kbd>–<kbd>${list.length}</kbd> or click` : '<kbd>E</kbd> or click to go on'} &nbsp;·&nbsp; <kbd>Esc</kbd> to leave</div>`; // (ux round 3: one choice says E, which takes it)
     document.body.style.setProperty('--talk-h', `${Math.ceil(this.panel.getBoundingClientRect().height || 240)}px`);
   }
 

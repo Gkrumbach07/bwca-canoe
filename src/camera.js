@@ -142,6 +142,34 @@ float seeBayer( vec2 p ) {
     },
   });
 }
+// ux round 3 (the UX pass 2026-11-13: "the first view is the back of your head"; "your own head in the aisles"): in
+// third person on foot, a chase pulled in close (a store's door, an aisle, under a ceiling) had your hat and shoulders
+// in the middle of the screen, over the counter or the shelf you walked to. Now your own figure draws with a copy of its
+// material dithered out (SEE's 4 x 4 screen door) where it lies within SELF_SEE.near m of the lens, fading back in by
+// SELF_SEE.far, never quite gone (SELF_SEE.ghost): out in the open the chase is 3.4 m back and nothing changes; pulled in
+// to a metre the hat and head go to a ghost and the room shows through. Shadows, the water's mirror and first person
+// (strength 0: you see your hands and the paddle) are as they were.
+export const SELF_SEE = { near: 0.95, far: 1.9, ghost: 0.85 };
+const SELF_U = { uSelfSee: { value: 0 }, uSelfSeeR: { value: new THREE.Vector2(SELF_SEE.near, SELF_SEE.far) } };
+function selfSeeMaterial(from) {
+  return makeLookMaterial({ vertexColors: from.vertexColors, color: from.color }, {
+    wrap: from.userData && from.userData.look ? from.userData.look.wrap : 0, name: 'look-solid-self',
+    compile: (shader) => {
+      Object.assign(shader.uniforms, SELF_U);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeeW;').replace('#include <project_vertex>', '#include <project_vertex>' + seeVert);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uSelfSee;
+uniform vec2 uSelfSeeR;
+varying vec3 vSeeW;
+float selfBayer( vec2 p ) {
+  ivec2 q = ivec2( mod( floor( p ), 4.0 ) );
+  float b[16] = float[16]( 0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0 );
+  return ( b[ q.x + q.y * 4 ] + 0.5 ) / 16.0;
+}`).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if ( uSelfSee > 0.0 && uSelfSee * ( 1.0 - smoothstep( uSelfSeeR.x, uSelfSeeR.y, length( vSeeW - cameraPosition ) ) ) > selfBayer( gl_FragCoord.xy ) ) discard;`);
+    },
+  });
+}
 const _seg = { ax: 0, ay: 0, az: 0, dx: 0, dy: 0, dz: 0, L: 0 };
 // the first t in [0, 1] where the 2D segment enters a circle of radius r round (cx, cz), or Infinity (inside at the
 // start counts as 0)
@@ -463,6 +491,19 @@ export class ChaseCamera {
     if (scene) scene.add(warm);
   }
 
+  // ux round 3: your own figure (the body and the hat) draws with its see-through copy from now on (SELF_SEE); it is in
+  // the scene from the start, so the compile behind the title card makes its programs
+  seeSelf(canoe) {
+    const fig = canoe && canoe.figure;
+    if (!fig || !fig.group) return;
+    const meshes = [];
+    fig.group.traverse((o) => { if ((o.isMesh || o.isSkinnedMesh) && o.material && o.material.colorWrite !== false && !o.material.userData.self) meshes.push(o); });
+    if (fig.hat && !meshes.includes(fig.hat)) meshes.push(fig.hat);
+    const made = new Map();
+    for (const m of meshes) { const base = m.material; if (!made.has(base)) { const see = selfSeeMaterial(base); see.userData.self = true; made.set(base, see); } m.material = made.get(base); }
+    this.selfSee = { meshes };
+  }
+
   // p2 B: the first-person carry view, each frame (update): the look tipped down the trail as the carry starts in first
   // person, the bow lifted, the near hull seen through; all of it off in third person or once the canoe is down
   carryView(player, first, carry) {
@@ -535,6 +576,7 @@ export class ChaseCamera {
     const P = this.pos, L = this.look; // fb3 join: never left poisoned (heal)
     if (!Number.isFinite(P.x + P.y + P.z + L.x + L.y + L.z + this.viewYaw + this.viewPitch + this.forwardYaw + this.pullV)) this.heal(player);
     this.seeStrength = 0; // (fb2 E: on again below, in third person behind the walker or the canoe)
+    SELF_U.uSelfSee.value = 0; // (ux round 3: on again below, in third person on foot)
     // the mouse is let go whenever the chase no longer wants it (a panel, a card), a shot from elsewhere too (the co-op's
     // Give money panel, a conversation outside a store: dialogue.js overShoulder sets focus, and this came after its return)
     // (asked of this frame's view: the frame after V from the eyes on foot, footLook is still last frame's false, and a
@@ -666,6 +708,7 @@ export class ChaseCamera {
     this.seeStrength = SEE_STRENGTH;
     SEE.uSeeA.value.copy(this.camera.position);
     SEE.uSeeB.value.set(tx, onFoot ? ty - 0.4 : ty + 0.2, tz);
+    SELF_U.uSelfSee.value = onFoot ? SELF_SEE.ghost : 0; // (ux round 3: your own figure near the lens, seen through)
   }
 
   // The camera along the line from the pivot to where the chase would put it, held short of anything solid (sightLine:

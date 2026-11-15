@@ -178,7 +178,7 @@ try {
     const P = await openGame(`season ${ep}`);
     const s = await newSeason(P, ep);
     const told = s.said.some((l) => /First night out\?/.test(l));
-    result(`2 ${ep}: the keeper suggests the first night out; the way pencilled; the notice held, three days`, told && s.offered[ep] != null && s.task && s.task.status === 'open' && s.task.from === ep && s.task.due === s.task.today + 3 && s.notes.length === 1 && s.notes[0].way > 2 && s.bookNotes === 1 && s.hudNotes === 1 && s.ring === 1 && !s.talking && s.open, s);
+    result(`2 ${ep}: the keeper suggests the first night out; the way pencilled; the notice held, three days; the counter's paper not opened`, told && s.offered[ep] != null && s.task && s.task.status === 'open' && s.task.from === ep && s.task.due === s.task.today + 3 && s.notes.length === 1 && s.notes[0].way > 2 && s.bookNotes === 1 && s.hudNotes === 1 && s.ring === 1 && !s.talking && !s.open, s); // (ux round 3: the counter's paper no longer opens as the talk ends)
     result(`2 ${ep}: the season's own sky, kind over the first days`, s.gentle && s.gentle.to - s.gentle.from === 72 && s.seed !== 23, { gentle: s.gentle, seed: s.seed });
     if (SHOTS) { await P.evaluate(() => { const g = window.__game; if (g.outfitter.open) g.outfitter.hide(); g.hud.openMap && g.hud.openMap(); window.__r2.step(5); }); await shot(P, `r2-map-${ep}`); }
     const again = await P.evaluate(() => { const g = window.__game, v = (g.npcs.roster(g.profile.home) || []).find((q) => q.keeper); return v ? g.npcs.kChoices(v).map((c) => c.text) : null; });

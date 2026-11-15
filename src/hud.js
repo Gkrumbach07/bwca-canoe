@@ -811,6 +811,9 @@ export class Hud {
     const box = this.el.lines;
     if (!box || !text) return;
     if (this.settings && !this.settings.showLines) return;
+    // (ux round 3: a moment that has the screen to itself, the morning after night one: the note waits, and the last two
+    // waiting are said once it is over; main.js sets holdNotes)
+    if (typeof this.holdNotes === 'function' && this.holdNotes()) { const h = this._held || (this._held = []); if (!h.some((x) => x[0] === text)) h.push([text, seconds]); if (h.length > 3) h.shift(); return; }
     // (fb4 join: the same words said twice at once, by a verb and the book that ran it, are one line held longer)
     const same = [...box.children].find((c) => c.textContent === text && !c._gone);
     if (same) { clearTimeout(same._timer); same._timer = setTimeout(() => this.dropLine(same), seconds * 1000); return; }
@@ -843,6 +846,7 @@ export class Hud {
   // ctx: { player, geo, day, wind, fishing, energy, tasks, outfitter, stats, fps, shell, trip }
   update(ctx) {
     this.ctx = ctx;
+    if (this._held && this._held.length && !(typeof this.holdNotes === 'function' && this.holdNotes())) { const h = this._held.slice(-2); this._held = null; for (const [t, s] of h) this.note(t, s); } // (ux round 3)
     const { player, settings } = { player: ctx.player, settings: this.settings };
     this.player = player;
     if (this.overviewAt >= 0) { const now = performance.now(); if (!this.overviewAt) this.overviewAt = now + 5000; else if (now > this.overviewAt) this.loadOverview(); } // round A join

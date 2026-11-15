@@ -25,6 +25,7 @@ const CARRY_R = 200; // m: a thing of Walt's set down this near (at camp, the ca
 
 const NIGHT_HOURS = 4;     // a sleep this long or more, waking before noon, is a night (a nap is logged as 'nap' anyway)
 const CARD_HOLD = 7;       // seconds the reading card holds at dark
+const QUIET_FOR = 25;      // ux round 3: real seconds of the morning after night one that the notebook has the screen to itself
 const MOMENT_FOR = 120;    // real seconds after the card that the reading moment may still come up
 
 // the notebook's icon in the book's grids: a small cloth-bound book, a pencil in its spine
@@ -125,9 +126,19 @@ export class Walt {
       return this.cut.play().then((r) => {
         if (hud && typeof hud.closePaper === 'function') hud.closePaper('nightone');
         if (s && typeof s.setMeta === 'function') s.setMeta({ nightOneSeen: true });
-        this.cutNight.done = r; return r;
+        this.cutNight.done = r; this.cutNight.end = performance.now(); return r;
       });
     });
+  }
+  // ux round 3 (the UX pass: "the first morning: the notebook is the smallest thing on screen"): while night one plays and
+  // for QUIET_FOR seconds of the morning after it (until the book is opened), the plain notes wait (hud.holdNotes, main.js):
+  // the rain in the pack, the night's rest, the bugs come after, and "The notebook is in your book: I" is alone
+  get quiet() {
+    const c = this.cutNight;
+    if (!c) return false;
+    if (this.cut && this.cut.active) return true;
+    if (!c.end) return false;
+    return !(this.t.book && this.t.book.opened) && performance.now() - c.end < QUIET_FOR * 1000;
   }
   get found() { const s = this.t.story; return !!(s && s.state && s.state.notebook && s.state.notebook.found); }
   get paperOpen() { return !!(this.el && this.el.classList.contains('show')); }

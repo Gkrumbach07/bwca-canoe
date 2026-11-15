@@ -188,6 +188,10 @@ body > #hint kbd { display: inline-block; min-width: 24px; box-sizing: border-bo
 #energy .when { position: absolute; left: 374px; top: -6px; display: flex; align-items: baseline; gap: 7px; white-space: nowrap; font-size: 15px; font-variant-numeric: tabular-nums; }
 #energy .when .dot { color: var(--cream-50); }
 #energy .when .day { color: var(--cream-72); font-size: 11.5px; }
+/* ux round 3 (the UX pass: "the clock and date at the top left are cream on whatever is behind them; over a summer sky or
+   the store's sign they almost vanish"): a soft deep wash behind them, feathered like the talk's, and a firmer shadow */
+#energy .when { padding: 5px 14px 6px; margin: -5px 0 0 -14px; border-radius: 14px; background: radial-gradient(ellipse 85% 95% at 50% 55%, rgba(14, 27, 34, .5), rgba(14, 27, 34, .28) 55%, rgba(14, 27, 34, 0) 100%); text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 0 6px rgba(0, 0, 0, .35); }
+#energy .when .day { color: rgba(243, 236, 221, .86); }
 #energy.nobar .ebar { display: none; }
 #energy.nobar .when { left: 0; top: 0; }
 #energy .chunk, #strip .chunk { transition: left .5s ease-out, width .5s ease-out; }
