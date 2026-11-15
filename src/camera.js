@@ -149,7 +149,7 @@ float seeBayer( vec2 p ) {
 // SELF_SEE.far, never quite gone (SELF_SEE.ghost): out in the open the chase is 3.4 m back and nothing changes; pulled in
 // to a metre the hat and head go to a ghost and the room shows through. Shadows, the water's mirror and first person
 // (strength 0: you see your hands and the paddle) are as they were.
-export const SELF_SEE = { near: 0.95, far: 1.9, ghost: 0.85 };
+export const SELF_SEE = { near: 0.95, far: 1.9, ghost: 0.75 };
 const SELF_U = { uSelfSee: { value: 0 }, uSelfSeeR: { value: new THREE.Vector2(SELF_SEE.near, SELF_SEE.far) } };
 function selfSeeMaterial(from) {
   return makeLookMaterial({ vertexColors: from.vertexColors, color: from.color }, {
