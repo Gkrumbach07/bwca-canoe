@@ -105,7 +105,6 @@ const SAVE_KEY = 'bwca-canoe-trip';
 const WAKE_BUNK = 7;             // the hour you wake after a bunk night
 const EVAC_FADE = 1.4;           // seconds of fade before the move (the old evacuation, without a trip core)
 const REACH = 1.6;               // metres from the walker to a store hotspot's box (its nearest side) within which E opens it
-const DOOR_R = 3;                // metres from the door, outside, within which the door says it is open
 const VISIT_FAR = 90;            // metres from the store and its dock (distTo) at which a visit is over (a ride, a teleport, a walk away)
 const ARRIVAL_WAIT = 20;         // game seconds an arrival waits for the landing's store to be built before it gives up
 const ARRIVAL_FAR = 250;         // metres from the landing (distTo) within which an arrival still goes in (a teleport finds water up to 120 m out)
@@ -676,7 +675,8 @@ export class Outfitter {
     const v = this.visit;
     if (v && !this.open && !this.shelfOpen && !this.bunking && p.onFoot) {
       if (v.inside) { const h = this.pointer ? null : this.aimed; p.prompt = h ? { key: 'E', text: `Open · ${esc(h.target.label)}` } : null; } // with the pointer, its label under the crosshair says it
-      else if (v.L && v.L.door && Math.hypot(v.L.door.x - p.x, v.L.door.z - p.z) < DOOR_R && !(p.prompt && /kbd/.test(p.prompt.text || ''))) p.prompt = { key: null, text: `${esc(v.landing.name)} · the door is open` };
+      // (ux round 3: no "… · the door is open" line by the door: it said again what the arrival note says, in a second
+      // typeface, with nothing to press)
     }
   }
 
