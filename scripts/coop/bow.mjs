@@ -160,6 +160,11 @@ try {
   // 7 it hits a friend as a thrown thing does
   const hit = await B.evaluate(async () => { const g = window.__game, T = g.throwing, r = [...g.coop.remotes.values()][0], p = g.player, V = g.THREE.Vector3; const y = p.groundAt(r.person.x, r.person.z) + 1.1, dx = r.person.x - p.x, dz = r.person.z - p.z, d = Math.hypot(dx, dz) || 1; let sent = null; const s = g.coop.send.bind(g.coop); g.coop.send = (m) => { if (m.t === 'hit') sent = m; return s(m); }; T.shoot('arrow', 0.03, new V(r.person.x - dx / d * 2.5, y, r.person.z - dz / d * 2.5), new V(dx / d * 40, 0, dz / d * 40)); await new Promise((q) => setTimeout(q, 800)); g.coop.send = s; return sent; });
   result('7 it hits a friend', !!hit, { hit });
+  // blood a friend's arrow drew, and the rack a friend made, are there for both
+  const put = await B.evaluate(() => { const g = window.__game, p = g.player, inv = g.inventory; for (let i = 0; i < 6; i++) g.sign.drip({ id: 'rig:deer', kind: 'deer', x: p.x + 1 + i, z: p.z }, 1, 0.06); const c = inv.addContainer('rack', 'ground', { x: p.x + 2, z: p.z + 1, heading: 0, left: true }, { quiet: true }); inv.put(c, 'fillet:game', { quiet: true }); inv.emit('containers'); inv.emit('ground'); return { n: g.sign.trails.get('blood:rig:deer').m.length, rack: c.id }; });
+  await sleep(5000);
+  const got = await A.evaluate(() => { const g = window.__game, t = g.sign.trails.get('blood:rig:deer'); return { n: t ? t.m.length : 0, smoke: g.smoke.stats() }; });
+  result('9 a friend sees the blood, and the rack with the meat on it', put.n > 0 && got.n === put.n && got.smoke.drawn === 1 && got.smoke.hung[0] === 1, { put, got });
   const warn = await Promise.all([A, B].map((pg) => pg.evaluate(() => { const g = window.__game; return { bow: !!g.bow.warned, thr: !!g.throwing.warned }; })));
   result('8 nothing warned', warn.every((w) => !w.bow && !w.thr), { warn });
 } catch (e) { log('ERROR', e.stack); process.exitCode = 1; } finally { for (const b of browsers) await b.close().catch(() => {}); }

@@ -102,7 +102,9 @@ export class Sign {
     const h = this.critters.lastHit; if (!h || h.b !== b || !b.point || h.a.hp <= 0 || !this.critters.list.includes(h.a)) return;
     const w = this.wounds.get(h.a) || { rate: 0, left: 0, x: h.a.x, z: h.a.z, t: 0, run: 0, tr: null }; w.left += h.E * 0.9; w.rate = w.left / 25; h.a.wound = true; this.wounds.set(h.a, w); this.drip(h.a, w, 0.07); this.drip(h.a, w, 0.05);
   }
-  drip(a, w, s) { const id = `blood:${a.id}`; let tr = this.trails.get(id); if (!tr) this.trails.set(id, tr = { id, kind: a.kind, m: [], r: rng(seedOf(id)), own: true, blood: true }); tr.seen = this.t; if (this.world.shoreAt(a.x, a.z) < 0.1) return; const m = this.mark(tr, a.x + (tr.r() - 0.5) * 0.25, a.z + (tr.r() - 0.5) * 0.25, tr.r() * 6.28, 4, s * (0.7 + 0.6 * tr.r()), 0.95, [0.5, 0.035, 0.03]); this.dirty = true; if (this.coop && this.coop.live) (this.out || (this.out = [])).push([a.id, a.kind, +m.x.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(1), +m.s.toFixed(3)]); }
+  // the marks multiply what they lie on: on dark ground red has to lift it, or blood is only a shadow
+  red(x, z) { const g = this.under(x, z); return g && g.on === 'snow' ? [0.62, 0.05, 0.045] : [2.1, 0.13, 0.1]; }
+  drip(a, w, s) { const id = `blood:${a.id}`; let tr = this.trails.get(id); if (!tr) this.trails.set(id, tr = { id, kind: a.kind, m: [], r: rng(seedOf(id)), own: true, blood: true }); tr.seen = this.t; if (this.world.shoreAt(a.x, a.z) < 0.1) return; const m = this.mark(tr, a.x + (tr.r() - 0.5) * 0.25, a.z + (tr.r() - 0.5) * 0.25, tr.r() * 6.28, 4, s * (0.7 + 0.6 * tr.r()), 0.95, this.red(a.x, a.z)); this.dirty = true; if (this.coop && this.coop.live) (this.out || (this.out = [])).push([a.id, a.kind, +m.x.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(1), +m.s.toFixed(3)]); }
   bleed(dt) {
     for (const [a, w] of this.wounds) {
       if (!this.critters.list.includes(a)) { this.wounds.delete(a); continue; }
@@ -113,7 +115,7 @@ export class Sign {
     if (this.out && this.out.length && (this.outT = (this.outT || 0) - dt) <= 0) { this.outT = 1; this.coop.send({ t: 'sgn', m: this.out.splice(0, 40) }); }
   }
   // a friend's animal bleeds: the same marks here
-  told(q) { if (!Array.isArray(q.m)) return; for (const e of q.m.slice(0, 40)) { if (!Array.isArray(e) || !FEET[e[1]] || !e.slice(2, 6).every(Number.isFinite)) continue; const id = `blood:${e[0]}`; let tr = this.trails.get(id); if (!tr) this.trails.set(id, tr = { id, kind: e[1], m: [], r: rng(1), blood: true }); tr.seen = this.t; this.mark(tr, e[2], e[3], e[4], 4, clamp(e[5], 0.02, 0.2), 0.95, [0.5, 0.035, 0.03]); } this.dirty = true; }
+  told(q) { if (!Array.isArray(q.m)) return; for (const e of q.m.slice(0, 40)) { if (!Array.isArray(e) || !FEET[e[1]] || !e.slice(2, 6).every(Number.isFinite)) continue; const id = `blood:${e[0]}`; let tr = this.trails.get(id); if (!tr) this.trails.set(id, tr = { id, kind: e[1], m: [], r: rng(1), blood: true }); tr.seen = this.t; this.mark(tr, e[2], e[3], e[4], 4, clamp(e[5], 0.02, 0.2), 0.95, this.red(e[2], e[3])); } this.dirty = true; }
 
   // --- the dot on one: what made it ---------------------------------------------------------------------------------------------------
   targets(near) {
