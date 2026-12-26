@@ -62,8 +62,8 @@ const T = {
   skyLift: [0, 0.6, 1.0, 0.9, 0.5, 0.1], // how much higher the warm bands reach looking toward the sun (sky.js)
   skySun: [0x000000, 0x5a3a48, 0xff9858, 0xffd080, 0xffe4b4, 0xfff2cc],
   ground: [0x0d1210, 0x1e241e, 0x5e5a4a, 0x80765a, 0x8e9a7e, 0x9aa58a],
-  cloudTop: [0x1f2634, 0x2e3648, 0xffb080, 0xffd4a4, 0xfcead0, 0xfcf2d8],
-  cloudBase: [0x101522, 0x1c2434, 0x7c6a6c, 0x9c9a9c, 0xb0b2b0, 0xb6b4a8],
+  cloudTop: [0x1f2634, 0x2e3648, 0xffb080, 0xffd4a4, 0xfce6c0, 0xfdeec8],
+  cloudBase: [0x101522, 0x1c2434, 0x7c6a6c, 0xa89a92, 0xc2b69c, 0xc8ba98],
   moonInt: [0.3, 0.22, 0.08, 0, 0, 0],
   stars: [1, 0.6, 0.05, 0, 0, 0],
   // the grade (post.js), in display values after the tone map: exposure, saturation, and a five-point curve
@@ -153,6 +153,7 @@ export class DayCycle {
   constructor(targets, place = { lat: 47.94, lon: -91.46 }, start = null) {
     this.t = targets;
     this.place = place;
+    buildTables(); // the map's scale is known now: on the third-size map the air is thicker, so its far shores still step back
     const now = new Date();
     this.year = start?.year ?? now.getFullYear();
     this.doy = start?.doy ?? Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);

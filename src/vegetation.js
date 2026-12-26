@@ -308,7 +308,7 @@ function whitePine(rng, v) {
 // a spire on top; bark on the lower branches (the upper ones are needle sprays crossed on their twig).
 function spruce(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 12.5 * P.size, bark = vary(0x55463a, rng), cols = crownColors(0xa8bf6e, 0x7f9c62, rng);
+  const h = 12.5 * P.size, bark = vary(0x38463e, rng), cols = crownColors(0xa8bf6e, 0x7f9c62, rng);
   const T = g.stem(0, -0.5, 0, 0.3 * P.girth, 0.04, h, 4, bark, rng, { lean: leanOf(P, h), bow: bowOf(P, h), flare: 0.35, shade: 0.3 });
   deadBranches(g, rng, T.at, Math.floor(rng() * 2), 0.05, 0.12, 0.6, 1.2, bark);
   const R = (1.75 + rng() * 0.45) * (0.8 + P.size * 0.3), nrm = outward(T, -0.5, h, 1.0);
@@ -462,7 +462,7 @@ function ash(rng, v) {
 // it read as a white spruce.)
 function blackSpruce(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 11 * P.size, bark = vary(0x4f4339, rng), cols = crownColors(0x8fa868, 0x6c8c5e, rng);
+  const h = 11 * P.size, bark = vary(0x33403a, rng), cols = crownColors(0x8fa868, 0x6c8c5e, rng);
   const T = g.stem(0, -0.5, 0, 0.2 * P.girth, 0.03, h, 4, bark, rng, { lean: leanOf(P, h), bow: bowOf(P, h), flare: 0.3, shade: 0.3 });
   deadBranches(g, rng, T.at, 2 + Math.floor(rng() * 3), 0.05, 0.3, 0.4, 0.9, bark);
   const R = (0.62 + rng() * 0.2) * (0.85 + P.size * 0.2), nrm = outward(T, -0.5, h, 0.9);
@@ -1119,7 +1119,7 @@ const cardBegin = (eye) => `
 // Into a target with no samples (the water's mirror pass, or a preset without MSAA) the coverage would be dithered
 // or cut at half by the driver, so there uCardCover is 0 and the card cuts at the middle of the ramp, opaque.
 const cardCut = `
-  vec4 cardTex = texture2D( uCardMap, max( vCardUv, 0.0 ) );
+  vec4 cardTex = texture2D( uCardMap, max( vCardUv, 0.0 ), 0.7 ); // (a little soft: the dabs are small and bright, and must not sparkle as the canoe glides)
   float cardCut = mix( uCardCut.x, uCardCut.y, smoothstep( uCardCut.z, uCardCut.w, vCardDist ) );
   #ifdef ALPHA_TO_COVERAGE
     float cardAw = max( fwidth( cardTex.a ), 1e-4 );

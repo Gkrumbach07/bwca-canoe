@@ -74,11 +74,13 @@ try {
     R.flicker = (step) => { // the change that is not a drift: each frame against the mean of its neighbours
       const F = []; for (let i = 0; i < 9; i++) { R.shift = i * step; g.step(1 / 60, 1); F.push(luma()); }
       let sum = 0, hot = 0, n = 0; for (let k = 1; k < F.length - 1; k++) for (let i = 0; i < F[k].length; i++) { const e = Math.abs(F[k][i] - 0.5 * (F[k - 1][i] + F[k + 1][i])); sum += e; if (e > 10) hot++; n++; }
-      R.shift = 0; return { mean: +(sum / n).toFixed(3), hot: +(100 * hot / n).toFixed(3) };
+      // how much detail there is to move: the same measure across the picture instead of across time
+      let det = 0, m = 0; const f = F[0]; for (let y = 0; y < H; y++) for (let x = 1; x < W - 1; x++) { det += Math.abs(f[y * W + x] - 0.5 * (f[y * W + x - 1] + f[y * W + x + 1])); m++; }
+      R.shift = 0; return { mean: +(sum / n).toFixed(3), hot: +(100 * hot / n).toFixed(3), detail: +(det / m).toFixed(3) };
     };
     R.cost = () => { const r = g.renderer, gl = r.getContext(), px = new Uint8Array(4), t = []; r.info.autoReset = false; let info = null;
-      for (let i = 0; i < 40; i++) { r.info.reset(); const a = performance.now(); g.step(1 / 60, 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); info = { draws: r.info.render.calls, tris: r.info.render.triangles }; }
-      r.info.autoReset = true; t.sort((x, y) => x - y); return { med: +t[20].toFixed(1), p90: +t[36].toFixed(1), ...info, programs: r.info.programs.length }; };
+      for (let i = 0; i < 60; i++) { r.info.reset(); const a = performance.now(); g.step(1 / 60, 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); info = { draws: r.info.render.calls, tris: r.info.render.triangles }; }
+      r.info.autoReset = true; t.sort((x, y) => x - y); return { best: +((t[2] + t[3] + t[4]) / 3).toFixed(1), med: +t[30].toFixed(1), ...info, programs: r.info.programs.length }; };
   });
   for (const v of views) {
     await P.evaluate(([w, k]) => window.__rig.go(w, k), [VIEWS[v], MAP === 'small' ? 1 / 3 : 1]);
