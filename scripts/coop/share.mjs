@@ -257,7 +257,8 @@ try {
     if (s && s.drop) {
       const fish = Object.keys(g.items.ITEMS).find((k) => (def(k) || {}).kind === 'fish' && (def(k).eat || {}).cook);
       if (fish) inv.place(fish, 1, { data: { length: 34 } }); // (a fish of the rig's for the grate)
-      for (const c of inv.reachable()) { if (put) break; const e = c.grid.find((x) => !x.box && !x.fixed && ['food', 'fish', 'tool'].includes((def(x.id) || {}).kind)); if (e) put = { id: e.id, r: s.drop({ cId: c.id, uid: e.uid, itemId: e.id, qty: 1 }) }; }
+      for (const c of inv.reachable()) { if (put) break; const e = c.grid.find((x) => !x.box && !x.fixed && (fish ? x.id === fish : ['food', 'fish', 'tool'].includes((def(x.id) || {}).kind))); // (4f takes the fish back: never the first tool in reach)
+        if (e) put = { id: e.id, r: s.drop({ cId: c.id, uid: e.uid, itemId: e.id, qty: 1 }) }; }
     }
     return { friendsGrate: !!(s && !s.cId && s.drop), ownGrate: own, put };
   }, L);
@@ -568,3 +569,4 @@ try {
 } finally {
   for (const b of browsers) await b.close().catch(() => {});
 }
+if (!results.length || results.some((r) => !r.pass)) { process.exitCode = 1; console.log('FAILED:', results.filter((r) => !r.pass).map((r) => r.name).join(' | ') || 'nothing ran'); }

@@ -253,32 +253,41 @@ function whorls(g, cards, rng, T, o) {
   }
 }
 
-// Pine branches carrying brushes of long needles: `n` branches between the stem's t0 and t1, each out at
-// elevation el(f) and bending up at the end; tufts (crossed tuft cards pointing out and up) at the tip and
-// along the outer part. Normals away from the branch's own plate (a centre under its outer half) blended
-// with the crown's.
-function pineBranches(g, cards, rng, T, o) {
-  const { t0, t1, n, L: Lf, el, tufts = 3, crown, cols, y0, y1, bark, size, segs = 2, swing = 0, bias = 0, crooked = 0, rise = [0.4, 0.4], step = 0.3 } = o;
-  const az0 = rng() * 6.28;
+// ---- the poster's crowns (the Unity game's look, docs/plans/new-look-old-game.md) ----
+// A crown's top colour is its sunlit tip; the sprites paint the teal body under it (textures.js TONES).
+// spirePanels: a whole conifer in `n` panels crossed on its stem, each the painted spire. Their normals run out from the stem
+// across each panel, so the sun takes one side of the tree and leaves the other dark. The far twin is two of the same.
+function spirePanels(cards, rng, T, slot, { n = 3, R, y0, h, cols }) {
+  const lo = T.at(0.05), hi = T.at(1), up = V(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z).normalize(), o = vec(lo).addScaledVector(up, y0 - lo.y), H = (h - y0) * 1.03, a0 = rng() * 6.28;
   for (let i = 0; i < n; i++) {
-    const f = (i + 0.5) / n, t = t0 + (t1 - t0) * f + SPREAD(rng) * 0.03, s = T.at(t);
-    const az = az0 + i * 2.4 + SPREAD(rng) * 0.6, L = Lf(f) * (1 + bias * Math.cos(az - swing)) * (0.8 + rng() * 0.35);
-    const e = el(f) + SPREAD(rng) * 0.12, p0 = vec(s), pts = [p0];
-    if (segs > 1) {
-      const p1 = p0.clone().addScaledVector(dirAt(az + SPREAD(rng) * crooked, e), L * 0.55);
-      pts.push(p1, p1.clone().addScaledVector(dirAt(az + SPREAD(rng) * (0.25 + crooked), e + 0.3 + SPREAD(rng) * crooked), L * 0.45));
-    } else pts.push(p0.clone().addScaledVector(dirAt(az, e), L));
-    const B = g.branch(pts, 0.03 + s.r * 0.3, 0.012, 3, bark, rng);
-    const plate = B.at(0.65).p.addScaledVector(UP, -0.7), nrm = skyward(mix(crown, away(plate, L * 0.7, 0.9, L * 0.7), 0.5), plate, 0.25);
-    // tufts from the tip inward every `step` of the branch, pointing out and up by rise[0] + rng * rise[1]
-    // (low for a white pine's level plates), alternately swung to either side so they spread into a plate
-    for (let k = 0; k < tufts; k++) {
-      const u = k === 0 ? 1 : 1 - k * step - rng() * 0.08, q = B.at(u);
-      const d = q.d.clone().addScaledVector(UP, rise[0] + rng() * rise[1]).addScaledVector(perp(q.d), (k % 2 ? 1 : -1) * (k ? 0.35 : 0) + SPREAD(rng) * 0.7).normalize();
-      const w = size * (0.8 + rng() * 0.35) * (k === 0 ? 1 : 0.88);
-      needles(cards, 'tuft', q.p, d, w, w * 0.58, nrm, shade(cols, y0, y1, rng, 0.3), rng);
-    }
+    const a = a0 + (i / n) * Math.PI, ax = V(Math.cos(a), 0, Math.sin(a)).addScaledVector(up, -Math.cos(a) * up.x - Math.sin(a) * up.z).normalize();
+    cards.card(slot, o, ax, up, R * 2, H, (p) => ax.clone().multiplyScalar(p.clone().sub(o).dot(ax) / R).addScaledVector(UP, 0.45).normalize(), shade(cols, 0, h, rng, 0.55), 0);
   }
+}
+// Pine clumps: `n` limbs between the stem's t0 and t1 in loose tiers, each carrying one or two flat clumps of needles: two
+// upright cards crossed (level from any side) and one lying in the clump, seen from below. `flat` the clump's height over
+// its width, `sweep` how far the wind has the crown on one side.
+function pinePlates(g, cards, rng, T, { t0, t1, n, L: Lf, el, size, flat = 0.42, sweep = 0.3, swing = rng() * 6.28, cols, y0, y1, bark }) {
+  const az0 = rng() * 6.28;
+  const plate = (c, w, tilt) => {
+    const a = rng() * 3.14, h = w * flat * (0.85 + rng() * 0.3), col = shade(cols, y0, y1, rng, 0.5);
+    for (const k of [0, 1]) {
+      const ax = dirAt(a + k * 1.57, tilt * Math.cos(a + k * 1.57 - swing));
+      cards.card('plate', c, ax, UP, w, h, (p) => { const d = p.clone().sub(c); return V(d.x / w * 1.7, 0.55 + d.y / h, d.z / w * 1.7).normalize(); }, col);
+    }
+    cards.card('pad', c.clone().addScaledVector(UP, h * 0.08), dirAt(a, 0), dirAt(a + 1.57, 0), w * 0.85, w * 0.85, (p) => V((p.x - c.x) / w, 0.8, (p.z - c.z) / w).normalize(), col);
+  };
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.5) / n, t = t0 + (t1 - t0) * f + SPREAD(rng) * 0.02, s = T.at(t), az = az0 + i * 2.4 + SPREAD(rng) * 0.5;
+    const L = Lf(f) * (1 + sweep * Math.cos(az - swing)) * (0.8 + rng() * 0.35), e = el(f) + SPREAD(rng) * 0.1, p0 = vec(s);
+    const p1 = p0.clone().addScaledVector(dirAt(az, e), L * 0.6), p2 = p1.clone().addScaledVector(dirAt(az + SPREAD(rng) * 0.4, e + 0.2), L * 0.4);
+    const B = g.branch([p0, p1, p2], 0.03 + s.r * 0.28, 0.015, 3, bark, rng), w = size * (0.8 + rng() * 0.4) * (1.1 - 0.35 * f);
+    plate(B.at(0.86).p, w, 0.12);
+    if (L > w * 0.62 && rng() < 0.7) plate(B.at(0.42).p.addScaledVector(UP, 0.1), w * 0.72, 0.08);
+  }
+  const tp = vec(T.at(1));
+  plate(tp.clone().addScaledVector(UP, -size * 0.12), size * 0.66, 0);
+  plate(tp.clone().addScaledVector(UP, -size * 0.42), size * 0.85, 0.1);
 }
 
 // ---------- species (full detail) ------------------------------------------------
@@ -287,50 +296,43 @@ function pineBranches(g, cards, rng, T, o) {
 // upturned at the ends, soft brushes of needles on them that read as plates; a ragged leader.
 function whitePine(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 16 * P.size, bark = vary(0x66503d, rng), cols = crownColors(0x6cbf5c, 0x386a52, rng);
+  const h = 16 * P.size, bark = vary(0x66503d, rng), cols = crownColors(0xaec06a, 0x86a062, rng);
   const T = g.stem(0, -0.5, 0, 0.45 * P.girth, 0.07, h * 0.98, 5, bark, rng, { lean: leanOf(P, h), bow: bowOf(P, h), flare: 0.45, shade: 0.32, ts: [0, 0.1, 0.45, 0.75, 1] });
   deadBranches(g, rng, T.at, 1 + Math.floor(rng() * 2), 0.25, 0.4, 0.9, 1.7, bark);
-  const R = (2.2 + rng() * 0.6) * (0.75 + P.size * 0.35), top = T.at(0.8), C = V(top.x, h * 0.72, top.z);
-  const y0 = h * 0.42, y1 = h, crown = away(C, R * 1.2, h * 0.35, R * 1.2);
-  // level branches carrying five tufts each from the tip in, laid nearly flat and swung either side: the
-  // layered plates of a white pine
-  pineBranches(g, cards, rng, T, { t0: 0.42, t1: 0.92, n: 10 + Math.floor(rng() * 2), L: (f) => R * (1.15 - f * 0.55), el: (f) => 0.04 + f * 0.25, tufts: 5, step: 0.17, rise: [0.08, 0.25], crown, cols, y0, y1, bark, size: 3.2 * (0.75 + P.size * 0.25), swing: rng() * 6.28, bias: 0.3 });
-  const tp = T.at(1), lead = vec(tp);
-  needles(cards, 'tuft', lead.clone().addScaledVector(UP, -1.6), UP.clone().addScaledVector(perp(UP).applyAxisAngle(UP, rng() * 6.28), 0.5).normalize(), 2.8, 1.7, skyward(crown, C, 0.25), shade(cols, y0, y1, rng), rng);
+  const R = (2.2 + rng() * 0.6) * (0.75 + P.size * 0.35);
+  const y0 = h * 0.42, y1 = h;
+  pinePlates(g, cards, rng, T, { t0: 0.45, t1: 0.94, n: 9 + Math.floor(rng() * 3), L: (f) => R * (1.25 - f * 0.75), el: (f) => 0.02 + f * 0.25, size: 2.9 * (0.75 + P.size * 0.25), flat: 0.34, sweep: 0.35, cols, y0, y1, bark });
   return finish(g, cards);
 }
 // White spruce: a straight stem in a narrow cone of seven or eight whorls, the branches drooping, longest low,
 // a spire on top; bark on the lower branches (the upper ones are needle sprays crossed on their twig).
 function spruce(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 12.5 * P.size, bark = vary(0x55463a, rng), cols = crownColors(0x52ab5c, 0x3a6b56, rng);
+  const h = 12.5 * P.size, bark = vary(0x38463e, rng), cols = crownColors(0xa8bf6e, 0x7f9c62, rng);
   const T = g.stem(0, -0.5, 0, 0.3 * P.girth, 0.04, h, 4, bark, rng, { lean: leanOf(P, h), bow: bowOf(P, h), flare: 0.35, shade: 0.3 });
   deadBranches(g, rng, T.at, Math.floor(rng() * 2), 0.05, 0.12, 0.6, 1.2, bark);
-  const R = (2.0 + rng() * 0.5) * (0.8 + P.size * 0.3), nrm = outward(T, -0.5, h, 1.0);
-  // seven or eight whorls of four or five drooping branches, one in eight fanned with a second pair of
-  // sprays: a dense cone in layers (the spruce is the commonest tree, so its count is held tight)
-  whorls(g, cards, rng, T, { t0: 0.08, t1: 0.83, count: 7 + Math.floor(rng() * 2), nb: (f) => (f < 0.45 ? 5 : 4), R: (f) => R * (1 - f * 0.75) + 0.25, droop: (f) => 0.22 + 0.34 * (1 - f), tube: (f) => f < 0.08, nrm, cols, y0: 0, y1: h, bark, wid: 1.15, fan: 0.12, lo: 0.4 });
-  const a = T.at(0.84), b = T.at(1), d = vec(b).sub(vec(a)), L = d.length();
-  needles(cards, 'spray', vec(a), d.normalize(), L * 1.25, 0.55, nrm, shade(cols, 0, h, rng), rng);
+  const R = (1.75 + rng() * 0.45) * (0.8 + P.size * 0.3), nrm = outward(T, -0.5, h, 1.0);
+  // three painted panels carry the silhouette; a few real boughs inside them give it depth close by
+  spirePanels(cards, rng, T, 'spire', { R: R * 1.12, y0: h * 0.03, h, cols });
+  whorls(g, cards, rng, T, { t0: 0.1, t1: 0.66, count: 5, nb: () => 3, R: (f) => R * (0.98 - f * 0.6), droop: (f) => 0.3 + 0.2 * (1 - f), tube: (f) => f < 0.1, nrm, cols, y0: 0, y1: h, bark, wid: 0.62, lo: 0.4 });
   return finish(g, cards);
 }
 // Red pine: a long straight reddish trunk and a rounded crown of upswept branches ending in dense tufts.
 function redPine(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 15 * P.size, bark = vary(0x8d5235, rng), cols = crownColors(0x77bd56, 0x386650, rng);
+  const h = 15 * P.size, bark = vary(0x8d5235, rng), cols = crownColors(0xaec06a, 0x86a062, rng);
   const T = g.stem(0, -0.5, 0, 0.42 * P.girth, 0.08, h * 0.97, 5, bark, rng, { lean: leanOf(P, h), bow: [P.bow[0] * h * 0.5, P.bow[1] * h * 0.5], flare: 0.35, shade: 0.3, ts: [0, 0.1, 0.5, 0.8, 1] });
   deadBranches(g, rng, T.at, 2, 0.35, 0.55, 0.8, 1.4, bark);
-  const R = (1.5 + rng() * 0.6) * (0.75 + P.size * 0.35), tp = T.at(0.85), C = V(tp.x, h * 0.83, tp.z);
-  const y0 = h * 0.6, y1 = h * 1.05, crown = away(C, R * 1.25, R * 0.9, R * 1.25);
-  pineBranches(g, cards, rng, T, { t0: 0.6, t1: 0.93, n: 9 + Math.floor(rng() * 2), L: (f) => R * (1.1 - f * 0.45), el: (f) => 0.45 + f * 0.5, tufts: 4, step: 0.24, segs: 1, crown, cols, y0, y1, bark, size: 2.8 * (0.75 + P.size * 0.25) });
-  needles(cards, 'tuft', vec(T.at(0.94)), UP.clone().addScaledVector(perp(UP).applyAxisAngle(UP, rng() * 6.28), 0.4).normalize(), 2.6, 1.6, skyward(crown, C, 0.25), shade(cols, y0, y1, rng), rng);
+  const R = (1.5 + rng() * 0.6) * (0.75 + P.size * 0.35);
+  const y0 = h * 0.6, y1 = h * 1.05;
+  pinePlates(g, cards, rng, T, { t0: 0.6, t1: 0.94, n: 9 + Math.floor(rng() * 3), L: (f) => R * (1.15 - f * 0.55), el: (f) => 0.25 + f * 0.4, size: 2.5 * (0.75 + P.size * 0.25), flat: 0.5, sweep: 0.12, cols, y0, y1, bark });
   return finish(g, cards);
 }
 // Paper birch: a white trunk running up into the crown as the leader, branches climbing off it, drooping at
 // the ends, side branches, small-leaved clusters at every twig end; one in four forks low.
 function birch(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 10.5 * P.size, bark = vary(0xe6e2d6, rng, 0.04), cols = crownColors(0xa6cc5e, 0x3d7656, rng);
+  const h = 10.5 * P.size, bark = vary(0xe6e2d6, rng, 0.04), cols = crownColors(0xb8c868, 0x86a85a, rng);
   const lean = leanOf(P, h * 1.3), forked = v % 4 === 1, twig = bark.clone().lerp(new THREE.Color(0x4f3d32), 0.62);
   const T = g.stem(0, -0.5, 0, 0.2 * P.girth, 0.035, h * 0.96, 5, bark, rng, { lean, bow: bowOf(P, h), flare: 0.3, shade: 0.28, ts: [0, 0.1, 0.55, 1] });
   // branch scars: dark lenses down the lower trunk, and one to three short dead stubs below the crown
@@ -342,7 +344,7 @@ function birch(rng, v) {
     g.limb(V(s.x + Math.cos(a) * s.r * 0.7, s.y, s.z + Math.sin(a) * s.r * 0.7), V(s.x + Math.cos(a) * L, s.y + L * (0.4 + rng() * 0.5), s.z + Math.sin(a) * L), 0.035 + s.r * 0.25, 0.015, 3, stubCol, rng);
   }
   const R = (1.5 + rng() * 0.6) * (0.75 + P.size * 0.35), c = T.at(0.72), C = V(c.x, c.y, c.z), ry = h * 0.3;
-  const y0 = C.y - ry, y1 = C.y + ry * 1.2, size = 2.4 * (0.8 + P.size * 0.2);
+  const y0 = C.y - ry, y1 = C.y + ry * 1.2, size = 2.1 * (0.8 + P.size * 0.2);
   const o = { R: R * (forked ? 0.85 : 1), C, ry, size, slot: 'leaf', twig, cols, y0, y1 };
   broadCrown(g, cards, rng, T, { ...o, t0: 0.44, t1: 0.9, n: (forked ? 5 : 6) + Math.floor(rng() * 2) });
   if (forked) {
@@ -366,13 +368,12 @@ function birch(rng, v) {
 // Northern white cedar: a short stout trunk in a narrow cone of upswept branches thick with flat sprays.
 function cedar(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 8 * P.size, bark = vary(0x74563e, rng), cols = crownColors(0x6bb053, 0x37624d, rng);
+  const h = 8 * P.size, bark = vary(0x74563e, rng), cols = crownColors(0x93ac62, 0x6c8c56, rng);
   const T = g.stem(0, -0.5, 0, 0.36 * P.girth, 0.05, h * 0.95, 5, bark, rng, { lean: leanOf(P, h), bow: bowOf(P, h), flare: 0.5, shade: 0.3, ts: [0, 0.12, 0.6, 1] });
   deadBranches(g, rng, T.at, 1 + Math.floor(rng() * 2), 0.08, 0.2, 0.6, 1.2, bark);
-  const R = (1.8 + rng() * 0.5) * (0.8 + P.size * 0.3), nrm = outward(T, -0.5, h * 0.95, 0.7);
-  whorls(g, cards, rng, T, { t0: 0.1, t1: 0.86, count: 6, nb: () => 4, R: (f) => R * (1 - f * 0.65) + 0.25, droop: (f) => -0.15 - 0.2 * f, tube: (f) => f < 0.2, nrm, cols, y0: 0, y1: h, bark, wid: 1.0, fan: 0.25 });
-  const a = T.at(0.86), b = T.at(1), d = vec(b).sub(vec(a));
-  needles(cards, 'spray', vec(a), d.clone().normalize(), d.length() * 1.5, 0.6, nrm, shade(cols, 0, h, rng), rng);
+  const R = (1.5 + rng() * 0.4) * (0.8 + P.size * 0.3), nrm = outward(T, -0.5, h * 0.95, 0.7);
+  spirePanels(cards, rng, T, 'spireFir', { R: R * 1.05, y0: h * 0.05, h, cols });
+  whorls(g, cards, rng, T, { t0: 0.12, t1: 0.75, count: 4, nb: () => 3, R: (f) => R * (0.95 - f * 0.6), droop: (f) => -0.1 - 0.2 * f, tube: (f) => f < 0.2, nrm, cols, y0: 0, y1: h, bark, wid: 0.8 });
   return finish(g, cards);
 }
 function snag(rng, v) {
@@ -388,25 +389,23 @@ function snag(rng, v) {
 // old-growth pine: a long bare trunk with a few stub branches and a small ragged crown swept to one side
 function tallPine(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 20 * P.size, bark = vary(0x74563e, rng), cols = crownColors(0x6cbf5c, 0x386a52, rng);
+  const h = 20 * P.size, bark = vary(0x74563e, rng), cols = crownColors(0xaec06a, 0x86a062, rng);
   const T = g.stem(0, -0.5, 0, 0.45 * P.girth, 0.08, h * 0.97, P.role === 'giant' ? 6 : 5, bark, rng, { lean: leanOf(P, h), bow: bowOf(P, h), flare: 0.5, shade: 0.32, ts: [0, 0.1, 0.5, 0.8, 1] });
   deadBranches(g, rng, T.at, 2 + Math.floor(rng() * 2), 0.4, 0.68, 0.7, 1.5, bark);
-  const R = (1.7 + rng() * 0.6) * (0.75 + P.size * 0.35), tp = T.at(0.88), C = V(tp.x, h * 0.86, tp.z);
-  const y0 = h * 0.7, y1 = h * 1.02, crown = away(C, R * 1.3, R * 0.6, R * 1.3);
-  pineBranches(g, cards, rng, T, { t0: 0.7, t1: 0.95, n: 7 + Math.floor(rng() * 2), L: (f) => R * (1.2 - f * 0.5), el: (f) => 0.1 + f * 0.35, tufts: 4, step: 0.22, rise: [0.15, 0.3], crown, cols, y0, y1, bark, size: 3.1 * (0.75 + P.size * 0.25), swing: rng() * 6.28, bias: 0.55 });
-  needles(cards, 'tuft', vec(T.at(0.95)), UP.clone().addScaledVector(perp(UP).applyAxisAngle(UP, rng() * 6.28), 0.6).normalize(), 2.8, 1.7, skyward(crown, C, 0.25), shade(cols, y0, y1, rng), rng);
+  const R = (1.7 + rng() * 0.6) * (0.75 + P.size * 0.35);
+  const y0 = h * 0.7, y1 = h * 1.02;
+  pinePlates(g, cards, rng, T, { t0: 0.56, t1: 0.95, n: 8 + Math.floor(rng() * 3), L: (f) => R * (1.35 - f * 0.7), el: (f) => 0.02 + f * 0.25, size: 3.0 * (0.75 + P.size * 0.25), flat: 0.32, sweep: 0.55, cols, y0, y1, bark });
   return finish(g, cards);
 }
 // jack pine of the bare rock: short, crooked, sparse scraggly limbs with a few ragged tufts
 function jackPine(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 6 * P.size, bark = vary(0x705843, rng), cols = crownColors(0x8fb34c, 0x3a664a, rng);
+  const h = 6 * P.size, bark = vary(0x705843, rng), cols = crownColors(0xaec06a, 0x86a062, rng);
   const T = g.stem(0, -0.5, 0, 0.22 * P.girth, 0.04, h, 5, bark, rng, { lean: leanOf(P, h * 1.4), bow: [P.bow[0] * h * 3, P.bow[1] * h * 3], wig: 0.06, flare: 0.35, shade: 0.3 });
   deadBranches(g, rng, T.at, 1 + Math.floor(rng() * 2), 0.2, 0.45, 0.5, 1.0, bark);
-  const R = (1.3 + rng() * 0.5) * (0.8 + P.size * 0.3), tp = T.at(0.75), C = V(tp.x, tp.y, tp.z);
-  const y0 = h * 0.3, y1 = h * 1.1, crown = away(C, R * 1.3, h * 0.45, R * 1.3);
-  pineBranches(g, cards, rng, T, { t0: 0.35, t1: 0.92, n: 5 + Math.floor(rng() * 2), L: (f) => R * (1.15 - f * 0.4), el: (f) => 0.15 + f * 0.45, tufts: 2, crown, cols, y0, y1, bark, size: 1.9, crooked: 0.6 });
-  needles(cards, 'tuft', vec(T.at(0.95)), UP.clone().addScaledVector(perp(UP).applyAxisAngle(UP, rng() * 6.28), 0.7).normalize(), 1.3, 0.75, crown, shade(cols, y0, y1, rng), rng);
+  const R = (1.3 + rng() * 0.5) * (0.8 + P.size * 0.3);
+  const y0 = h * 0.3, y1 = h * 1.1;
+  pinePlates(g, cards, rng, T, { t0: 0.35, t1: 0.92, n: 6 + Math.floor(rng() * 2), L: (f) => R * (1.15 - f * 0.5), el: (f) => 0.1 + f * 0.4, size: 1.5, flat: 0.46, sweep: 0.3, cols, y0, y1, bark });
   return finish(g, cards);
 }
 // Tamarack: the deciduous conifer of the bogs and the wet lowlands, a narrow open cone of thin, nearly level
@@ -415,7 +414,7 @@ function jackPine(rng, v) {
 // Every branch has its bark, so a bare tamarack still reads as a tree.
 function tamarack(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 13 * P.size, bark = vary(0x6f6359, rng), cols = crownColors(0x9cc865, 0x4d7d4e, rng); // (the density round: a slimmer, greyer trunk)
+  const h = 13 * P.size, bark = vary(0x6f6359, rng), cols = crownColors(0xcad27a, 0x92ad66, rng); // (the density round: a slimmer, greyer trunk)
   const T = g.stem(0, -0.5, 0, 0.19 * P.girth, 0.035, h, 5, bark, rng, { lean: leanOf(P, h), bow: bowOf(P, h), flare: 0.3, shade: 0.3, ts: [0, 0.12, 0.6, 1] });
   deadBranches(g, rng, T.at, 2 + Math.floor(rng() * 2), 0.06, 0.25, 0.6, 1.3, bark);
   const R = (1.6 + rng() * 0.5) * (0.8 + P.size * 0.3), nrm = outward(T, -0.5, h, 0.8);
@@ -429,12 +428,12 @@ function tamarack(rng, v) {
 // clones (placement.js aspenAt), so a stand is all of a kind.
 function aspen(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 13 * P.size, bark = vary(0xbfc2b0, rng, 0.03), cols = crownColors(0xb3cf5c, 0x4c7a4c, rng);
+  const h = 13 * P.size, bark = vary(0xbfc2b0, rng, 0.03), cols = crownColors(0xc2ca62, 0x8eac56, rng);
   const lean = leanOf(P, h), twig = bark.clone().lerp(new THREE.Color(0x4a4a3e), 0.55);
   const T = g.stem(0, -0.5, 0, 0.19 * P.girth, 0.035, h * 0.96, 5, bark, rng, { lean, bow: bowOf(P, h), flare: 0.25, shade: 0.3, ts: [0, 0.1, 0.6, 1] });
   for (let i = 0, n = 5 + Math.floor(rng() * 4); i < n; i++) { const t = 0.06 + rng() * 0.55, s = T.at(t); g.scar(T.at, t, rng() * 6.28, s.r * (0.6 + rng() * 0.4), s.r * (0.5 + rng() * 0.4), new THREE.Color(0x2a2a26)); }
   const R = (1.3 + rng() * 0.5) * (0.75 + P.size * 0.3), c = T.at(0.78), C = V(c.x, c.y, c.z), ry = h * 0.24;
-  const y0 = C.y - ry, y1 = C.y + ry * 1.2, size = 2.0 * (0.8 + P.size * 0.2);
+  const y0 = C.y - ry, y1 = C.y + ry * 1.2, size = 1.9 * (0.8 + P.size * 0.2);
   broadCrown(g, cards, rng, T, { R, C, ry, size, slot: 'leaf', twig, cols, y0, y1, t0: 0.55, t1: 0.92, n: 7 + Math.floor(rng() * 2), rise: [0.75, 1.15], droop: 0.25 });
   const nrm = skyward(away(C, R * 1.15, ry, R * 1.15), C, 0.3);
   leafy(cards, 'leaf', vec(T.at(1)), perp(UP).applyAxisAngle(UP, rng() * 6.28).addScaledVector(UP, 1.1).normalize(), size, nrm, shade(cols, y0, y1, rng), rng);
@@ -446,7 +445,7 @@ function aspen(rng, v) {
 // darker, bluer green than the aspen's (it is a guest in the birch's bins, so it yellows with the birch in the fall).
 function ash(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 15 * P.size, bark = vary(0x7d776b, rng, 0.05), cols = crownColors(0x8fb85e, 0x3b684c, rng);
+  const h = 15 * P.size, bark = vary(0x7d776b, rng, 0.05), cols = crownColors(0xa4bc62, 0x7a9c58, rng);
   const lean = leanOf(P, h * 1.25), twig = bark.clone().lerp(new THREE.Color(0x3d3830), 0.5);
   const T = g.stem(0, -0.5, 0, 0.22 * P.girth, 0.035, h * 0.95, 5, bark, rng, { lean, bow: bowOf(P, h), flare: 0.4, shade: 0.3, ts: [0, 0.1, 0.6, 1] });
   deadBranches(g, rng, T.at, 1 + Math.floor(rng() * 2), 0.25, 0.5, 0.5, 1.1, bark);
@@ -463,14 +462,12 @@ function ash(rng, v) {
 // it read as a white spruce.)
 function blackSpruce(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng);
-  const h = 11 * P.size, bark = vary(0x4f4339, rng), cols = crownColors(0x467a5c, 0x2c4d45, rng);
+  const h = 11 * P.size, bark = vary(0x33403a, rng), cols = crownColors(0x8fa868, 0x6c8c5e, rng);
   const T = g.stem(0, -0.5, 0, 0.2 * P.girth, 0.03, h, 4, bark, rng, { lean: leanOf(P, h), bow: bowOf(P, h), flare: 0.3, shade: 0.3 });
   deadBranches(g, rng, T.at, 2 + Math.floor(rng() * 3), 0.05, 0.3, 0.4, 0.9, bark);
   const R = (0.62 + rng() * 0.2) * (0.85 + P.size * 0.2), nrm = outward(T, -0.5, h, 0.9);
-  whorls(g, cards, rng, T, { t0: 0.3, t1: 0.78, count: 7 + Math.floor(rng() * 2), nb: () => 4, R: (f) => R * (1 - f * 0.45) + 0.1, droop: (f) => 0.55 + 0.25 * (1 - f), tube: (f) => f < 0.1, nrm, cols, y0: 0, y1: h, bark, wid: 0.9, fan: 0.1, lo: 0.4 });
-  whorls(g, cards, rng, T, { t0: 0.82, t1: 0.92, count: 2, nb: () => 5, R: () => R * 0.55, droop: () => 0.3, tube: () => false, nrm, cols, y0: 0, y1: h, bark, wid: 1.0, lo: 0.55 });
-  const a = T.at(0.93), b = T.at(1), d = vec(b).sub(vec(a));
-  needles(cards, 'spray', vec(a), d.clone().normalize(), d.length() * 1.4, 0.4, nrm, shade(cols, 0, h, rng), rng);
+  spirePanels(cards, rng, T, 'spireThin', { R: R * 1.35, y0: h * 0.16, h, cols });
+  whorls(g, cards, rng, T, { t0: 0.25, t1: 0.8, count: 4, nb: () => 3, R: (f) => R * (1 - f * 0.45), droop: () => 0.6, tube: () => false, nrm, cols, y0: 0, y1: h, bark, wid: 0.7, lo: 0.4 });
   return finish(g, cards);
 }
 
@@ -482,7 +479,7 @@ function blackSpruce(rng, v) {
 function bogPole(rng, v) {
   const g = new GeoBuilder(), cards = new CardBuilder(), P = profile(v, rng), kind = v % 6, dead = kind === 5, spike = kind === 1 || kind === 4;
   const h = 7 * P.size * (dead ? 0.6 + rng() * 0.25 : 1);
-  const bark = dead ? vary(0x9a958c, rng, 0.05) : vary(0x6f6860, rng, 0.05), cols = crownColors(0x3f6e55, 0x26443d, rng);
+  const bark = dead ? vary(0x9a958c, rng, 0.05) : vary(0x6f6860, rng, 0.05), cols = crownColors(0x8fa868, 0x6c8c5e, rng);
   const T = g.stem(0, -0.5, 0, 0.075 * P.girth, dead ? 0.035 : 0.014, h, 4, bark, rng, { lean: leanOf(P, h * 1.3), bow: bowOf(P, h * 1.5), flare: 0.2, shade: 0.2, jag: dead ? 0.25 : 0, cap: dead });
   // the dead twigs: short and fine, all up a snag
   for (let i = 0, n = dead ? 6 + Math.floor(rng() * 4) : 3 + Math.floor(rng() * 3); i < n; i++) {
@@ -573,13 +570,11 @@ function alder(rng) {
 // a young balsam fir coming up in the gaps: a thin stem, three or four whorls of level sprays, the lowest widest
 function sapling(rng) {
   const g = new GeoBuilder(), cards = new CardBuilder(), size = 0.7 + rng() * 0.5, h = 2.6 * size;
-  const cols = crownColors(0x4b8a52, 0x24452f, rng), bark = vary(0x5a4a38, rng, 0.06);
+  const cols = crownColors(0x9fbc70, 0x7a9c62, rng), bark = vary(0x5a4a38, rng, 0.06);
   const T = g.stem(0, -0.2, 0, 0.045 * size, 0.012, h + 0.2, 3, bark, rng, { lean: [SPREAD(rng) * 0.12 * h, SPREAD(rng) * 0.12 * h], flare: 0, shade: 0.2, ts: [0, 0.5, 1] });
   const R = (0.62 + rng() * 0.2) * size, nrm = outward(T, -0.2, h + 0.2, 0.5);
-  // (the density round: more whorls, four sprays to one and a fan off some, so a young fir is a full little cone, not a stick)
-  whorls(g, cards, rng, T, { t0: 0.12, t1: 0.84, count: 5 + Math.floor(rng() * 2), nb: () => 4, R: (f) => R * (1.1 - f * 0.65), droop: () => 0.08, tube: () => false, nrm, cols, y0: 0, y1: h, bark, wid: 0.8, fan: 0.4 });
-  const a = T.at(0.82), b = T.at(1), d = vec(b).sub(vec(a));
-  needles(cards, 'spray', vec(a), d.clone().normalize(), d.length() * 1.3, 0.3 * size, nrm, shade(cols, 0, h, rng), rng);
+  spirePanels(cards, rng, T, 'spireFir', { n: 2, R: R * 1.15, y0: h * 0.02, h, cols });
+  whorls(g, cards, rng, T, { t0: 0.12, t1: 0.6, count: 3, nb: () => 3, R: (f) => R * (1 - f * 0.55), droop: () => 0.1, tube: () => false, nrm, cols, y0: 0, y1: h, bark, wid: 0.7 });
   return finish(g, cards, { reach: h * 0.4 });
 }
 // bracken: five to seven fronds on their stalks, arching out of the ground and leaning back up at the tips
@@ -662,7 +657,7 @@ function tagMat(geo, v) {
 function regrowth(rng, v) {
   const pine = v % 2 === 1, g = new GeoBuilder(), cards = new CardBuilder();
   const bark = pine ? vary(0x6b5644, rng, 0.06) : vary(0xb4b8a3, rng, 0.04);
-  const cols = pine ? crownColors(0x7da94c, 0x355f45, rng) : crownColors(0xb3cf5c, 0x4c7a4c, rng);
+  const cols = pine ? crownColors(0xaec06a, 0x86a062, rng) : crownColors(0xb3cf5c, 0x4c7a4c, rng);
   const C = V(0, 1.2, 0), nrm = away(C, 1.2, 1.1, 1.2), col = () => shade(cols, 0, 2.2, rng);
   const n = pine ? 3 + Math.floor(rng() * 2) : 4 + Math.floor(rng() * 2), a0 = rng() * 6.28;
   for (let k = 0; k < n; k++) {
@@ -795,11 +790,11 @@ function crownInfo(geo, grow = CARD.uCardGrow.value.x) {
   return I;
 }
 // `slot` the far sprite; `trunk` how far up the crown the bark quads reach (0: none)
-function farTwin(I, slot, rng, { trunk = 0 } = {}) {
+function farTwin(I, slot, rng, { trunk = 0, margin = FAR_MARGIN } = {}) {
   const cards = new CardBuilder({ grow: false }), g = new GeoBuilder();
   const yaw = rng() * 6.28, a = V(Math.cos(yaw), 0, Math.sin(yaw)), b = V(-Math.sin(yaw), 0, Math.cos(yaw));
   // the sprite's crown fills it but for FAR_MARGIN on every side: the card reaches as much further
-  const k = 1 / (1 - 2 * FAR_MARGIN), H = (I.y1 - I.y0) * k, W = I.r * 2 * k, y0 = I.y0 - FAR_MARGIN * H, o = V(I.cx, y0, I.cz);
+  const k = 1 / (1 - 2 * margin), H = (I.y1 - I.y0) * k, W = I.r * 2 * k, y0 = I.y0 - margin * H, o = V(I.cx, y0, I.cz);
   // the sprite carries the crown's own shading (farCards); the colour only leans a little darker low down
   const low = I.leaf.clone().multiplyScalar(0.94), high = I.leaf.clone().multiplyScalar(1.04);
   const col = (p) => low.clone().lerp(high, sm((p.y - y0) / H));
@@ -822,16 +817,15 @@ function farTwin(I, slot, rng, { trunk = 0 } = {}) {
 // and the bake leave a near crown: by its colour on the crown's gradient (the top lighter), darker behind the
 // stem and toward the inside. One sprite serves both of a twin's crossed cards.
 const FAR_SPRITES = [
-  ['farSpruce', 'spruce', spruce], ['farBlackSpruce', 'blackSpruce', blackSpruce], ['farCedar', 'cedar', cedar],
   ['farTamarack', 'tamarack', tamarack], ['farWhitePine', 'whitePine', whitePine], ['farRedPine', 'redPine', redPine],
   ['farTallPine', 'tallPine', tallPine], ['farJackPine', 'jackPine', jackPine], ['farBirch', 'birch', birch],
   ['farAspen', 'aspen', aspen], ['farShrub', 'shrub', shrub], ['farClump', 'hazel', hazel],
 ];
 const KIT_SEED = 3; // makeVegetationKit's default: the stand-in is the kit's own first variant
 // cut: where the near sprites are cut for the far ones, a little above the material's far cutoff (CARD
-// uCardCut.y, 0.12): each of a twin's two crossed cards carries the whole silhouette, so each is drawn a little
+// uCardCut.y, 0.32): each of a twin's two crossed cards carries the whole silhouette, so each is drawn a little
 // thinner than the crown and together they keep its gaps (textures.repaintFar() after a change)
-export const FAR_LOOK = { cut: 0.2 };
+export const FAR_LOOK = { cut: 0.4 };
 // the cards of a crown framed for its far sprite, back to front (paintFarSprite's input)
 function farCards(geo) {
   const I = crownInfo(geo), grow = CARD.uCardGrow.value.x, col = geo.getAttribute('color'), uv = geo.getAttribute('uv');
@@ -874,10 +868,10 @@ function lowShrub(rng) {
 // (rng, crownInfo of the near variant) -> geometry
 const LOW = {
   whitePine: (rng, I) => farTwin(I, 'farWhitePine', rng, { trunk: 0.3 }),
-  spruce: (rng, I) => farTwin(I, 'farSpruce', rng),
+  spruce: (rng, I) => farTwin(I, 'spire', rng, { margin: 0 }), // the near tree's own painted panel: nothing to pop
   redPine: (rng, I) => farTwin(I, 'farRedPine', rng, { trunk: 0.35 }),
   birch: (rng, I) => farTwin(I, 'farBirch', rng, { trunk: 0.35 }),
-  cedar: (rng, I) => farTwin(I, 'farCedar', rng),
+  cedar: (rng, I) => farTwin(I, 'spireFir', rng, { margin: 0 }),
   snag: (rng) => { const g = new GeoBuilder(); g.trunk(0, -0.5, 0, 0.3, 0.08, 7 + rng() * 5, 4, vary(0x9a9388, rng, 0.08), rng); return g.build(); },
   boulder: (rng) => farRock(rng), // round A-C: a plain block of ~16 triangles (the slanted rock was 128)
   shrub: (rng, I) => (I.n ? farTwin(I, 'farShrub', rng) : lowShrub(rng)),
@@ -885,7 +879,7 @@ const LOW = {
   jackPine: (rng, I) => farTwin(I, 'farJackPine', rng, { trunk: 0.3 }),
   hazel: (rng, I) => farTwin(I, 'farClump', rng),
   alder: (rng, I) => farTwin(I, 'farClump', rng),
-  sapling: (rng, I) => farTwin(I, 'farSpruce', rng),
+  sapling: (rng, I) => farTwin(I, 'spireFir', rng, { margin: 0 }),
   regrowth: (rng, I) => farTwin(I, 'farClump', rng),
   fern: (rng, I) => farTwin(I, 'frond', rng),
   log: (rng) => { const g = new GeoBuilder(); g.trunk(0, -3.4, 0, 0.32, 0.2, 6.8, 3, vary(0x857360, rng, 0.07), rng); const geo = g.build(); geo.rotateZ(Math.PI / 2); geo.translate(0, 0.26, 0); return geo; },
@@ -894,11 +888,11 @@ const LOW = {
   tamarack: (rng, I) => farTwin(I, 'farTamarack', rng, { trunk: 0.25 }),
   aspen: (rng, I) => farTwin(I, 'farAspen', rng, { trunk: 0.45 }),
   ash: (rng, I) => farTwin(I, 'farAspen', rng, { trunk: 0.4 }), // d2 land: far off an ash reads as an aspen
-  blackSpruce: (rng, I) => farTwin(I, 'farBlackSpruce', rng),
+  blackSpruce: (rng, I) => farTwin(I, 'spireThin', rng, { margin: 0 }),
   talus: (rng) => farRock(rng, { scree: true }), // round A-C: likewise (the near block was 76)
   cliff: (rng, v) => cliffModuleFar(rng, v), // d2 land: the slabs' and the domes' far twins their own
   leatherleaf: (rng, I, v) => lowMat(rng, v),
-  bogPole: (rng, I, v) => (v % 6 === 5 || !I.n ? LOW.snag(rng) : farTwin(I, 'farBlackSpruce', rng, { trunk: 0.5 })),
+  bogPole: (rng, I, v) => (v % 6 === 5 || !I.n ? LOW.snag(rng) : farTwin(I, 'spireThin', rng, { margin: 0, trunk: 0.5 })),
 };
 
 // index order must match placement.js SPECIES. `leaves`: deciduous, with an autumn colour (linear rgb).
@@ -1014,10 +1008,10 @@ function tagLeaves(geo, evergreen = false) {
 // and does not crawl. Into a target without samples the same material takes the plain cut (uCardCover).
 export const CARD = {
   uCardMap: { value: null },
-  uCardCut: { value: new THREE.Vector4(0.5, 0.12, 6, 60) },
-  // the swell: x how much a card grows about its anchor at full distance (0.6 = 60 % bigger), y and z the
+  uCardCut: { value: new THREE.Vector4(0.5, 0.32, 6, 60) },
+  // the swell: x how much a card grows about its anchor at full distance (0.12 = 12 % bigger: more, and a crown far off turns into round puffs), y and z the
   // distances it starts and finishes growing over; up close a card is exactly where its branch put it
-  uCardGrow: { value: new THREE.Vector3(0.7, 35, 250) },
+  uCardGrow: { value: new THREE.Vector3(0.12, 35, 250) },
   uEye: { value: new THREE.Vector3() },
   // the glow: x how strong (against the sun's direct light on a leaf facing it), y the lobe's sharpness (a
   // power of how straight the sun is behind the card), z and w the distances it fades to 40 % over
@@ -1125,7 +1119,7 @@ const cardBegin = (eye) => `
 // Into a target with no samples (the water's mirror pass, or a preset without MSAA) the coverage would be dithered
 // or cut at half by the driver, so there uCardCover is 0 and the card cuts at the middle of the ramp, opaque.
 const cardCut = `
-  vec4 cardTex = texture2D( uCardMap, max( vCardUv, 0.0 ) );
+  vec4 cardTex = texture2D( uCardMap, max( vCardUv, 0.0 ), 0.7 ); // (a little soft: the dabs are small and bright, and must not sparkle as the canoe glides)
   float cardCut = mix( uCardCut.x, uCardCut.y, smoothstep( uCardCut.z, uCardCut.w, vCardDist ) );
   #ifdef ALPHA_TO_COVERAGE
     float cardAw = max( fwidth( cardTex.a ), 1e-4 );
@@ -1153,14 +1147,14 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
     if ( warm > 0.0 ) {
       float k = saturate( dot( geometryNormal, directLight.direction ) );
       vec3 t = material.diffuseColor, w = dot( t, vec3( 0.3, 0.5, 0.2 ) ) * uLeafWarmTint;
-      reflectedLight.directDiffuse += k * warm * sc * BRDF_Lambert( w - t );
+      reflectedLight.directDiffuse += k * warm * lookCast * sc * BRDF_Lambert( w - t );
     }
   }
   if ( leafGlow > 0.0 ) {
     float back = saturate( -dot( geometryViewDir, directLight.direction ) );
     vec3 t = material.diffuseColor;
     t = mix( t, t * t / max( dot( t, vec3( 0.3, 0.5, 0.2 ) ), 1e-3 ), 0.4 );
-    reflectedLight.directDiffuse += leafGlow * uLeafGlow.x * pow( back, uLeafGlow.y ) * directLight.color * BRDF_Lambert( t );
+    reflectedLight.directDiffuse += leafGlow * uLeafGlow.x * pow( back, uLeafGlow.y ) * lookCast * directLight.color * BRDF_Lambert( t );
   }
 }
 #undef RE_Direct
@@ -1168,7 +1162,7 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
 `;
 // in main, once the sprite is read: how much this leaf lets through
 const glowAt = `
-  if ( vCardUv.x >= 0.0 ) leafCard = 1.0;
+  if ( vCardUv.x >= 0.0 ) { leafCard = 1.0; lookEdge = ( cardTex.g - 0.5 ) * 1.1; lookShade = mix( vec3( 1.0 ), vec3( 0.42, 0.6, 0.85 ), smoothstep( 0.3, 0.9, cardTex.g ) ); } // the lit dabs take the light first, the deep ones last
   if ( vCardUv.x >= 0.0 ) leafGlow = mix( 0.2, 1.0, vCardOpen ) * ( 0.4 + 0.6 * ( 1.0 - smoothstep( cardCut, 1.0, cardTex.a ) ) ) * mix( 1.0, 0.4, smoothstep( uLeafGlow.z, uLeafGlow.w, vCardDist ) );`;
 
 // Every pass says whether the target it draws into has samples (uCardCover, see cardCut): set as each card mesh is
@@ -1216,12 +1210,12 @@ function makeCardMaterial(autumn, species = null) {
       // rain (weather.js): bark soaks it up and darkens (porosity 1), the leaves and needles shed it (0.3) and take
       // a faint sheen
       applyWet(shader, { porosity: '( vCardUv.x >= 0.0 || vLookWrap > 0.3 ) ? 0.3 : 1.0', gloss: '( vCardUv.x >= 0.0 || vLookWrap > 0.3 ) ? 0.08 : 0.3' });
-      // snow (snow.js): on the crown's top-lit cards in clumps (the cards' normals point out of the crown), less of it once
+      // snow (snow.js): on the crown's top-lit cards in clumps, on their light dabs more than the dark under them (the cards' normals point out of the crown), less of it once
       // the melt starts (the trees shed theirs first); a light line along the tops of the bare branches; the trunks'
       // and the shrubs' lower parts buried in the pack
       applySnow(shader, {
         foot: true,
-        lie: '( vCardUv.x >= 0.0 || vLookWrap > 0.3 ) ? smoothstep( 0.2, 0.7, snowN.y ) * smoothstep( 0.44, 0.56, lookNoise( snowWp.xz / 0.35 + snowWp.y * 2.3, 74u ) + 0.35 * ( snowN.y - 0.45 ) ) * 0.85 : smoothstep( 0.45, 0.85, snowN.y ) * 0.5',
+        lie: '( vCardUv.x >= 0.0 || vLookWrap > 0.3 ) ? smoothstep( 0.2, 0.7, snowN.y ) * smoothstep( 0.44, 0.56, lookNoise( snowWp.xz / 0.35 + snowWp.y * 2.3, 74u ) + 0.35 * ( snowN.y - 0.45 ) ) * mix( 0.25, 0.9, smoothstep( -0.25, 0.1, lookEdge ) ) : smoothstep( 0.45, 0.85, snowN.y ) * 0.5',
       });
     },
   });

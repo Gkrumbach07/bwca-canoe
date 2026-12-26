@@ -234,15 +234,15 @@ const TREE_NAMES = TREES.map((sp) => Object.keys(SPECIES).find((k) => SPECIES[k]
 const _w = new Float64Array(TREES.length);
 function treeWeights(h, stand, aspens, thick, ash = false) {
   const w = _w, dry = h.dry, wet = h.wet, up = (k) => Math.max(0, 1 - k * wet); // the upland trees give way on wet ground
-  // (the shore: cedar, balsam fir and spruce make the dark wall at the water, birch and the pines through it, an old
-  // white pine standing over a point)
+  // (the shore: spruce and balsam fir make the dark comb of spires at the water, cedar low among them, birch and the
+  // pines through it, an old white pine standing over a point: the poster's shore)
   w[0] = (0.09 + 0.5 * h.ridge + 0.3 * h.shore + 0.15 * dry) * up(1.3);                                                // white pine
-  w[1] = (0.16 + 0.95 * h.moist + 0.3 * h.soil * (1 - dry) + 0.9 * thick + 0.3 * h.steep * (1 - dry) + 0.6 * h.shore) * up(0.55) * (1 - 0.5 * dry); // white spruce, balsam fir
+  w[1] = (0.16 + 0.95 * h.moist + 0.3 * h.soil * (1 - dry) + 0.9 * thick + 0.3 * h.steep * (1 - dry) + 1.1 * h.shore) * up(0.55) * (1 - 0.5 * dry); // white spruce, balsam fir
   w[2] = (0.03 + 0.5 * h.ridge * smoothstep(0.15, 0.4, h.soil) + 0.45 * dry * smoothstep(0.2, 0.5, h.soil)) * up(1.3);   // red pine
-  w[3] = (0.07 + 1.6 * stand + 0.5 * h.steep + 0.6 * h.scree + 0.15 * h.moist + 0.3 * h.shore) * up(0.75);              // paper birch
-  w[4] = 0.02 + 1.1 * h.shore * (0.4 + 0.6 * Math.max(h.moist, wet)) + 0.6 * wet * (1 - h.bog) + 0.35 * h.steep * h.shore + 0.5 * h.scree * h.shore; // cedar
+  w[3] = (0.07 + 1.6 * stand + 0.5 * h.steep + 0.6 * h.scree + 0.15 * h.moist + 0.2 * h.shore) * up(0.75);              // paper birch
+  w[4] = 0.02 + 0.7 * h.shore * (0.4 + 0.6 * Math.max(h.moist, wet)) + 0.6 * wet * (1 - h.bog) + 0.35 * h.steep * h.shore + 0.5 * h.scree * h.shore; // cedar
   w[5] = 0.01 + 0.05 * thick;                                                                                          // a dead stem
-  w[6] = (0.035 + 0.35 * h.ridge + 0.15 * h.shore + 0.45 * h.point) * up(1.3);                                          // white pine over the canopy
+  w[6] = (0.035 + 0.35 * h.ridge + 0.2 * h.shore + 0.6 * h.point) * up(1.3);                                          // white pine over the canopy
   w[7] = (0.01 + 1.2 * dry * (1 - h.soil) + 0.8 * h.crack * dry + 0.5 * h.ridge * (1 - h.soil)) * up(1.3);              // jack pine
   w[8] = 2.0 * wet * wet * (0.4 + 0.6 * h.bog);                                                                      // tamarack
   w[9] = (0.05 + 1.3 * aspens + 0.35 * h.steep * (0.5 + 0.5 * Math.max(0, h.sun)) + 0.3 * h.scree) * up(0.8);          // quaking aspen

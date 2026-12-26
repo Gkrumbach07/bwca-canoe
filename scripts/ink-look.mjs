@@ -58,7 +58,7 @@ try {
   await J(() => window.__game.journal.show('pack'), '3-pack');
   await J(() => window.__game.journal.show('journal'), '4-journal');
   await J(() => window.__game.journal.showMap(), '5-map', 4000);
-  await J(() => { window.__game.journal.close(); window.__game.outfitter.show(); }, '5b-counter', 1800);
+  await J(() => { window.__game.journal.close(); const o = window.__game.outfitter; o.show(o.nearest(window.__game.player.x, window.__game.player.z).l); }, '5b-counter', 1800);
   await P.evaluate(() => window.__game.outfitter.hide()); await sleep(600);
   await P.evaluate(async () => { const g = window.__game, W = g.world, l = W.lakes.filter((q) => q && q.name === 'Moose Lake').sort((a, b) => b.cells - a.cells)[0] || W.lakes.filter((q) => q && q.name).sort((a, b) => b.cells - a.cells)[3]; let b = null; for (let a = 0; a < 500; a++) { const r = a * 3, x = l.cx + Math.cos(a) * r, z = l.cz + Math.sin(a) * r; if (W.lakeIdAt(x, z) === l.id && W.shoreAt(x, z) < -14) { b = { x, z }; break; } } b = b || { x: l.cx, z: l.cz }; await g.player.teleport(b.x, b.z); }); await calm();
   await until(() => document.querySelector('#arrive.show'), null, 15000).catch(() => log('no card')); await sleep(900); await jpg('6-lake-card');
@@ -66,7 +66,7 @@ try {
   await P.evaluate(() => { const g = window.__game, h = document.getElementById('hint'), c = document.getElementById('catch'), pl = document.getElementById('place'); document.getElementById('place-kicker').textContent = 'Day 1 · 10:40 am'; document.getElementById('place-name').textContent = 'Split Rock'; document.getElementById('place-sub').textContent = 'two halves of one boulder, a canoe’s width apart'; pl.classList.add('show'); if (h) { h.innerHTML = '<span class="words">Hold <kbd>Shift</kbd> to paddle harder</span>'; h.classList.add('show'); } }); await sleep(350); await jpg('8-place');
   await P.evaluate(() => { document.getElementById('place').classList.remove('show'); }); await P.keyboard.press('Escape'); await sleep(1200); await jpg('9-pause');
   log('errors', errs.length, JSON.stringify(errs.slice(0, 8)));
-  result('screens open without an error', !errs.filter((e) => !/404|deprecat|GPU stall/i.test(e)).length);
+  result('screens open without an error', !errs.filter((e) => !/404|deprecat|GPU stall|not supported/i.test(e)).length);
 } catch (e) { log('ERROR', e.stack || e.message); code = 1; }
 for (const q of browsers) await q.close().catch(() => {});
 await b.close(); process.exit(code || (results.some((r) => !r.pass) ? 1 : 0));

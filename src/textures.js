@@ -24,25 +24,29 @@ import { mulberry32 } from './rng.js';
 //   spriteUV(name, s, t)  -> [u, v] in the atlas for sprite coordinates (s, t)
 //   SLOTS[name].anchor    -> [s, t] where the sprite attaches
 
-export const ATLAS_SIZE = 1024;
+export const ATLAS_SIZE = 2048;
 export const SLOTS = Object.freeze({
-  leaf: { x: 0, y: 0, w: 512, h: 512, anchor: [0.5, 0.5], halo: 0.36 },        // a birch's leaf cluster: twigs from the centre
-  leafRound: { x: 512, y: 0, w: 256, h: 256, anchor: [0.5, 0.5], halo: 0.36 }, // broad round leaves: hazel, alder, shrubs
+  leaf: { x: 0, y: 0, w: 512, h: 512, anchor: [0.5, 0.5], halo: 0.12 },        // a birch's leaf cluster: twigs from the centre
+  leafRound: { x: 512, y: 0, w: 256, h: 256, anchor: [0.5, 0.5], halo: 0.12 }, // broad round leaves: hazel, alder, shrubs
   grass: { x: 768, y: 0, w: 256, h: 256, anchor: [0.5, 0], halo: 0.22 },       // a clump of blades from one root
-  spray: { x: 0, y: 512, w: 512, h: 256, anchor: [0, 0.5], halo: 0.38 },       // a conifer spray: twig along s from the trunk
-  tuft: { x: 0, y: 768, w: 512, h: 256, anchor: [0, 0.5], halo: 0.36 },        // a pine branchlet ending in a brush of long needles
-  frond: { x: 512, y: 512, w: 256, h: 512, anchor: [0.5, 0], halo: 0.3 },      // a bracken frond, stalk at the bottom
+  spray: { x: 0, y: 512, w: 512, h: 256, anchor: [0, 0.5], halo: 0.12 },       // a conifer spray: twig along s from the trunk
+  tuft: { x: 0, y: 768, w: 512, h: 256, anchor: [0, 0.5], halo: 0.12 },        // a pine branchlet ending in a brush of long needles
+  frond: { x: 512, y: 512, w: 256, h: 512, anchor: [0.5, 0], halo: 0.12 },      // a bracken frond, stalk at the bottom
+  // the poster's trees (the Unity game's look): a whole conifer painted as a serrated spire, a pine's flat clump from the
+  // side and from below. No halo: their edges are their drawing, near and far
+  spire: { x: 1024, y: 0, w: 384, h: 1024, anchor: [0.5, 0], halo: 0 },         // white spruce
+  spireFir: { x: 1408, y: 0, w: 320, h: 1024, anchor: [0.5, 0], halo: 0 },      // balsam fir, the young fir, the cedar
+  spireThin: { x: 1728, y: 0, w: 320, h: 1024, anchor: [0.5, 0], halo: 0 },     // black spruce, a club at its top
+  plate: { x: 0, y: 1024, w: 512, h: 256, anchor: [0.5, 0.35], halo: 0 },       // a pine's clump of needles, level, flat below
+  pad: { x: 512, y: 1024, w: 256, h: 256, anchor: [0.5, 0.5], halo: 0 },        // the same from above or below
   // the far crowns (vegetation.js FAR_SPRITES paints them): the conifers' cones tall, the rest square
-  farSpruce: { x: 768, y: 256, w: 128, h: 256, anchor: [0.5, 0], halo: 0 },     // white spruce and balsam fir (and the young fir)
-  farBlackSpruce: { x: 896, y: 256, w: 128, h: 256, anchor: [0.5, 0], halo: 0 },
-  farCedar: { x: 768, y: 512, w: 128, h: 256, anchor: [0.5, 0], halo: 0 },
   farTamarack: { x: 896, y: 512, w: 128, h: 256, anchor: [0.5, 0], halo: 0 },
-  farWhitePine: { x: 512, y: 256, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },
-  farRedPine: { x: 640, y: 256, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },
-  farTallPine: { x: 512, y: 384, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },
-  farJackPine: { x: 640, y: 384, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },
-  farBirch: { x: 768, y: 768, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },
-  farAspen: { x: 896, y: 768, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },
+  farWhitePine: { x: 0, y: 1536, w: 256, h: 256, anchor: [0.5, 0], halo: 0 },
+  farRedPine: { x: 256, y: 1536, w: 256, h: 256, anchor: [0.5, 0], halo: 0 },
+  farTallPine: { x: 512, y: 1536, w: 256, h: 256, anchor: [0.5, 0], halo: 0 },
+  farJackPine: { x: 768, y: 1536, w: 256, h: 256, anchor: [0.5, 0], halo: 0 },
+  farBirch: { x: 0, y: 1792, w: 256, h: 256, anchor: [0.5, 0], halo: 0 },
+  farAspen: { x: 256, y: 1792, w: 256, h: 256, anchor: [0.5, 0], halo: 0 },
   farShrub: { x: 768, y: 896, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },
   farClump: { x: 896, y: 896, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },      // hazel and alder
 });
@@ -73,7 +77,7 @@ export function foliageAtlas() {
   atlas.anisotropy = 4;
   atlas.flipY = false;
   atlas.name = 'foliage-atlas';
-  for (const name of ['leaf', 'leafRound', 'grass', 'spray', 'tuft', 'frond']) {
+  for (const name of ['leaf', 'leafRound', 'grass', 'spray', 'tuft', 'frond', 'spire', 'spireFir', 'spireThin', 'plate', 'pad']) {
     const S = SLOTS[name], cv = canvas(S.w, S.h);
     PAINT[name](cv.getContext('2d'), S.w, S.h, mulberry32(9000 + name.length * 31 + name.charCodeAt(0)));
     canvases[name] = cv;
@@ -102,19 +106,19 @@ export function repaintFar() {
 // puff it is out there; `shade` multiplies its value. The cards are laid over each other with no halo after.
 export function paintFarSprite(name, cards, { cut = 0.12 } = {}) {
   const S = SLOTS[name], w = S.w, h = S.h, D = atlas.image.data, A = ATLAS_SIZE;
-  const acc = new Float32Array(w * h * 2); // premultiplied value, alpha
-  const sample = (x, y, o) => { // bilinear, atlas pixels: alpha in [0], value in [1]
+  const acc = new Float32Array(w * h * 4); // premultiplied colour, alpha
+  const sample = (x, y, o) => { // bilinear, atlas pixels: alpha in [0], colour in [1..3]
     x -= 0.5; y -= 0.5;
     const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
-    let a = 0, v = 0;
+    let a = 0, v = 0, vg = 0, vb = 0;
     for (let q = 0; q < 4; q++) {
       const ii = Math.min(A - 1, Math.max(0, i + (q & 1))), jj = Math.min(A - 1, Math.max(0, j + (q >> 1)));
       const wq = (q & 1 ? fx : 1 - fx) * (q >> 1 ? fy : 1 - fy), k = (jj * A + ii) * 4;
-      a += D[k + 3] * wq; v += D[k] * wq;
+      a += D[k + 3] * wq; v += D[k] * wq; vg += D[k + 1] * wq; vb += D[k + 2] * wq;
     }
-    o[0] = a / 255; o[1] = v / 255;
+    o[0] = a / 255; o[1] = v / 255; o[2] = vg / 255; o[3] = vb / 255;
   };
-  const s = [0, 0];
+  const s = [0, 0, 0, 0];
   for (const c of cards) {
     const [ua, ub, ud] = c.uv, toPx = (p) => [INSET + p[0] * (w - 2 * INSET), INSET + (1 - p[1]) * (h - 2 * INSET)]; // as spriteUV reads it
     const pa = toPx(c.p[0]), pb = toPx(c.p[1]), pd = toPx(c.p[2]);
@@ -129,19 +133,18 @@ export function paintFarSprite(name, cards, { cut = 0.12 } = {}) {
       sample(ua[0] + sg * (ub[0] - ua[0]), ua[1] + tg * (ud[1] - ua[1]), s);
       const al = smooth(cut - 0.035, cut + 0.035, s[0]);
       if (al <= 0) continue;
-      const k = (y * w + x) * 2;
-      acc[k] = s[1] * c.shade * al + acc[k] * (1 - al);
-      acc[k + 1] = al + acc[k + 1] * (1 - al);
+      const k = (y * w + x) * 4;
+      for (let q = 0; q < 3; q++) acc[k + q] = s[q + 1] * c.shade * al + acc[k + q] * (1 - al);
+      acc[k + 3] = al + acc[k + 3] * (1 - al);
     }
   }
   // into the slot: straight alpha, the mean value carried into the clear texels (no dark fringe in the mips)
-  let sv = 0, sa = 0;
-  for (let i = 0; i < w * h; i++) { sv += acc[i * 2]; sa += acc[i * 2 + 1]; }
-  const mean = sa ? sv / sa : 0.8;
+  const sum = [0, 0, 0, 0];
+  for (let i = 0; i < acc.length; i++) sum[i & 3] += acc[i];
+  const mean = [0, 1, 2].map((q) => (sum[3] ? sum[q] / sum[3] : 0.8));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, a = acc[i * 2 + 1], v = a > 1e-4 ? acc[i * 2] / a : mean, o = ((S.y + y) * A + S.x + x) * 4;
-    const g = Math.round(255 * Math.min(1, mean + (v - mean) * Math.min(1, a * 4)));
-    D[o] = D[o + 1] = D[o + 2] = g;
+    const i = (y * w + x) * 4, a = acc[i + 3], o = ((S.y + y) * A + S.x + x) * 4;
+    for (let q = 0; q < 3; q++) D[o + q] = Math.round(255 * Math.min(1, mean[q] + ((a > 1e-4 ? acc[i + q] / a : mean[q]) - mean[q]) * Math.min(1, a * 4)));
     D[o + 3] = Math.round(255 * a);
   }
   atlas.needsUpdate = true;
@@ -296,10 +299,97 @@ function paintCluster(ctx, w, h, rng, o) {
   }
 }
 
+// ---- the poster's foliage: few flat tones, dab by dab ----
+// A sprite's colour multiplies the tree's own (its sunlit tip colour, vegetation.js), so a tone is painted as its ratio to
+// a tip: the deep tones come out teal, the lit dabs the tip itself. TONES: deepest, body, half light, lit.
+const lin = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), srgb = (l) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055);
+const tonesOf = (tip, list) => list.map((t) => `rgb(${[16, 8, 0].map((k) => Math.round(srgb(Math.min(1, lin((t >> k) & 255) / lin((tip >> k) & 255))))).join(',')})`);
+const TONES = {
+  spruce: tonesOf(0xa8bf6e, [0x163a3a, 0x27544c, 0x5c8248, 0xa8bf6e]),
+  fir: tonesOf(0x9fbc70, [0x1a3f3a, 0x2c5c4c, 0x608648, 0x9fbc70]),
+  black: tonesOf(0x8fa868, [0x153636, 0x234b46, 0x4c7044, 0x8fa868]),
+  pine: tonesOf(0xaec06a, [0x1f4743, 0x376650, 0x6c8f4c, 0xaec06a]),
+  leaf: tonesOf(0xbcc868, [0x4a7c4c, 0x769c4a, 0xa2b856, 0xbcc868]),
+};
+// a value of the older needle sprites (0.4 dark .. 1 lit) as a tone between them
+const toned = (tones, v) => tones[v < 0.52 ? 0 : v < 0.72 ? 1 : v < 0.88 ? 2 : 3];
+// one dab of the brush: a short pointed stroke from (x, y) along a
+function dab(ctx, x, y, a, L, wd, col) {
+  const c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + u * c - v * s, y + u * s + v * c];
+  ctx.fillStyle = col; ctx.beginPath();
+  ctx.moveTo(...at(0, 0)); ctx.lineTo(...at(L * 0.3, -wd)); ctx.lineTo(...at(L * 0.75, -wd * 0.7)); ctx.lineTo(...at(L, 0)); ctx.lineTo(...at(L * 0.6, wd)); ctx.lineTo(...at(L * 0.15, wd * 0.7));
+  ctx.closePath(); ctx.fill();
+}
+// A whole conifer from the side: tiers of drooping boughs either side of the stem, each a toothed wedge hanging over the
+// one below, dark, its upper edge caught by the light in dabs toward the tip. env(t) -> the half width (0..1) at t up it.
+function paintSpire(ctx, w, h, rng, { tones, tiers, env, droop = 0.35, lit = 1 }) {
+  const cx = w / 2, half = w * 0.47, y = (t) => h * (0.992 - 0.985 * t);
+  // the stem's own mass, so the spire has no hole up its middle
+  ctx.fillStyle = tones[0]; ctx.beginPath(); ctx.moveTo(cx, y(1));
+  for (let i = 0; i <= 40; i++) { const t = 1 - i / 40; ctx.lineTo(cx + half * env(t) * (0.42 + 0.2 * rng()), y(t)); }
+  for (let i = 40; i >= 0; i--) { const t = 1 - i / 40; ctx.lineTo(cx - half * env(t) * (0.42 + 0.2 * rng()), y(t)); }
+  ctx.closePath(); ctx.fill();
+  const bough = (t, side, L, back) => {
+    const y0 = y(t), dr = droop * (1.1 - 0.5 * t) + SPREAD(rng) * 0.08, th = (h / tiers) * (1.0 + 0.9 * rng()) * (0.55 + 0.45 * (1 - t));
+    const px = (u) => cx + side * L * u, top = (u) => y0 + L * dr * (u ** 1.3) - L * 0.12 * u * u, low = (u) => top(u) + th * (1 - u) ** 0.6 * (0.9 + 0.5 * u);
+    const N = Math.max(5, Math.round(L / (w * 0.028)));
+    ctx.fillStyle = tones[back ? 0 : 1]; ctx.beginPath(); ctx.moveTo(cx, y0 - th * 0.2);
+    for (let i = 1; i <= N; i++) ctx.lineTo(px(i / N), top(i / N) - (i % 2) * th * 0.1);
+    for (let i = N - 1; i >= 0; i--) { const u = i / N; ctx.lineTo(px(u + 0.45 / N), low(u) + th * (0.25 + 0.35 * rng())); ctx.lineTo(px(u), low(u) - th * 0.12); }
+    ctx.closePath(); ctx.fill();
+    if (back) return;
+    for (let i = 0, n = Math.round(N * 1.8); i < n; i++) { // the half light, then the lit dabs on the outer half
+      const u = 0.12 + 0.86 * rng(), a = (side > 0 ? 0 : Math.PI) + side * (0.45 + 0.5 * rng());
+      dab(ctx, px(u), top(u) + th * (0.1 + 0.45 * rng()), a, w * 0.034, w * 0.0085, tones[2]);
+    }
+    for (let i = 0, n = Math.round(N * 0.8 * lit); i < n; i++) {
+      const u = 0.4 + 0.58 * rng() ** 0.7, a = (side > 0 ? 0 : Math.PI) + side * (0.3 + 0.45 * rng());
+      dab(ctx, px(u), top(u) + th * 0.1 * rng(), a, w * 0.036, w * 0.0085, tones[3]);
+    }
+  };
+  for (let i = 0; i < tiers; i++) {
+    const at0 = (i + 0.35) / tiers;
+    for (const side of rng() < 0.5 ? [1, -1] : [-1, 1]) {
+      const t = Math.max(0.004, at0 + SPREAD(rng) * 0.6 / tiers); // each side's boughs at their own heights: no stack of plates
+      bough(Math.min(0.985, t + 0.4 / tiers), side, half * env(t) * (0.7 + 0.25 * rng()), true);
+      bough(t, side, half * env(t) * (0.7 + 0.3 * rng() ** 0.6 - (rng() < 0.12 ? 0.2 : 0)), false);
+    }
+  }
+  ctx.fillStyle = tones[1]; ctx.beginPath(); ctx.moveTo(cx - w * 0.012, y(0.93)); ctx.lineTo(cx, y(1)); ctx.lineTo(cx + w * 0.012, y(0.93)); ctx.fill();
+}
+// a mass of dabs: `n` of them over a shape, from the deep ones at the back to the lit ones in front. at(rng, k) -> [x, y, angle, out 0..1, light 0..1]
+function paintMass(ctx, n, L, wd, tones, rng, at) {
+  for (let i = 0; i < n; i++) {
+    const z = i / n, [x, y, a, light] = at(rng, z), v = z * 0.75 + light * 0.5 + SPREAD(rng) * 0.16;
+    dab(ctx, x, y, a, L * (0.75 + 0.5 * rng()), wd * (0.8 + 0.4 * rng()), tones[v < 0.34 ? 0 : v < 0.62 ? 1 : v < 0.86 ? 2 : 3]);
+  }
+}
+
 const PAINT = {
-  // birch: small ovate leaves with a pointed tip and a toothed edge, two hundred-odd on nine twigs and their
-  // side twigs, crowded enough that the cluster reads as a ragged mass of leaves rather than a spray of them
-  leaf(ctx, w, h, rng) { paintCluster(ctx, w, h, rng, { twigs: 9, subs: 3, leaves: 230, len: w * 0.085, wid: 0.42, shape: [0.6, 0.95], teeth: 0.07, reach: w * 0.36 }); },
+  spire(ctx, w, h, rng) { paintSpire(ctx, w, h, rng, { tones: TONES.spruce, tiers: 34, env: (t) => Math.min(1, 0.78 + 1.6 * t) * (1 - t) ** 0.88 + 0.015 }); },
+  spireFir(ctx, w, h, rng) { paintSpire(ctx, w, h, rng, { tones: TONES.fir, tiers: 25, env: (t) => Math.min(1, 0.85 + t) * (1 - t) ** 0.95 + 0.015, droop: 0.16, lit: 1.2 }); },
+  spireThin(ctx, w, h, rng) { paintSpire(ctx, w, h, rng, { tones: TONES.black, tiers: 34, env: (t) => (0.62 + 0.38 * Math.sin(t * 9) * (1 - t) + (t > 0.8 && t < 0.93 ? 0.2 : 0)) * Math.min(1, (1 - t) * 3.2) ** 0.8 + 0.02, droop: 0.6, lit: 0.7 }); },
+  // a pine's clump from the side: a low cloud of needles, flat underneath, its top caught by the light, ragged ends
+  plate(ctx, w, h, rng) {
+    const base = h * 0.66, lobes = [[0.2, 0.5], [0.38, 0.82], [0.56, 1], [0.74, 0.74], [0.87, 0.42]].map(([x, k]) => [w * (x + SPREAD(rng) * 0.03), k]);
+    const top = (x) => { let m = 0; for (const [lx, k] of lobes) m = Math.max(m, k * Math.sqrt(Math.max(0, 1 - ((x - lx) / (w * 0.15)) ** 2))); return base - m * h * 0.5; };
+    twig(ctx, [[w * 0.12, base + h * 0.05], [w * 0.5, base + h * 0.02], [w * 0.88, base - h * 0.02]], w * 0.012, w * 0.006, 0.3);
+    paintMass(ctx, 620, w * 0.052, w * 0.0062, TONES.pine, rng, (r) => {
+      const x = w * (0.09 + 0.82 * r()), t = top(x), u = r(), yy = t + (base - t) * u + h * 0.05 * r();
+      return [x, yy, -Math.PI / 2 + (x / w - 0.5) * 1.9 + SPREAD(r) * 0.9, 0.85 - u * 1.25];
+    });
+  },
+  pad(ctx, w, h, rng) {
+    twig(ctx, [[w * 0.5, h * 0.5], [w * 0.8, h * 0.55]], w * 0.02, w * 0.01, 0.3);
+    paintMass(ctx, 380, w * 0.1, w * 0.013, TONES.pine, rng, (r) => { const a = r() * 6.28, d = Math.sqrt(r()) * w * 0.38 * (0.8 + 0.2 * Math.sin(a * 5 + 1)); return [w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, a + SPREAD(r) * 0.6, 0.1]; });
+  },
+  // birch, aspen, ash: a round ragged mass of leaf dabs, loose ones off its edge
+  leaf(ctx, w, h, rng) {
+    paintMass(ctx, 560, w * 0.062, w * 0.017, TONES.leaf, rng, (r) => {
+      const a = r() * 6.28, d = r() ** 0.55 * w * 0.41 * (0.84 + 0.12 * Math.sin(a * 5 + 2) + 0.06 * Math.sin(a * 11));
+      return [w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, a + SPREAD(r) * 1.4, 0.12 + 0.2 * r()];
+    });
+  },
   // hazel and alder: broad round leaves, fewer and larger
   leafRound(ctx, w, h, rng) { paintCluster(ctx, w, h, rng, { twigs: 6, subs: 2, leaves: 52, len: w * 0.15, wid: 0.5, shape: [0.45, 0.6], teeth: 0.05, reach: w * 0.3 }); },
   // a conifer spray as a spruce or fir branch end hangs: the twig out from the trunk end (left), sagging toward
@@ -348,7 +438,7 @@ const PAINT = {
       const body = new Path2D(), [bx, by] = along(t.pts, t.inner ? 0.1 : 0);
       body.moveTo(bx, by);
       for (let i = 1; i < t.pts.length; i++) if ((i / (t.pts.length - 1)) > (t.inner ? 0.1 : 0)) body.lineTo(...t.pts[i]);
-      ctx.lineCap = 'butt'; ctx.lineWidth = t.body; ctx.strokeStyle = grey(v * 0.72); ctx.stroke(body);
+      ctx.lineCap = 'butt'; ctx.lineWidth = t.body; ctx.strokeStyle = toned(TONES.spruce, v * 0.72); ctx.stroke(body);
       ctx.lineCap = 'round';
       // needles: six round every step of the shoot, pointing forward and out, short; three bands along it (its
       // inner end darker), the root halves and the tip halves of a band each drawn as one stroke
@@ -367,8 +457,8 @@ const PAINT = {
       ctx.lineWidth = Math.max(1.4, 1.7 * S);
       bands.forEach(([root, tip], i) => {
         const vb = v + 0.07 * i;
-        ctx.strokeStyle = grey(vb * 0.84); ctx.stroke(root);
-        ctx.strokeStyle = grey(Math.min(1, vb * 1.2 + 0.05)); ctx.stroke(tip);
+        ctx.strokeStyle = toned(TONES.spruce, vb * 0.84); ctx.stroke(root);
+        ctx.strokeStyle = toned(TONES.spruce, Math.min(1, vb * 1.2 + 0.05)); ctx.stroke(tip);
       });
     }
   },
@@ -398,7 +488,7 @@ const PAINT = {
       const v = 0.72 + 0.28 * n.z;
       const pts = curve(n.x, n.y, n.ang, n.L, SPREAD(rng) * 0.2, 3);
       ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.6, w * 0.0046);
-      for (let i = 1; i < pts.length; i++) { ctx.strokeStyle = grey(v * (0.86 + 0.2 * i / (pts.length - 1))); ctx.beginPath(); ctx.moveTo(...pts[i - 1]); ctx.lineTo(...pts[i]); ctx.stroke(); }
+      for (let i = 1; i < pts.length; i++) { ctx.strokeStyle = toned(TONES.pine, v * (0.86 + 0.2 * i / (pts.length - 1))); ctx.beginPath(); ctx.moveTo(...pts[i - 1]); ctx.lineTo(...pts[i]); ctx.stroke(); }
     }
   },
   // a clump of grass blades from one root, curving out, dark at the root and pale at the tips

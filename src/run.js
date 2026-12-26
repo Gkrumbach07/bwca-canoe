@@ -16,6 +16,7 @@
 import { RUN_VERBS } from './story-allows.js';
 import { RUN_TUNE, MPH, Stealth } from './stealth.js';
 import { checkpoint } from './checkpoint.js';
+import { sx } from './scale.js'; // the small map
 import { watchers } from './watchers.js';
 import { routeFor, legAt, PORTAGE_ENDS, STASHES, PT } from './run-legs.js';
 import { defineRunItems, RUN_ITEM, hasCans, giveCans, cansDown } from './run-items.js';
@@ -298,9 +299,9 @@ export class Run {
     if (this.firstLight && h >= 6 && !this.said.has('scanner.dawn.5')) this.scan('scanner.dawn.5');
     if (sig.dawnFog && !this.said.has('scanner.dawn.4')) this.scan('scanner.dawn.4');
     // the feint (§6.10): a white light at the narrows, heading west
-    if (watchers.run && sig.lamp === 'white' && Math.hypot(p.x - PT.narrows[0], p.z - PT.narrows[1]) < 600 && !watchers.run.feintUsed) { watchers.feint(true); this.scan('scanner.feint.1'); this.scan('scanner.feint.2'); this.feintT = this.t; }
+    if (watchers.run && sig.lamp === 'white' && Math.hypot(p.x - PT.narrows[0], p.z - PT.narrows[1]) < sx(600) && !watchers.run.feintUsed) { watchers.feint(true); this.scan('scanner.feint.1'); this.scan('scanner.feint.2'); this.feintT = this.t; }
     if (watchers.run && watchers.run.feint && this.legI >= 2 && !this.said.has('scanner.feint.3')) { watchers.feint(false); this.scan('scanner.feint.3'); }
-    if (watchers.run && this.legI >= 1 && p.x < PT.narrows[0] + 400) watchers.run.placedWest = true;
+    if (watchers.run && this.legI >= 1 && p.x < PT.narrows[0] + sx(400)) watchers.run.placedWest = true;
     // stumbles on a carry with the lamp off (§6.5): the pack on rock, the 300 m sound
     if ((p.mode === 'carry' || (p.mode === 'walk' && p.onTrail)) && Math.abs(p.speed || 0) > 0.1 && !sig.day) {
       this.stumbleT = (this.stumbleT || 0) + dt;
@@ -460,7 +461,7 @@ export class Run {
     // never within 400 m of the meeting's lot; left unread, it falls open at the next tired cue on the water)
     const p = this.g.player, m = this.meetAt();
     if (!p || p.mode !== 'paddle') return;
-    if (m && Math.hypot(m.x - p.x, m.z - p.z) < 400) return;
+    if (m && Math.hypot(m.x - p.x, m.z - p.z) < sx(400)) return;
     // polish: end
     s.set('run.n14', true, 'run');
     this.openN14();

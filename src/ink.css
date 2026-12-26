@@ -12,11 +12,11 @@ html:root { /* (html: over index.html's own, wherever the build puts the sheet) 
 #prompt, #hint, #place, #arrive, #catch, #talk .convo, #talk .bark .box, #etip {
   --cream: var(--ink); --cream-86: var(--ink); --cream-72: var(--ink-soft); --cream-65: var(--ink-soft); --cream-50: var(--ink-faint);
   --gold: #a8431f; --moss: #4c7a3a; --sky: #2d5f80; --ember: #c8452e;
-  color: var(--ink); text-shadow: none; background: none; box-shadow: none; border: 9px solid transparent; border-image: url('./torn.svg') 24 fill / 14px / 5px round; border-radius: 0; }
+  color: var(--ink); text-shadow: none; background: var(--paper) padding-box; box-shadow: none; border: 9px solid transparent; border-image: url('./torn.svg') 24 fill / 14px / 5px round; border-radius: 0; }
 :is(#prompt, #hint, #talk .convo, #talk .bark .box) kbd { min-width: 26px; padding: 1px 7px 2px; border: 1.5px solid var(--ink); border-bottom-width: 3px; border-radius: 5px; color: var(--ink); background: rgba(255, 252, 243, .55); }
 #prompt { padding: 3px 10px; bottom: 44px; font: 500 18px/1.35 var(--sans); }
 #prompt .hint.feel { color: var(--ink-soft); }
-#hint, #hint.body, #hint.danger, body > #hint.incard { padding: 1px 8px; background: none; box-shadow: none; color: var(--ink); text-shadow: none; }
+#hint, #hint.body, #hint.danger, body > #hint.incard { padding: 1px 8px; background: var(--paper) padding-box; box-shadow: none; color: var(--ink); text-shadow: none; }
 #hint .words { color: var(--ink); }
 #hint.danger .words { color: #a5301c; font-weight: 700; }
 
@@ -33,6 +33,7 @@ html:root { /* (html: over index.html's own, wherever the build puts the sheet) 
 #place:has(.sub:empty) > .rule { display: none; }
 
 #arrive { padding: 8px 14px 8px 6px; }
+#arrive .kicker { font-size: 10px; letter-spacing: .08em; }
 #arrive canvas { border-color: var(--ink); }
 #arrive .name { font: 700 27px/1.08 var(--poster); letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; }
 #arrive .facts { font: 500 16px/1.35 var(--sans); }
@@ -56,6 +57,7 @@ html:root { /* (html: over index.html's own, wherever the build puts the sheet) 
 
 /* --- sheets and headings -------------------------------------------------------------------------------------------------- */
 .paper h2, :is(.pp-spread, .pp) .pp-page h2, #journal .side.p h2 { font-family: var(--poster); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.paper h2, #journal h2 { font-family: var(--poster) !important; }
 .paper h2 { font-size: 27px; line-height: 1.12; }
 :is(.pp-spread, .pp) .pp-page h2 { font-size: 22px; }
 #journal .side.p h2 { font-size: 20px; }

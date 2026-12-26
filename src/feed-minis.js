@@ -31,7 +31,7 @@ import { storyHook } from './party-camps.js';
 import { explored } from './explored.js';
 import { seasonAt } from './season.js';
 import { isPast } from './edge.js';
-import OUT_PLACES from './outfitter-places.json';
+import BIG_PLACES from './outfitter-places.json'; import SMALL_PLACES from './small/outfitter-places.json'; import { SMALL } from './scale.js'; // the small map
 import DRAFTS from './story-data/text/drafts-7c.json';
 import { MINIS } from './story-data/episodes/index.js';
 import { CYCLES, cycleOf, idOf, bearChain, bearHours, SIGNS, partyFed, soloist, rangers, FAVOURS, FAVOUR_EP, freezeRoute, FOG_ROUTE, FOG_LAKE, FOG_HOURS, LONG, LONG_PROJECTS, longStay, pickN, seedOf, hashStr } from './minis.js';
@@ -291,7 +291,7 @@ export async function connect(t) {
   let solo = null; // { ep, h, id, S }
   const homeEp = () => { const pr = profile || G().profile; return pr && pr.home ? Number(pr.home) : 25; };
   const soloHere = () => { const r = rec('M3'); return !!(r && live() && episodes.window(r.id) && !episodes.ended(r.id)); };
-  const dockSpot = (ep) => { const P = OUT_PLACES[String(ep)], L = storeLayout(ep); if (!P || !P.dockLand) return 'counterEnd'; return { x: P.dockLand[0], z: P.dockLand[1], y: L ? L.floorY - 0.6 : undefined, heading: P.dockHeading || 0 }; };
+  const dockSpot = (ep) => { const P = (SMALL ? SMALL_PLACES : BIG_PLACES).places[String(ep)], L = storeLayout(ep); if (!P || !P.dockLand) return 'counterEnd'; return { x: P.dockLand[0], z: P.dockLand[1], y: L ? L.floorY - 0.6 : undefined, heading: P.dockHeading || 0 }; };
   const stageSolo = () => {
     const r = rec('M3'); if (!r || !npcs || typeof npcs.extraAt !== 'function') return;
     const ep = homeEp(), S = soloist(cyc());
