@@ -19,7 +19,7 @@
 //   modelFor(itemId, data?) → a THREE.Mesh of it at rest (for stream C's uniques lying in the world), or null
 //   holdMatrix(item, hand, forward, right, side, out) → its world matrix in a hand (see HOLD)
 //   mergeModels(list) → one BufferGeometry: list [{ id, data?, matrix }] (matrix: the model's frame into the merged one)
-//   itemMaterial() → the material (prop-kit.js propMaterial)
+//   itemMaterial() → the material (prop-kit.js movingPropMaterial)
 //
 // HOLD, how a hand takes a thing (the walker's arms hang at his sides, so most things hang from the fist):
 //   'hang'     by a loop, a bail, a cord or the gills: the grip point at the hand, the model's `up` axis ('x' for long
@@ -28,7 +28,7 @@
 //   'upright'  held in the fist the way it stands (a cup, a stove, a canister, a camera): its middle at the hand
 //   'point'    a tool by its handle (the -x end), pointing ahead and down: the saw, the knife, the axe, the net
 import * as THREE from 'three';
-import { PropBuilder, propMaterial, TILE } from './prop-kit.js';
+import { PropBuilder, propMaterial, movingPropMaterial, TILE } from './prop-kit.js';
 import { itemDef } from './items.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -828,7 +828,7 @@ export function modelGeometry(itemId, data = null, { open = false } = {}) {
   const cm = data && Number.isFinite(+data.length) ? +data.length : key === 'fish' ? (FISH[v.species] || FISH.fish).cm : null;
   return { ...g, scale: key === 'fish' ? cm / 100 : 1 };
 }
-export function itemMaterial() { return propMaterial(); }
+export function itemMaterial() { return movingPropMaterial(); }
 // a mesh of an item at rest (stream C's uniques lying in the world): bottom at y = 0, centred, the long side along +x
 export function modelFor(itemId, data = null, opts = {}) {
   const m = modelGeometry(itemId, data, opts); if (!m) return null;

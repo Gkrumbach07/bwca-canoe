@@ -241,16 +241,18 @@ function makeAtlas() {
 // the fill desaturated and lifted so the shade side of granite reads cool grey, not navy).
 export const PROP_FILL = { saturation: 0.4, lift: 1.3 };
 export const WEATHERED = new THREE.Color(0x8e8a80); // wood the paint has worn off
-let material = null;
-export function propMaterial() {
-  if (material) return material;
+let material = null, moving = null;
+export function propMaterial() { return (material ||= makePropMaterial(false)); }
+// the same for what is carried, thrown or driven: the painted light's brush is fixed in the world and would swim over it
+export function movingPropMaterial() { return (moving ||= makePropMaterial(true)); }
+function makePropMaterial(moves) {
   if (!atlas) atlas = makeAtlas();
   const u = {
     uPropAtlas: { value: atlas.tex }, uPropMean: { value: atlas.mean }, uPropGain: { value: atlas.gain },
     uWeathered: { value: WEATHERED }, uPropFill: { value: new THREE.Vector2(PROP_FILL.saturation, PROP_FILL.lift) },
   };
-  material = makeLookMaterial({}, {
-    wrap: 0, name: 'look-prop',
+  const material = makeLookMaterial({}, {
+    wrap: 0, moves, name: 'look-prop',
     compile: (shader) => {
       Object.assign(shader.uniforms, u);
       shader.vertexShader = shader.vertexShader

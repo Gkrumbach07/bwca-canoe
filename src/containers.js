@@ -196,6 +196,7 @@ export class ContainerView {
     // content D: the loose things (item-models.js): one material, meshes by key (a hand's holder, a pile, a grate, a
     // stringer); merged ones keep their signature and are rebuilt when it changes
     this.imat = itemMaterial();
+    { const g = modelGeometry('stone'), warm = g && new THREE.Mesh(g.geo, this.imat); if (warm) { warm.visible = false; warm.castShadow = warm.receiveShadow = true; warm.name = 'item-prewarm'; scene.add(warm); } } // (main.js compiles it at the start, not at the first thing picked up)
     this.loose = new Map();
     this._w = V(); this._f = V(); this._r = V(); this._lm = new THREE.Matrix4();
     // the hands' swings (SWING): per hand the pendulum's angles ahead (a) and across (b), their rates, the bounce (u, uv),

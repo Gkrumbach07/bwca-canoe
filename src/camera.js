@@ -125,7 +125,7 @@ export const FP_CARRY = { pitch: -0.3, bow: 0.08, near: 0.9, far: 2.4, ghost: 0.
 const HULL_SEE = { uHullSee: { value: new THREE.Vector4(0, 0, 0, 0) }, uHullSeeR: { value: new THREE.Vector2(FP_CARRY.near, FP_CARRY.far) } };
 function hullSeeMaterial(from) {
   return makeLookMaterial({ vertexColors: from.vertexColors, color: from.color }, {
-    wrap: from.userData && from.userData.look ? from.userData.look.wrap : 0, name: 'look-solid-see',
+    wrap: from.userData && from.userData.look ? from.userData.look.wrap : 0, moves: true, name: 'look-solid-see',
     compile: (shader) => {
       Object.assign(shader.uniforms, HULL_SEE);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeeW;').replace('#include <project_vertex>', '#include <project_vertex>' + seeVert);
@@ -153,7 +153,7 @@ export const SELF_SEE = { near: 0.95, far: 1.9, ghost: 0.75 };
 const SELF_U = { uSelfSee: { value: 0 }, uSelfSeeR: { value: new THREE.Vector2(SELF_SEE.near, SELF_SEE.far) } };
 function selfSeeMaterial(from) {
   return makeLookMaterial({ vertexColors: from.vertexColors, color: from.color }, {
-    wrap: from.userData && from.userData.look ? from.userData.look.wrap : 0, name: 'look-solid-self',
+    wrap: from.userData && from.userData.look ? from.userData.look.wrap : 0, moves: true, name: 'look-solid-self',
     compile: (shader) => {
       Object.assign(shader.uniforms, SELF_U);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeeW;').replace('#include <project_vertex>', '#include <project_vertex>' + seeVert);
