@@ -296,7 +296,12 @@ try {
   await B.click('#btn-rejoin');
   await until(B, () => document.getElementById('coop-go'));
   await B.click('#coop-go');
-  await until(B, () => window.__game.coop.role === 'guest' && window.__game.title.state === 'game' && window.__game.coopGive.mine, null, 120000);
+  // (a guest whose own next season is on the other map gets one more load here: the host's map)
+  for (let i = 0, st = {}; i < 40 && !st.in; i++) {
+    await sleep(1500);
+    st = await B.evaluate(() => { const g = window.__game, c = g && g.coop; return { in: !!(c && c.role === 'guest' && g.title.state === 'game' && g.coopGive.mine), role: c && c.role, state: g && g.title && g.title.state, tele: g && g.player && g.player.teleporting, mine: !!(g && g.coopGive && g.coopGive.mine), at: location.search, load: (document.getElementById('loading-msg') || {}).textContent, says: (document.querySelector('#coop-card .status, #coop-status') || {}).textContent }; }).catch((e) => ({ err: e.message.slice(0, 90) }));
+    if (!st.in && i % 6 === 5) log('waiting to be back', JSON.stringify(st));
+  }
   await until(B, () => window.__game.coopBoat.n.restored > 0, null, 30000).catch(() => null);
   await sleep(1500);
   const after6 = await snap(B), hostAfter6 = await snap(A);
