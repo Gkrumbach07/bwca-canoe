@@ -148,7 +148,9 @@ html #shelf .ig-board { height: 7px; background: #b98549; border: 1.5px solid #5
 html #shelf .ig-shelf .ig-item { background: transparent; border-color: transparent; }
 html #shelf .ig-shelf .ig-item:hover { background: rgba(247, 227, 176, .75); border-color: var(--ink-soft); }
 html #shelf.look-pegs .ig-shelf .ig-item { background: #fbf5e6; border-color: var(--edge-deep); box-shadow: none; }
-html .ig-price { background: #fbf5e6; border-color: var(--ink-soft); box-shadow: none; rotate: none; font: 600 14px/1.15 var(--sans); color: var(--ink); }
+html .ig-price { background: #fbf5e6; border-color: var(--ink-soft); box-shadow: none; rotate: none; font: 600 12px/1.1 var(--sans); color: var(--ink); }
+html #shelf .ig-shelf .ig-item { overflow: visible; }
+html #shelf:not(.look-pegs) .ig-shelf .ig-price { left: 50%; bottom: -11px; translate: -50% 0; padding: 0 4px 1px; z-index: 2; } /* (on the board's edge: under the thing, not over it) */
 html .ig-item.dear .ig-price { color: #b3321c; }
 /* the thing in the hand, on its way */
 html .ig-ghost { background: rgba(245, 236, 219, .75); border-color: #2b2a33; box-shadow: 0 8px 18px rgba(60, 40, 20, .35); } html .ig-ghost.thing { background: rgba(245, 236, 219, .85); }
@@ -157,7 +159,11 @@ html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) {
 html #outfitter.paper.st-counter::after { display: none; }
 html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) > header { --cream: var(--ink); --cream-86: var(--ink-soft); --cream-72: var(--ink-soft); --cream-50: var(--ink); --gold: #a8431f;
   background: none; border: none; border-bottom: 2px solid var(--ink); border-radius: 0; box-shadow: none; padding: 6px 4px 12px; color: var(--ink); }
-html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) > header:is(::before, ::after) { display: none; }
+html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) > header::before, html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) > header::after { display: none; }
 html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) > header h2 { text-shadow: none; }
 html #outfitter.paper.st-counter :is(.sidemap, .desk) { box-shadow: 0 2px 5px rgba(60, 40, 20, .22); }
 html #outfitter.paper.st-counter .sidemap { transform: none; }
+html #journal .book-tab.p.on, html #journal .book-tab.f.on { background: var(--paper); color: var(--ink); }
+html .mn-pockets .ig, html .slot.hand.held .slot-frame.one .ig { border-color: var(--leather-deep); }
+html .z-ground .pk-well, html .pk-well { background: rgba(230, 217, 191, .45); }
+html .pk-head .purse b, html #shelf header .purse b { color: var(--ink) !important; }

@@ -98,7 +98,7 @@
 .canoe-acts { margin: 2px 0 10px; }
 
 /* inventory round (2026-12-26): all of yours open at once, and the canoe seen from above */
-.mine.with-here { grid-template-columns: 214px max-content minmax(0, 1fr); }
+.mine.with-here { grid-template-columns: 226px max-content minmax(0, 1fr); }
 #journal .tabpage.tp-all { flex-direction: row; gap: 14px; padding-top: 2px; }
 .tp-col { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .cf-wrap { position: relative; align-self: stretch; aspect-ratio: 164 / 62; max-width: 620px; }
