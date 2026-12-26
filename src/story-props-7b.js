@@ -86,7 +86,7 @@ function beaverPond({ rng }) {
   const b = new PropBuilder(), R = 14;
   const pts = []; for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, r = R * (0.75 + rng() * 0.3); pts.push(V(Math.cos(a) * r, 0.04, Math.sin(a) * r * 0.7)); }
   for (let k = 0; k < pts.length; k++) b.face([V(0, 0.04, 0), pts[(k + 1) % pts.length], pts[k]], TILE.PLAIN, COL.water);
-  dam(b, R * 1.7, 0.42, 1.4, -0.02, R * 0.68, rng, 150);
+  dam(b, R * 1.7, 0.42, 1.4, -0.02, R * 0.68, rng, 220);
   for (let k = 0; k < 5; k++) { const x = (rng() - 0.5) * R, z = (rng() - 0.5) * R * 0.8; b.cyl(V(x, 0, z), V(x, 1.2 + rng() * 2, z), 0.1, 0.06, 5, TILE.BARK, COL.face); }
   return { geo: b.build(), dots: [] };
 }

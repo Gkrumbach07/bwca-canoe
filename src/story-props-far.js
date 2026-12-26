@@ -28,7 +28,7 @@ export const farSeason = { fall: false };
 // the beaver dam across the creek mouth: packed sticks and mud, its crest a hand over summer water, pinned. Along x.
 function creekDam({ rng, opts = {} }) {
   const b = new PropBuilder(), W = opts.w || 12, h = 0.45;
-  dam(b, W, h + 0.62, 2.0, -0.35, 0, rng, 130);
+  dam(b, W, h + 0.62, 2.0, -0.35, 0, rng, 220);
   return { geo: b.build(), dots: [] };
 }
 // the fall low-water step at the dam's back: bared mud and roots, flat, where a canoe has been put in many times

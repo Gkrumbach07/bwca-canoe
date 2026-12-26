@@ -33,7 +33,7 @@ try {
   await until(() => window.__game.title.state === 'game' && !window.__game.player.teleporting);
   await sleep(2500);
   log('at', await P.evaluate(async () => {
-    const g = window.__game, W = g.world; window.__m = await import('/src/lookboard.js');
+    const g = window.__game, W = g.world; window.__m = await import('/src/lookboard.js'); g.settings.set('quality', 'high'); // (Auto picks by the machine's load: the numbers would not compare)
     const shut = () => { g.outfitter.arrival = null; if (g.outfitter.open) g.outfitter.hide(); }; shut();
     const ep = W.entryPoints.find((e) => e.ep === 30);
     const s = W.campsites.slice().sort((a, b) => Math.hypot(a.x - ep.x, a.z - ep.z) - Math.hypot(b.x - ep.x, b.z - ep.z))[1];
@@ -117,7 +117,7 @@ try {
     await P.evaluate(() => { window.__show([], { dist: 4 }); window.__float(); });
     const res = [];
     for (const [sp, cm] of [['walleye', 48], ['pike', 80]]) {
-      const r = await P.evaluate(async ([sp, cm]) => {
+      let r; for (let go = 0; go < 4 && (!r || r.after !== 'landed'); go++) { if (r) { log('lost, cast again', r.msg); await P.evaluate(() => { window.__game.advance(1 / 60, 240); }); } r = await P.evaluate(async ([sp, cm]) => { // (a fish may throw the hook: that is the game)
         const g = window.__game, F = g.fishing, seen = [], see = () => { if (seen[seen.length - 1] !== F.state) seen.push(F.state); };
         const key = (t, c) => window.dispatchEvent(new KeyboardEvent(t, { code: c, key: c, bubbles: true })), tick = (n = 1) => { for (let i = 0; i < n; i++) { g.advance(1 / 60, 1); see(); } };
         const T = await import('/src/tasks.js').catch(() => null); void T;
@@ -137,7 +137,7 @@ try {
         }
         if (held) key('keyup', 'KeyW');
         return { sp, cast, hooked, near, secs: +(t / 60).toFixed(0), after: F.state, seen, msg: F.message && F.message.text };
-      }, [sp, cm]);
+      }, [sp, cm]); }
       log('catch', r); bad(`${sp}: cast, bite, hook, fight, landed`, r.after === 'landed' && r.near && r.hooked === 'fight', r.seen);
       if (r.after !== 'landed') continue;
       await P.evaluate(() => window.__game.advance(1 / 60, 40)); await take(`catch-${sp}-1-held`, true);
@@ -160,7 +160,7 @@ try {
       const f = p.forward, y = p.altitude; g.chase.focus = { pos: new T.Vector3(p.x + f.z * 2.6 - f.x * 0.3, y + 0.7, p.z - f.x * 2.6 - f.z * 0.3), look: new T.Vector3(p.x - f.x * 0.3, y, p.z - f.z * 0.3) }; g.chase.first = true; g.camera.fov = 40; g.camera.updateProjectionMatrix();
     }, SP);
     await take('catch-3-stringer', true); await P.evaluate(() => { window.__game.fishing.stringer = []; window.__game.chase.focus = null; });
-    log('frame', await P.evaluate(() => { const g = window.__game, i = g.renderer.info; window.__float(); const t = performance.now(); g.step(1 / 60, 60); return { ms: +((performance.now() - t) / 60).toFixed(2), programs: i.programs.length, geometries: i.memory.geometries, calls: i.render.calls, tris: i.render.triangles }; }));
+    log('frame', await P.evaluate(() => { const g = window.__game, i = g.renderer.info; window.__float(); const ms = []; for (let k = 0; k < 7; k++) { const t = performance.now(); g.step(1 / 60, 60); ms.push((performance.now() - t) / 60); } ms.sort((a, b) => a - b); return { ms: +ms[3].toFixed(2), programs: i.programs.length, geometries: i.memory.geometries, calls: i.render.calls, tris: i.render.triangles }; }));
   }
   bad('no page errors', errs === 0, { errs });
 } catch (e) { log('FAILED', e.stack || String(e)); code = 1; await P.screenshot({ path: path.join(OUT, 'failed.jpg'), type: 'jpeg' }).catch(() => {}); }

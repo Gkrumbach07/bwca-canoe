@@ -219,7 +219,7 @@ function beaverDam({ rng }) {
   const b = new PropBuilder(), R = 7;
   const ring = []; for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; ring.push(V(Math.cos(a) * R, 0.06, -R - 1 + Math.sin(a) * R * 0.7)); }
   b.face(ring, TILE.PLAIN, COLA.water);
-  dam(b, 6.4, 0.5, 1.5, -0.03, -0.1, rng, 70);
+  dam(b, 6.4, 0.5, 1.5, -0.03, -0.1, rng, 150);
   return { geo: b.build(), dots: [{ y: 0.35, r: 1.4 }] };
 }
 // the dig on Pietro's hill (30 §4.7): a rectangle of turned ground grassed over and sunk, spoil heaped on two sides
@@ -629,7 +629,7 @@ function beaverLodge({ rng, level = 0.6 }) {
   const b = new PropBuilder(), R = 2.6, H = Math.max(1.3, level + 1.1);
   // (its outline and its lumps wander; the sticks lie on it as they were dragged up)
   const w = [rng() * 6.28, rng() * 6.28, rng() * 6.28], y0 = -level - 0.2, at = (u, a) => { const r = R * Math.cos(u * Math.PI / 2) ** 0.8 * (1 + 0.07 * Math.cos(2 * a + w[0]) + 0.05 * Math.cos(5 * a + w[1] + u * 3)); return V(Math.cos(a) * r, y0 + (H + 0.2) * 0.92 * Math.sin(u * Math.PI / 2) + 0.05 * Math.cos(3 * a + w[2]) * Math.sin(u * Math.PI), Math.sin(a) * r * 0.85); };
-  mound(b, at, 18, 7, BEAVER.mud, BEAVER.wet, 0); sticks(b, at, 110, rng, BEAVER.sticks, { len: [0.6, 1.6], top: 0.97 });
+  mound(b, at, 18, 7, BEAVER.mud, BEAVER.wet, 0); sticks(b, at, 210, rng, BEAVER.sticks, { len: [0.6, 1.7], r: [0.024, 0.055], top: 0.97, foot: y0 });
   return { geo: b.build(), dots: [{ y: Math.max(0.4, H - level) * 0.6, r: 2.4 }] };
 }
 // a brass spinner hooked into a crack in the rock

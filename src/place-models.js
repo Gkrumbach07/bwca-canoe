@@ -42,12 +42,12 @@ export function mound(b, at, N, R, tint, wet, wetY) {
   const c = new THREE.Color(); skin(b, rings, null, at(1, 0), (p) => c.copy(tint).lerp(wet, Math.min(1, Math.max(0, (wetY + 0.2 - p.y) / 0.2)))); return b;
 }
 // sticks on it, their middles lying on the skin: most lean up the slope, some lie across, a few jut
-export function sticks(b, at, n, rng, tones, { len = [0.5, 1.2], r = [0.02, 0.045], top = 0.9 } = {}) {
+export function sticks(b, at, n, rng, tones, { len = [0.5, 1.2], r = [0.02, 0.045], top = 0.9, foot = -Infinity } = {}) {
   for (let i = 0; i < n; i++) {
     const u = 0.05 + rng() * (top - 0.05), a = rng() * TAU, p = at(u, a), up = at(Math.min(1, u + 0.08), a).sub(p).normalize(), side = at(u, a + 0.12).sub(p).normalize(), phi = rng() < 0.6 ? (rng() - 0.5) * 0.9 : rng() * Math.PI;
     const d = up.clone().multiplyScalar(Math.cos(phi)).addScaledVector(side, Math.sin(phi)).normalize(), out = up.clone().cross(side).normalize(); if (out.y < 0) out.negate();
-    const L = (len[0] + rng() * (len[1] - len[0])) / 2, rr = r[0] + rng() * (r[1] - r[0]), c = tones[Math.floor(rng() * tones.length)], j = rng() < 0.15 ? 0.35 : 0.04; p.addScaledVector(out, rr * 0.7);
-    b.tube([p.clone().addScaledVector(d, -L), p.clone().addScaledVector(out, 0.01 + rng() * 0.03), p.clone().addScaledVector(d, L).addScaledVector(out, L * j)], (f) => rr * (1 - 0.35 * f), 5, TILE.WOOD, c, { cap0: true, cap1: true });
+    const L = (len[0] + rng() * (len[1] - len[0])) / 2, rr = r[0] + rng() * (r[1] - r[0]), c = tones[Math.floor(rng() * tones.length)], j = rng() < 0.15 ? 0.35 : 0.04; p.addScaledVector(out, rr * 0.7); p.y = Math.max(p.y, foot + Math.abs(d.y) * L);
+    b.tube([p.clone().addScaledVector(d, -L), p.clone().addScaledVector(out, 0.01 + rng() * 0.03), p.clone().addScaledVector(d, L).addScaledVector(out, L * j)], (f) => rr * (1 - 0.35 * f), 4, TILE.WOOD, c, { cap0: true, cap1: true });
   }
   return b;
 }
@@ -58,7 +58,9 @@ export function dam(b, w, h, deep, y0, z0, rng, n) {
   // (a long heap: rings that close on the crest line, not on a point)
   const N = 26, R = 5, rings = []; for (let i = 0; i <= R; i++) rings.push(Array.from({ length: N }, (_, k) => at(Math.min(0.999, i / R), (k / N) * TAU)));
   const c = new THREE.Color(); skin(b, rings, null, null, (p) => c.copy(BEAVER.wet).lerp(BEAVER.mud, Math.min(1, Math.max(0, (p.y - y0) / (h * 0.7)))));
-  return sticks(b, (u, a) => at(Math.min(0.99, u), a), n, rng, BEAVER.sticks, { len: [0.6, 1.7], r: [0.018, 0.042], top: 0.95 });
+  // (the sticks laid evenly along it, down both faces and over the crest, none hanging under its foot)
+  const even = (u, a) => { const q = ((a / TAU) % 1 + 1) % 1, side = q < 0.5 ? 1 : -1, x = (q * 4) % 2 - 1; return at(Math.min(0.99, u), side * Math.acos(Math.sign(x) * x * x)); };
+  return sticks(b, even, n, rng, BEAVER.sticks, { len: [0.6, 1.7], r: [0.022, 0.05], top: 0.97, foot: y0 - 0.1 });
 }
 // a big nest of sticks: a deep cup, wider at the rim, a tangle of ends out of it (an eagle's, or a heron's: r its half width)
 export function nest(b, c, r, h, rng, tint) {

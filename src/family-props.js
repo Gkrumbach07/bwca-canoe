@@ -85,7 +85,7 @@ function cairn({ rng }) {
   let y = 0.05;
   for (let k = 0; k < 4; k++) { const a = k * 1.571 + 0.4; cobble(b, V(Math.cos(a) * 0.12, 0.05, Math.sin(a) * 0.11), 0.24, 0.14, 0.2, rng, granite(COL.rock, k)); } // its foot
   for (let k = 0; k < 6; k++) { const s = 0.22 - k * 0.025; cobble(b, V((rng() - 0.5) * 0.06, y + s * 0.4, (rng() - 0.5) * 0.06), s * 1.95, s * 0.9, s * (1.5 + rng() * 0.3), rng, granite(COL.rock, k + 1)); y += s * 0.75; }
-  cobble(b, V(0, y + 0.09, 0), 0.2, 0.12, 0.15, rng, COL.quartz);
+  cobble(b, V(0, y + 0.075, 0), 0.2, 0.15, 0.15, rng, COL.quartz);
   return { geo: b.build(), dots: [{ y: y * 0.6, r: 0.5 }] };
 }
 const REG = { motel, cleanBoard, ringStump, cairn };
