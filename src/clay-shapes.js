@@ -267,7 +267,7 @@ shape('tentbag', 'lie', 0.62, (c, o, t) => {
   else { c.sides = 16; c.label(pale(t, 0.5), 0.1, h * 0.46, r * 1.03, 5.4, 4.4, 0.05); if (o.id === 'aframe') c.slab(dark(t, 0.35), 0.4, r * 1.05, -4.6, h * 0.41, -0.8, h * 0.52, 3, h * 0.41); else c.cut(dark(t, 0.35), 0.4, r * 1.05, -4.6, h * 0.41, -3.4, h * 0.48, -0.8, h * 0.51, 1.8, h * 0.48, 3, h * 0.41); }
 });
 shape('sleepbag', 'lie', 0.44, (c, o, t) => {
-  const down = o.id === 'bagdown', r = down ? 11.5 : 13, h = down ? 25 : 38, dk = dark(t, 0.28);
+  const down = o.id === 'bagdown'; if (down) c.long = 0.32; const r = down ? 11.5 : 13, h = down ? 25 : 38, dk = dark(t, 0.28);
   c.of(CANVAS).loft(t, 48, 2, [0, r * 0.62], [1.6, r * 0.94], [h * 0.16, r * 1.02], [h * 0.5, r * 1.03], [h * 0.8, r * 1.02], [h * 0.92, r * 0.95], [h * 0.985, r * 0.72], [h, r * 0.3]).loft(dk, 28, 1, [h - 0.4, r * 0.4], [h + 1.4, r * 0.2], [h + 3.4, r * 0.44, r * 0.36], [h + 4.2, r * 0.5, r * 0.3]).of(PLAIN);
   c.tube(H.cord, 0.45, false, way(2, false, P(1.6, h + 1.4, 2), P(4.4, h + 0.8, 6), P(6, h - 1.4, r * 0.88), P(6.2, h - 6, r * 1.0))); for (const y of [0.27, 0.74]) c.lathe(dk, 44, r * 1.02, h * y - 1.2, r * 1.09, h * y - 1, r * 1.09, h * y + 1, r * 1.02, h * y + 1.2);
   c.label(H.cream, 0, h * 0.5, r * 1.03, 3.6, 2.3);
@@ -430,8 +430,8 @@ shape('crate', 'stand', 0.3, (c, o, t) => { const y = hex(0xd8c878); c.box(t, 0,
 shape('radio', 'lie', 0.27, (c) => { c.lathe(H.black, 14, 1.1, 17, 0.9, 18, 0.7, 28).box(hex(0x4c4e5a), 0, 9, 0, 8.6, 18, 4.4, 1.1).box(hex(0xa9c08a), 0, 12.8, 2.1, 6.2, 3.4, 0.6); for (let k = 0; k < 4; k++) c.box(hex(0x25262e), 0, 9.4 - k * 1.1, 2.15, 5.6, 0.5, 0.3); for (let k = 0; k < 6; k++) c.box(hex(0x8a8c98), -2 + (k % 3) * 2, 4 - Math.floor(k / 3) * 1.7, 2.2, 1.4, 1.1, 0.6); c.at(2.4, 18, 0).lathe(hex(0x8a8c98), 12, 1.2, 0, 1.2, 1.8).at(); });
 shape('tincup', 'stand', 0.13, (c) => mug(c, hex(0x3a5a8a), pale(hex(0x3a5a8a), 0.55)));
 shape('makersplate', 'flat', 0.16, (c) => { const t = hex(0xc9a24a), o = (k, m) => Array.from({ length: 20 }, (_, i) => [Math.cos((i * PI) / 10) * k, Math.sin((i * PI) / 10) * m]).flat(); c.slab(t, 0.6, 0, ...o(8.4, 6)).slab(dark(t, 0.3), 0.8, 0, ...o(7.3, 5)).slab(t, 1, 0, ...o(6.9, 4.7)); for (const y of [1, -1]) c.box(hex(0x4a3a20), 0, y, 0.45, y > 0 ? 8 : 5, 0.7, 0.3); for (const s of [-1, 1]) c.at(s * 5.9, 0, 0.5, 90).lathe(dark(t, 0.4), 8, 0.55, 0, 0.55, 0.15).at(); });
-shape('spoon', 'lie', 0.17, (c, o) => { const t = hex(o.id === 'grandspoon' ? 0xb8923a : 0xc7c0b4); c.loft((q, a) => (a > PI ? hex(0xb87333) : t), 24, 2, [0, 1, 0.3], [1.6, 2.4, 0.7], [4, 2.8, 0.9], [6.6, 1.6, 0.5], [8.4, 0.6, 0.35]).loft(t, 14, 1, [8, 0.6, 0.35], [15, 0.55, 0.3], [18.6, 1.2, 0.3], [19.4, 0.7, 0.25]); for (let k = 0; k < 8; k++) c.at(-1.6 + 3.2 * hash(k, 2), 1.6 + 4 * hash(k, 5), 0.8, 90).lathe(dark(t, 0.2), 6, 0.3, -0.2, 0, 0.1); c.at(); });
-shape('pan', 'stand', 0.48, (c) => { const k = hex(0x4a4c56); c.lathe(k, 44, 11.4, 0, 12, 0.5, 14, 4.4, 14.6, 4.6, 14, 4.9, 12, 1.4, 0, 1.3).box(k, 21.4, 3.8, 0, 15, 1.4, 4, 0.6).at(30, 4.2, 0).lathe(k, 14, 2.4, -0.6, 2.7, 0, 2.4, 0.6).at(); });
+shape('spoon', 'lie', 0.17, (c, o) => { const t = hex(o.id === 'grandspoon' ? 0xb8923a : 0xc7c0b4); c.loft((q, a) => (a > PI && o.id !== 'grandspoon' ? hex(0xb87333) : t), 24, 2, [0, 1, 0.3], [1.6, 2.4, 0.7], [4, 2.8, 0.9], [6.6, 1.6, 0.5], [8.4, 0.6, 0.35]).loft(t, 14, 1, [8, 0.6, 0.35], [15, 0.55, 0.3], [18.6, 1.2, 0.3], [19.4, 0.7, 0.25]); for (let k = 0; k < 8; k++) c.at(-1.6 + 3.2 * hash(k, 2), 1.6 + 4 * hash(k, 5), 0.8, 90).lathe(dark(t, 0.2), 6, 0.3, -0.2, 0, 0.1); c.at(); });
+shape('pan', 'stand', 0.48, (c) => { const k = hex(0x4a4c56); c.lathe(k, 44, 11.4, 0, 12, 0.5, 14, 4.4, 14.6, 4.6, 14, 4.9, 12, 1.4, 0, 1.3).box(k, -21.4, 3.8, 0, 15, 1.4, 4, 0.6).at(-30, 4.2, 0).lathe(k, 14, 2.4, -0.6, 2.7, 0, 2.4, 0.6).at(); });
 shape('board', 'stand', 0.34, (c) => { const t = hex(0xb98a5a); c.of(WOOD, 'x').box(t, 0, 1.4, 0, 34, 2.6, 17, 0.3).of(PLAIN, 'y'); for (const z of [-2.8, 3]) c.box(dark(t, 0.32), 0, 2.7, z, 33.6, 0.16, 0.35); for (const s of [-1, 1]) for (const z of [-6, 0, 6]) c.at(s * 15.4, 2.7, z).lathe(hex(0x55504a), 6, 0.5, 0, 0, 0.2); c.at().tube(hex(0x6a3f22), 0.4, true, ring(0, 2.8, 1.6, 8.6, 5.6, 14)).box(hex(0x6a3f22), 0, 2.8, 1.6, 9, 0.3, 1); });
 shape('blade', 'lie', 0.36, (c) => { const t = hex(0x8a4a32); c.cut(t, 1.2, 0, -12, 14, -12.6, 2, -10.4, -9, 0, -16.6, 10.4, -9, 12.6, 2, 12, 14, 6, 15.4, 0, 15.6, -6, 15.4).slab(dark(t, 0.2), 2, 0.5, -2.6, 2, 2.6, 2, 2.9, 17, 1.4, 20.4, 0.4, 18.2, -1, 21.4, -2.9, 18); for (let k = 0; k < 10; k++) { const a = k * 2.4, r = 10.4 * Math.sqrt((k + 1) / 11); c.at(Math.cos(a) * r, Math.sin(a) * r - 1, 0.6, 90).lathe(hex(k % 2 ? 0x5f3426 : 0xb8683a), 8, 0.9 + hash(k, 2), 0, 0, 0.12); } c.at(); });
 shape('cartridge', 'lie', 0.12, (c) => { const t = hex(0xc8452e); c.lathe(t, 28, 2.5, 3.4, 2.5, 12.4, 2, 13).label(H.cream, 0, 8.6, 2.5, 1.4, 1.8).lathe(H.brass, 28, 2.9, 0, 2.9, 0.7, 2.65, 0.9, 2.65, 4, 2.5, 4.1); });
@@ -455,7 +455,7 @@ shape('berrypail', 'stand', 0.17, (c) => berries(c, 'snack:wildblue', hex(0x3f4f
 export const CLAY_KEYS = Object.keys(S);
 export function clayModel(key, o) {
   const s = S[key]; if (!s) return null;
-  const c = new Clay(); s.make(c, o, o.tint || hex(0x8a7a5a)); return c.geometry(s);
+  const c = new Clay(); s.make(c, o, o.tint || hex(0x8a7a5a)); return c.geometry({ frame: s.frame, long: c.long || s.long });
 }
 
 // --- the pots ---------------------------------------------------------------------------------------------------------------
