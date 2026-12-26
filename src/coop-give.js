@@ -234,6 +234,9 @@ export class CoopGive {
     for (const r of this.coop.remotes.values()) {
       const at = r.drawnAt, P = r.person, B = r.boat;
       if (!at || !P) continue;
+      const rd = r.seen && r.seen.rd, ride = this.coop.ride;
+      if (water && Array.isArray(rd) && rd[0] === this.coop.id) continue; // (riding in your bow, always ahead of you: E stays the shore's)
+      if (!water && at.m === 'paddle' && ride && ride.offers(r.id)) continue; // (beside their canoe E is Get in, Q the money: coop-ride.js)
       const R = this.afloat(r) ? AFLOAT_R : GIVE_R;
       if (at.m === 'paddle') {
         // their canoe: the hull's box (as a party's canoe, pointer.js partyTargets)

@@ -13,6 +13,7 @@ import { HULL_REACH } from './inventory.js';
 import { note as uiNote } from './inv-ui.js';
 
 const SEAT = { bow: SEATS.bow.x - 0.05, mid: -0.42 };
+const REACH = HULL_REACH + 1; // m from the keel line, on foot: as far as a step out of it lands you
 const TURN = 0.75;       // rad: how far the body turns on the seat (the head and the rod go on from there)
 const BOARD_S = 0.55;    // s: from where you stand into the seat
 const LAND_R = 3.6;      // m: ground to step out onto, from the seat
@@ -75,12 +76,14 @@ export class CoopRide {
     }
     return out.sort((a, c) => a.d - c.d);
   }
+  free() { const p = this.coop.g.player; return !!p && p.mode === 'walk' && !p.ride && !p.seat && !p.teleporting && !!(p.carry && p.carry.drop); }
+  offers(id) { return this.free() && this.near(REACH).some((n) => n.r.id === id); }
   targets(near) {
-    const p = this.coop.g.player, out = [];
-    if (!p || p.mode !== 'walk' || p.ride || p.seat || p.teleporting || !(p.carry && p.carry.drop)) return out;
-    for (const { r, b } of this.near(HULL_REACH)) {
+    const out = [], give = window.__game && window.__game.coopGive;
+    if (!this.free()) return out;
+    for (const { r, b } of this.near(REACH)) {
       const box = { x: b.x, y: _p.setFromMatrixPosition(b.m).y + 0.35, z: b.z, hx: 2.45, hy: 0.6, hz: 0.5, heading: b.heading }, hit = near.box(box);
-      if (hit) out.push({ dist: hit.t, miss: hit.miss, target: { kind: 'canoe', ref: `ride:${r.id}`, label: `${r.name || 'your friend'}’s canoe`, e: { verb: 'Get in', run: () => this.board(r.id) }, q: null, box } });
+      if (hit) out.push({ dist: hit.t, miss: hit.miss, target: { kind: 'canoe', ref: `ride:${r.id}`, label: `${r.name || 'your friend'}’s canoe`, e: { verb: 'Get in', run: () => this.board(r.id) }, q: give && give.ready ? { verb: 'Give money', run: () => give.moneyCard(r.id) } : null, box } });
     }
     return out;
   }

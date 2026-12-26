@@ -119,6 +119,8 @@ try {
   const st = (pg) => pg.evaluate(() => { const g = window.__game, p = g.player, c = g.coop, r = [...c.remotes.values()][0]; return { mode: p.mode, ride: p.ride && { seat: p.ride.seat, v: +p.ride.v.toFixed(2) }, prompt: p.prompt && p.prompt.text, seen: r.seen && r.seen.rd, sit: r.person.anim && r.person.anim.sit, x: p.x, z: p.z, own: p.carry && p.carry.drop && [p.carry.drop.x, p.carry.drop.z] }; });
   const s1 = await st(B), h1 = await st(A);
   result('1 climbs in from the water; the host sees them seated; their own canoe stays put', pr.text === 'Climb in' && !!s1.ride && Array.isArray(h1.seen) && h1.seen[0] === ids.host && Number.isFinite(h1.sit) && s1.own && Math.hypot(s1.own[0] - own.x, s1.own[1] - own.z) < 0.1, { pr, s1, h1 });
+  for (const pg of [A, B]) await pg.evaluate(() => { const L = window.__lag = { gap: 0, late: 0, at: [] }; let t = performance.now(); const f = () => { const n = performance.now(), d = n - t; t = n; L.gap = Math.max(L.gap, d); const r = [...window.__game.coop.remotes.values()][0]; if (r && r.buf.length) { const l = n - r.offset - r.buf[r.buf.length - 1].ts; if (l > 700 && L.at.length < 12) L.at.push(Math.round(l)); L.late = Math.max(L.late, l); } if (d > 300 && L.at.length < 12) L.at.push(`f${Math.round(d)}`); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  const lag = async (w) => log('lag', w, JSON.stringify(await Promise.all([A, B].map((pg) => pg.evaluate(() => { const L = { ...window.__lag, at: [...window.__lag.at] }; window.__lag.gap = 0; window.__lag.late = 0; window.__lag.at.length = 0; return L; })))));
   // 2 the host paddles: every frame, on both screens, the rider is in the seat
   const watch = (pg, who) => pg.evaluate((who) => { const g = window.__game, c = g.coop, r = [...c.remotes.values()][0], out = window.__w = { n: 0, max: 0, y: [], from: null, far: 0 };
     const f = () => { if (window.__w !== out) return; const p = g.player, me = who === 'rider'; const boat = me ? { x: r.boat.x, z: r.boat.z, h: r.boat.heading } : { x: p.x, z: p.z, h: p.heading }, q = me ? { x: g.canoe.rig.position.x, z: g.canoe.rig.position.z } : { x: r.person.x, z: r.person.z };
@@ -130,9 +132,9 @@ try {
   const w1 = await A.evaluate(() => window.__w), w2 = await B.evaluate(() => window.__w);
   result('2 under way the rider never slides out of the seat, on either screen', w1.n > 60 && w2.n > 60 && w1.far > 10 && w1.max < 0.12 && w2.max < 0.12, { host: w1, guest: w2 });
   // 3 the rod from the seat, under way
-  await B.evaluate(() => { const g = window.__game, inv = g.inventory; for (const l of inv.long) if (l.where === 'hands') { l.where = 'canoe'; l.hand = null; } let l = inv.long.find((q) => /rod/.test(q.id)); if (!l) l = inv.addLong('rod', 'hands', null, { quiet: true }) || inv.long.find((q) => /rod/.test(q.id)); if (l) { l.where = 'hands'; l.hand = 0; l.at = null; } inv.emit('long'); });
-  await sleep(300); await A.evaluate((d) => { const p = window.__game.player; p.x = d.x; p.z = d.z; }, deep); await sleep(600);
-  await B.keyboard.press('KeyF', { delay: 80 }); await sleep(500);
+  await B.evaluate(() => { const g = window.__game, inv = g.inventory; for (const l of inv.long) if (l.where === 'hands') { l.where = 'canoe'; l.hand = null; } let l = inv.long.find((q) => /rod/.test(q.id)); if (!l) l = inv.addLong('rod', 'hands', null, { quiet: true }) || inv.long.find((q) => /rod/.test(q.id)); if (l) { l.where = 'hands'; l.hand = 0; l.at = null; } const tb = inv.addContainer('tacklebox', 'back', null, { quiet: true }) || inv.containers.find((c) => c.item === 'pockets'); if (!tb.grid.some((e) => e.id === 'lure:mepps')) inv.put(tb, 'lure:mepps', { quiet: true }); inv.emit('long'); });
+  await sleep(1200); await A.evaluate((d) => { const p = window.__game.player; p.x = d.x; p.z = d.z; }, deep); await sleep(600);
+  await B.keyboard.press('KeyF', { delay: 80 }); await sleep(700); await B.keyboard.press('Digit1', { delay: 60 }); await sleep(300);
   await B.evaluate(() => { const g = window.__game; g.chase.viewYaw = g.player.heading + 1.9; }); await sleep(500); // (out over the side, behind the bow)
   await B.mouse.move(700, 380); await B.keyboard.down('Space'); await sleep(700); await B.keyboard.up('Space'); const trace = []; for (let i = 0; i < 12; i++) { await sleep(200); trace.push(await B.evaluate(() => { const f = window.__game.fishing; return `${f.state} ${f.lineOut.toFixed(0)}`; })); }
   const fi = await B.evaluate(() => { const g = window.__game, f = g.fishing; return { up: f.rodUp, state: f.state, line: +f.lineOut.toFixed(1), ride: !!g.player.ride, v: g.player.ride && +g.player.ride.v.toFixed(2) }; });
@@ -148,18 +150,20 @@ try {
   const p5 = await st(B); await B.keyboard.press('KeyE', { delay: 80 }); await sleep(600); const s5 = await st(B);
   await swimBy(); await B.keyboard.press('KeyE', { delay: 80 }); await sleep(1200); const s5b = await st(B);
   result('5 E in the open: over the side and swimming; E again: back in', p5.prompt === 'Over the side' && s5.mode === 'swim' && !s5.ride && !!s5b.ride, { p5, s5, s5b });
+  await lag('over the side and back');
   // 6 beside the shore: Step out, on your feet; the canoe offers Get in
   await A.evaluate(async (s) => { const g = window.__game; const p = g.player, w = g.world; let b = null; for (let r = 5; r < 90; r += 1) for (let a = 0; a < 6.28; a += 0.12) { const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, d = w.shoreAt(x, z); if (d < -1.4 && d > -2.0 && (!b || r < b.r)) b = { x, z, r }; } p.x = b.x; p.z = b.z; p.speed = 0; }, site);
   await sleep(2500); const p6 = await st(B); await B.keyboard.press('KeyE', { delay: 80 }); await sleep(1200); const s6 = await st(B);
   const offer = await B.evaluate(() => window.__game.coopRide.targets({ box: () => ({ t: 1, miss: 0 }) }).map((t) => t.target.e.verb));
   await B.screenshot({ path: path.join(OUT, 'out-guest.png') });
   result('6 by the shore: Step out, standing; the canoe offers Get in', p6.prompt === 'Step out' && s6.mode === 'walk' && !s6.ride && offer[0] === 'Get in', { p6, s6, offer });
+  await lag('stepping out');
   // 7 in again from the bank, the host capsizes: both in the water
   await B.evaluate((id) => window.__game.coopRide.board(id), ids.host); await sleep(1500); const r7 = await st(B);
   await A.evaluate((d) => { const p = window.__game.player; p.x = d.x; p.z = d.z; }, deep); await sleep(1500);
-  await A.evaluate(() => { const p = window.__game.player; (p.capsize || p.tip).call(p, 1); }); await sleep(2000); const s7 = await st(B), h7 = await st(A);
+  await A.evaluate(() => { const p = window.__game.player; p.capsize(); }); const c0 = Date.now(); while (Date.now() - c0 < 8000 && (await B.evaluate(() => window.__game.player.mode)) !== 'swim') await sleep(50); const took = Date.now() - c0; await lag('the capsize'); await sleep(300); const s7 = await st(B), h7 = await st(A);
   await B.screenshot({ path: path.join(OUT, 'over-guest.png') });
-  result('7 it goes over: both swimming', !!r7.ride && h7.mode === 'swim' && s7.mode === 'swim' && !s7.ride, { s7, h7 });
+  result('7 it goes over: both swimming', !!r7.ride && h7.mode === 'swim' && s7.mode === 'swim' && !s7.ride && took < 1500, { took, s7, h7 });
 } catch (e) { log('ERROR', e.stack); process.exitCode = 1; } finally { for (const b of browsers) await b.close().catch(() => {}); }
 writeFileSync(path.join(OUT, 'ride.json'), JSON.stringify(results, null, 1));
 if (results.length < 7 || results.some((r) => !r.pass)) process.exitCode = 1;
