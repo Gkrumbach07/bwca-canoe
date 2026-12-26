@@ -160,7 +160,7 @@ try {
       const f = p.forward, y = p.altitude; g.chase.focus = { pos: new T.Vector3(p.x + f.z * 2.6 - f.x * 0.3, y + 0.7, p.z - f.x * 2.6 - f.z * 0.3), look: new T.Vector3(p.x - f.x * 0.3, y, p.z - f.z * 0.3) }; g.chase.first = true; g.camera.fov = 40; g.camera.updateProjectionMatrix();
     }, SP);
     await take('catch-3-stringer', true); await P.evaluate(() => { window.__game.fishing.stringer = []; window.__game.chase.focus = null; });
-    log('frame', await P.evaluate(() => { const g = window.__game, i = g.renderer.info; window.__float(); const ms = []; for (let k = 0; k < 7; k++) { const t = performance.now(); g.step(1 / 60, 60); ms.push((performance.now() - t) / 60); } ms.sort((a, b) => a - b); return { ms: +ms[3].toFixed(2), programs: i.programs.length, geometries: i.memory.geometries, calls: i.render.calls, tris: i.render.triangles }; }));
+    log('frame', await P.evaluate(() => { const g = window.__game, i = g.renderer.info; window.__float(); const ms = []; for (let k = 0; k < 7; k++) { const t = performance.now(); g.step(1 / 60, 60); ms.push((performance.now() - t) / 60); } ms.sort((a, b) => a - b); return { ms: +ms[3].toFixed(2), from: +ms[0].toFixed(2), to: +ms[6].toFixed(2), programs: i.programs.length, geometries: i.memory.geometries, calls: i.render.calls, tris: i.render.triangles }; }));
   }
   bad('no page errors', errs === 0, { errs });
 } catch (e) { log('FAILED', e.stack || String(e)); code = 1; await P.screenshot({ path: path.join(OUT, 'failed.jpg'), type: 'jpeg' }).catch(() => {}); }
