@@ -17,7 +17,7 @@ const H = {
   wood: hex(0xc99a62), white: hex(0xf4f0e2), cream: hex(0xefe3c4), red: hex(0xc8452e), blue: hex(0x3f6f9e), hook: hex(0x767b84), enamel: hex(0x4d6f95), foil: hex(0xc8ccce),
 };
 const S = {}; // key → { frame, long, make(c, o, t) }
-const shape = (key, frame, long, make) => { S[key] = { frame, long, make }; };
+const shape = (key, frame, long, make, sx = 1, sy = 1) => { S[key] = { frame, long, make, sx, sy }; }; // (sx, sy: made slimmer or lower, to lie in its cells)
 
 // --- small helpers
 const buckle = (c, x, y, z, s, col) => c.tube(col, s * 0.18, true, [P(x - s * 0.7, y - s * 0.6, z), P(x + s * 0.7, y - s * 0.6, z), P(x + s * 0.7, y + s * 0.6, z), P(x - s * 0.7, y + s * 0.6, z)], { sides: 4 });
@@ -243,15 +243,16 @@ function tin(c, what, t) {
   c.at();
 }
 shape('tin', 'stand', 0.13, (c, o, t) => tin(c, o.id === 'waltmatches' ? 'matches' : 'paper', o.id === 'waltmatches' ? hex(0xa8322a) : hex(0x4a6a4a)));
-shape('net', 'down', 0.74, (c, o) => {
-  const ash = o.id !== 'net', loop = hex(ash ? 0xc99a62 : 0x8fa6a0), cloth = hex(ash ? 0xe9dfc6 : 0x8fbaa4), knot = hex(ash ? 0xa08a5a : 0x3a6454), hy = 47;
-  // the hoop lies flat, the bag slumped below it: here the bag hangs toward the foot
-  c.of(CANVAS).loft(cloth, 40, 2, [16, 2, 0.8], [18, 8.4, 1.8], [25, 13.6, 2.6], [36, 17.4, 2.6], [hy, 19, 1.6]);
-  c.of(PLAIN); for (const f of [0, 1]) for (const s of [-1, 1]) for (let k = -2; k <= 6; k += 1.6) { const w = []; for (let j = 0; j <= 10; j++) { const u = j / 10, a = PI * (0.5 + 0.52 * s * (k / 4.5 - 1 + u * 1.6)); if (a > 0.05 && a < PI - 0.05) w.push(c.on(0.3 + 3.6 * u, f ? 2 * PI - a : a, 0.12).p); } if (w.length > 1) c.tube(knot, 0.24, false, w, { sides: 3 }); }
+shape('net', 'down', 0.72, (c, o) => {
+  const ash = o.id !== 'net', loop = hex(ash ? 0xc99a62 : 0x8fa6a0), cloth = hex(ash ? 0xe9dfc6 : 0x8fbaa4), knot = hex(ash ? 0xb8a478 : 0x5a8874), hy = 47;
+  // (it lies flat: the bag fills the hoop and slumps to the ground under it)
+  const w = (y) => 19.4 * Math.sqrt(Math.max(0.01, 1 - ((y - 49) / 16.6) ** 2)), ys = [32.6, 35, 41, 49, 57, 63, 65.4];
+  c.of(CANVAS).loft(cloth, 24, 1, ...ys.map((y, i) => [y, w(y), [0.4, 1.3, 2.2, 2.5, 2.2, 1.3, 0.4][i], 2, 0, -1.6]));
+  c.of(PLAIN); for (const s of [-1, 1]) for (let k = -3; k <= 3; k++) { const l = []; for (let j = 0; j <= 8; j++) { const y = 33 + j * 4, x = k * 7 + s * (y - 49) * 0.7, q = w(y); if (Math.abs(x) < q * 0.96) l.push(P(x, y, -1.6 + 2.65 * Math.sqrt(1 - ((y - 49) / 17) ** 2) * Math.sqrt(1 - (x / q) ** 2) + 0.25)); } if (l.length > 1) c.tube(knot, 0.3, false, l, { sides: 3 }); }
   c.of(ash ? WOOD : PLAIN).tube(loop, ash ? 1.3 : 1, true, hoop(0, hy + 2, 0, 20, 17, 22), { sides: 6 }).lathe(loop, 16, 1.6, hy + 18.4, 1.5, 72);
   if (ash) c.lathe(loop, 18, 1.7, 70, 2, 76, 2.4, 86, 2, 91, 0, 91.6).of(PLAIN).lathe(H.leather, 18, 2.4, 80, 2.7, 80.4, 2.7, 84, 2.4, 84.4); else c.lathe(H.black, 18, 2, 70, 2.4, 70.6, 2.5, 89, 2, 91, 0, 91.4);
   c.grip = P(0, 82, 0);
-});
+}, 0.78);
 shape('knife', 'lie', 0.31, (c, o, t) => {
   c.cut(hex(0xc9d0d4), 0.3, 0, -1.3, 13, -1.3, 20, -1.1, 26, 0.2, 33.4, 0.7, 33, 1.1, 26, 1.4, 19, 1.3, 13).box(H.brass, 0, 12.6, 0, 3.6, 1.3, 1.8, 0.4).of(WOOD).loft(hex(0xc8a878), 24, 2, [0, 1.7, 1, 2.6], [1, 2, 1.2, 2.6, 0.2], [6, 1.7, 1.1, 2.6, -0.1], [12.2, 1.5, 1, 2.6]).of(PLAIN);
   for (const y of [3, 9]) c.at(0, y, 1.05, 90).lathe(H.brass, 10, 0.5, -0.1, 0.5, 0.15, 0, 0.2); c.at(); c.grip = P(0, 6, 0);
@@ -265,13 +266,13 @@ shape('tentbag', 'lie', 0.62, (c, o, t) => {
   c.of(walt ? WOOD : PLAIN); for (let k = 0; k < 2; k++) c.at(r * 0.98 + k * 2.3 - 0.4, -1 + k * 2, r * 0.42).lathe(walt ? H.wood : hex(0xb9c0c4), 14, 1.1, 2, 1.1, h * 0.93, 0.6, h * 0.95); c.at().of(PLAIN);
   if (walt) c.box(hex(0xc98a58), -4.4, h * 0.45, r * 0.96, 7, 8, 1.2, 0.3);
   else { c.sides = 16; c.label(pale(t, 0.5), 0.1, h * 0.46, r * 1.03, 5.4, 4.4, 0.05); if (o.id === 'aframe') c.slab(dark(t, 0.35), 0.4, r * 1.05, -4.6, h * 0.41, -0.8, h * 0.52, 3, h * 0.41); else c.cut(dark(t, 0.35), 0.4, r * 1.05, -4.6, h * 0.41, -3.4, h * 0.48, -0.8, h * 0.51, 1.8, h * 0.48, 3, h * 0.41); }
-});
+}, 0.8);
 shape('sleepbag', 'lie', 0.44, (c, o, t) => {
   const down = o.id === 'bagdown'; if (down) c.long = 0.32; const r = down ? 11.5 : 13, h = down ? 25 : 38, dk = dark(t, 0.28);
   c.of(CANVAS).loft(t, 48, 2, [0, r * 0.62], [1.6, r * 0.94], [h * 0.16, r * 1.02], [h * 0.5, r * 1.03], [h * 0.8, r * 1.02], [h * 0.92, r * 0.95], [h * 0.985, r * 0.72], [h, r * 0.3]).loft(dk, 28, 1, [h - 0.4, r * 0.4], [h + 1.4, r * 0.2], [h + 3.4, r * 0.44, r * 0.36], [h + 4.2, r * 0.5, r * 0.3]).of(PLAIN);
   c.tube(H.cord, 0.45, false, way(2, false, P(1.6, h + 1.4, 2), P(4.4, h + 0.8, 6), P(6, h - 1.4, r * 0.88), P(6.2, h - 6, r * 1.0))); for (const y of [0.27, 0.74]) c.lathe(dk, 44, r * 1.02, h * y - 1.2, r * 1.09, h * y - 1, r * 1.09, h * y + 1, r * 1.02, h * y + 1.2);
   c.label(H.cream, 0, h * 0.5, r * 1.03, 3.6, 2.3);
-});
+}, 0.88);
 // a rolled pad, the spiral at its end
 function roll(c, t, air) {
   const r = air ? 7.4 : 13, h = air ? 52 : 50, turns = air ? 2.2 : 2.6, n = 26, th = (r / (turns + 0.6)) * 0.8, a = [], b = [];
@@ -280,7 +281,7 @@ function roll(c, t, air) {
   for (const y of [h * 0.22, h * 0.76]) { c.lathe(air ? H.black : H.web, 40, r * 0.96, y - 1.2, r * 1.06, y - 1, r * 1.06, y + 1, r * 0.96, y + 1.2); if (!air) buckle(c, 0, y, r * 1.07, 1.9, H.steel); }
   if (air) c.at(2.6, h, 4.4).lathe(H.brass, 14, 1.2, -1, 1.2, 2.4, 1.6, 2.5, 1.6, 3.8, 0, 4).at();
 }
-shape('pad', 'lie', 0.52, (c, o, t) => roll(c, t, false));
+shape('pad', 'lie', 0.52, (c, o) => roll(c, o.tint || hex(0x5a7a8a), false), 0.72);
 shape('padroll', 'lie', 0.44, (c, o, t) => roll(c, t, true));
 // the tarp (and a hammock) folded, corded up, a brass eye at its corner
 shape('tarpsack', 'stand', 0.36, (c, o, t) => {
@@ -291,7 +292,7 @@ shape('tarpsack', 'stand', 0.36, (c, o, t) => {
 shape('sack', 'lie', 0.38, (c, o, t) => {
   c.of(CANVAS).loft(t, 44, 2, [0, 8, 6.4], [1.4, 10.4, 8.2], [8, 12, 9], [14, 9.4, 7.4], [17, 3.4, 2.9], [18.2, 2.8, 2.4], [20.4, 5.4, 4], [21.8, 6.4, 4.4]); for (let k = 0; k < 3; k++) c.patch(dark(t, 0.25), 2.0, 3.3, PI * (0.3 + 0.2 * k), PI * (0.33 + 0.2 * k));
   c.of(PLAIN).tube(H.cord, 0.55, true, ring(0, 17.8, 0, 3.4, 3, 12)).tube(H.cord, 0.4, false, way(2, false, P(2, 17.8, 2.6), P(5, 16.4, 5), P(5.4, 12.6, 8.2), P(4, 10.6, 9)));
-});
+}, 0.72);
 shape('drybag', 'lie', 0.38, (c, o, t) => {
   c.of(CANVAS).loft(t, 40, 2, [0, 9, 8, 2.4], [1.4, 10.4, 9, 2.2], [12, 10.8, 9.4, 2.2], [21, 10.3, 7.4, 2.6], [26, 10.6, 2.2, 4], [28.4, 10.8, 1.2, 4]).at(0, 28.8, 0, 0, 0, 90).loft(dark(t, 0.22), 20, 1, [-11, 1.7], [11, 1.7]).at().of(PLAIN);
   for (const s of [-1, 1]) c.box(H.black, s * 11.4, 28.6, 0, 1.8, 3, 2.6, 0.6); c.strap(H.web, 0.9, P(0, 0, 1), way(2, false, P(-11.4, 29.6), P(-7.6, 34), P(0, 35.4), P(7.6, 34), P(11.4, 29.6))).box(H.white, 0, 13, 9.3, 11, 7, 0.8, 0.3).box(H.blue, 0, 13, 9.7, 7, 1.4, 0.3);
@@ -301,11 +302,11 @@ shape('chair', 'stand', 0.46, (c, o, t) => {
   c.of(CANVAS, 'x').box(t, 0, 2, 0, 46, 4, 40, 1.8).box(t, 1, 6, 0, 43, 4, 40, 1.8).box(dark(t, 0.18), 1, 7.8, 0, 36, 1, 33, 0.4); for (const x of [-9, 1, 11]) c.box(dark(t, 0.4), x, 8.25, 0, 0.7, 0.4, 33);
   c.of(PLAIN, 'y'); for (const s of [-1, 1]) { c.strap(H.web, 1.4, P(1, 0, 0), [P(s * 12, 0.4, 20.6), P(s * 12, 8, 20.4), P(s * 12, 8.5, 16)]); buckle(c, s * 12, 4.4, 20.8, 2, H.black); }
 });
-shape('chairopen', 'front', 0.62, (c, o, t) => {
+shape('chairopen', 'front', 0.58, (c, o, t) => {
   c.of(CANVAS).box(t, 0, 2, 9, 40, 4, 38, 1.8).box(dark(t, 0.18), 0, 4, 9, 33, 1.2, 31, 0.5).at(0, 3, -9, -14).box(t, 0, 24, 0, 40, 46, 4, 1.8).box(dark(t, 0.18), 0, 24, 1.8, 33, 37, 1.2, 0.5);
   for (const y of [14, 24, 34]) c.box(dark(t, 0.4), 0, y, 2.4, 33, 0.7, 0.5); c.at().of(PLAIN);
   for (const s of [-1, 1]) { c.strap(H.web, 1.4, P(0, 1, 1), [P(s * 20.4, 41, -17.6), P(s * 20.6, 23, 4), P(s * 20.4, 3, 26.6)]); buckle(c, s * 20.9, 22.6, 5, 2, H.black); }
-});
+}, 1, 0.84);
 shape('stove', 'stand', 0.125, (c, o) => {
   if (o.id !== 'waltstove') {
     c.lathe(H.brass, 24, 2, 0, 2.4, 0.4, 2.4, 3, 1.3, 3.6, 1.2, 7, 2, 8, 3.6, 8.6, 3.6, 9.6, 0, 10); for (let k = 0; k < 3; k++) { const a = PI * (0.17 + k * 0.667), x = Math.cos(a), z = Math.sin(a); c.tube(H.steel, 0.42, false, [P(x * 1.6, 6, z * 1.6), P(x * 6.4, 8, z * 6.4), P(x * 6.8, 11.6, z * 6.8), P(x * 3.4, 11.9, z * 3.4)]); }
@@ -348,7 +349,7 @@ shape('bottle', 'lie', 0.24, (c) => {
 
 // --- on you ----------------------------------------------------------------------------------------------------------------
 // a jacket laid flat, its arms folded in: the hood and the zip of a rain shell, the netting of a bug jacket, a plaid
-shape('jacket', 'lie', 0.36, (c, o, t) => {
+shape('jacket', 'lie', 0.28, (c, o, t) => {
   const mack = o.id === 'mackinaw', net = !mack && o.id !== 'rainjacket', dk = dark(t, 0.2); c.of(CANVAS);
   for (const s of [-1, 1]) c.cut(dk, 3.4, -0.4, s * 11, 19.6, s * 17.4, 15, s * 20.4, 3, s * 21, -14, s * 15.6, -15, s * 13.4, 0, s * 11, 8);
   c.cut(t, 4.6, 0, -14.6, -21, -15, 0, -14, 14, -11.4, 20.4, -5, 22, 0, 20.6, 5, 22, 11.4, 20.4, 14, 14, 15, 0, 14.6, -21, 0, -22).of(PLAIN);
@@ -361,7 +362,7 @@ shape('jacket', 'lie', 0.36, (c, o, t) => {
   c.box(net ? hex(0x56604c) : dark(t, 0.45), 0, -4.6, 2.3, 1.3, 32, 0.8); if (!net) for (const s of [-1, 1]) c.box(dk, s * 7.4, -9, 2.3, 8, 3, 1, 0.3);
 });
 // a head net over its hat
-shape('headnet', 'stand', 0.24, (c) => {
+shape('headnet', 'stand', 0.21, (c) => {
   const straw = hex(0xc4a878); c.of(CANVAS).loft((q, a) => hex((Math.floor(a / (PI / 8)) + Math.floor(q * 2)) % 2 ? 0x57664f : 0x6a7a66), 40, 2, [0, 6, 5.4], [2, 9.2, 8], [9, 9.8, 8.8], [14, 8.4, 8]).tube(H.black, 0.55, true, ring(0, 1.2, 0, 8.2, 7.2, 14)).loft(straw, 36, 1, [13.8, 12, 11.4], [14.4, 12.4, 12], [14.8, 8, 7.8]).loft(straw, 36, 2, [14.6, 7.6, 7.4], [18, 7.2, 7], [20.4, 4.6, 4.4], [20.8, 0.01, 0.01]).of(PLAIN).lathe(hex(0x3a4a3a), 36, 7.7, 14.8, 8, 15, 7.9, 16.6, 7.5, 16.8);
 });
 shape('headlamp', 'stand', 0.18, (c, o, t) => {
@@ -455,7 +456,7 @@ shape('berrypail', 'stand', 0.17, (c) => berries(c, 'snack:wildblue', hex(0x3f4f
 export const CLAY_KEYS = Object.keys(S);
 export function clayModel(key, o) {
   const s = S[key]; if (!s) return null;
-  const c = new Clay(); s.make(c, o, o.tint || hex(0x8a7a5a)); return c.geometry({ frame: s.frame, long: c.long || s.long });
+  const c = new Clay(); s.make(c, o, o.tint || hex(0x8a7a5a)); return c.geometry({ ...s, long: c.long || s.long });
 }
 
 // --- the pots ---------------------------------------------------------------------------------------------------------------

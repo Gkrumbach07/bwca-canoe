@@ -110,24 +110,25 @@ try {
       const g = window.__game, cv = document.createElement('canvas'); cv.width = 1200; cv.height = 750; const x = cv.getContext('2d', { willReadFrequently: true }), out = {};
       const grab = () => { x.drawImage(g.renderer.domElement, 0, 0); return x.getImageData(300, 190, 600, 400).data; };
       for (const [name, d, dist] of [['still', 0, 2.6], ['slide', 0.0006, 2.6], ['far', 0.0006, 7]]) {
-        let prev = null, prev2 = null, sum = 0, big = 0, n = 0, osc = 0;
-        for (let i = 0; i < 24; i++) { window.__snap({ yaw: -1.3 + i * d, dist, height: dist * 0.6, fov: 42 }); const a = grab(); if (prev) { let s = 0, k = 0, o = 0; for (let j = 0; j < a.length; j += 4) { const v = Math.abs(a[j + 1] - prev[j + 1]); s += v; if (v > 40) k++; if (prev2) { const u = a[j + 1] - prev[j + 1], w = prev[j + 1] - prev2[j + 1]; if (u * w < 0 && Math.min(Math.abs(u), Math.abs(w)) > 24) o++; } } sum += s / (a.length / 4); big += k; osc += o; n++; } prev2 = prev; prev = a; }
+        let prev = null, prev2 = null, sum = 0, big = 0, n = 0, osc = 0; const hot = new Uint16Array(600 * 400);
+        for (let i = 0; i < 24; i++) { window.__snap({ yaw: -1.3 + i * d, dist, height: dist * 0.6, fov: 42 }); const a = grab(); if (prev) { let s = 0, k = 0, o = 0; for (let j = 0; j < a.length; j += 4) { const v = Math.abs(a[j + 1] - prev[j + 1]); s += v; if (v > 40) k++; if (prev2) { const u = a[j + 1] - prev[j + 1], w = prev[j + 1] - prev2[j + 1]; if (u * w < 0 && Math.min(Math.abs(u), Math.abs(w)) > 24) { o++; hot[j / 4]++; } } } sum += s / (a.length / 4); big += k; osc += o; n++; } prev2 = prev; prev = a; }
         out[name] = { mean: +(sum / n).toFixed(3), jumps: Math.round(big / n), backAndForth: Math.round(osc / n) };
+        if (name === 'slide') { const im = x.getImageData(300, 190, 600, 400); for (let j = 0; j < hot.length; j++) { const v = hot[j]; for (let c = 0; c < 3; c++) im.data[j * 4 + c] = v ? (c ? 0 : 255) : im.data[j * 4 + c] * 0.5; } const q = document.createElement('canvas'); q.width = 600; q.height = 400; q.getContext('2d').putImageData(im, 0, 0); out.hot = q.toDataURL('image/jpeg', 0.92); }
       }
       const gl = g.renderer.getContext(), px = new Uint8Array(4), t = []; for (let i = 0; i < 90; i++) { const a = performance.now(); g.step(1 / 60, 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); } t.sort((a, b) => a - b);
       return { ...out, frame: { median: +t[45].toFixed(2), p90: +t[81].toFixed(2) }, programs: g.renderer.info.programs.length };
     });
-    log('film', f); bad('a still camera is still', f.still.jumps < 60, f.still);
+    save('film-hot', f.hot); delete f.hot; log('film', f); bad('a still camera is still', f.still.jumps < 60, f.still);
   }
   if (SETS.includes('hand')) {
-    const pairs = [['axe', 'saw'], ['knife', 'net'], ['fish:walleye', 'fish:pike'], ['bottle', 'headlamp'], ['hot:supper', 'cup?tea'], ['aframe', 'sleepingbag'], ['snack:trailmix', 'coffee'], ['lure:jig', 'tablets'], ['pot', 'potsmall'], ['tacklebox', 'bucket?leechbucket']];
+    const pairs = [['hatchet', 'saw'], ['knife', 'net'], ['fish:walleye', 'fish:pike'], ['axehead', 'headlamp2'], ['hot:supper', 'strawberries'], ['aframe', 'sleepingbag'], ['snack:trailmix', 'coffee'], ['lure:jig', 'tablets'], ['pot', 'potsmall'], ['tacklebox', 'bucket?leechbucket']];
     for (const [i, pr] of pairs.entries()) {
       const r = await P.evaluate(async (pr) => {
         const g = window.__game, p = g.player, inv = g.inventory, got = []; window.__clearHands(); window.__m.place(g, { mode: 'walk', x: window.__spot.x + 3, z: window.__spot.z, heading: 0.4, canoe: [3.2, 0] });
         pr.forEach((q, h) => { const id = q.split('?')[0], d = window.__items.itemDef(id); if (!d) return got.push(`${q}: no item`); if (d.container) { const c = inv.addContainer(id, 'hands', null, { quiet: true, hand: h }); got.push(c ? id : `${id}: no`); } else { const k = inv.toHandNew(id, { hand: h, data: d.kind === 'fish' ? { length: 48 } : null }); got.push(k.ok ? id : `${id}: ${k.why}`); } });
         g.chase.setMode('third'); g.chase.snap(); g.advance(1 / 60, 30);
         const at = { x: p.x, z: p.z }; window.__snap({ at, yaw: p.heading + 0.5, dist: 2.1, height: 1.25, look: 0.75, fov: 42, y0: p.altitude }); await new Promise((r) => setTimeout(r, 300)); window.__snap({ at, yaw: p.heading + 0.5, dist: 2.1, height: 1.25, look: 0.75, fov: 42, y0: p.altitude }); const a = window.__url();
-        g.chase.focus = null; g.chase.setMode('first'); g.chase.viewPitch = -0.7; g.chase.snap(); g.advance(1 / 60, 20); g.step(1 / 60, 1); const e = window.__url(); g.chase.setMode('third'); return { a, e, got };
+        g.chase.focus = null; g.chase.setMode('first'); g.chase.snap(); g.advance(1 / 60, 20); g.chase.viewPitch = -0.95; g.advance(1 / 60, 12); g.step(1 / 60, 1); const e = window.__url(); g.chase.setMode('third'); return { a, e, got };
       }, pr);
       save(`hand-${i}-out`, r.a); save(`hand-${i}-eyes`, r.e); log(`hand ${i}`, r.got);
     }

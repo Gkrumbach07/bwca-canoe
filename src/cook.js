@@ -825,7 +825,7 @@ export class Cook {
       }
     }
     for (const [id, m] of this.potMeshes) if (!used.has(id)) m.visible = false;
-    for (const k of ['potLid', 'panRaw', 'panFried']) this[k].visible = false;
+    for (const k of ['panRaw', 'panFried']) this[k].visible = false;
     for (const k of ['stickRaw', 'stickFried']) {
       const m = this[k], on = !!(stick && (k === 'stickFried') === !!stick.fried);
       m.visible = on;
