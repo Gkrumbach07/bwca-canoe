@@ -51,6 +51,21 @@ function defineThings() {
   try { definePage({ id: 'g.survey', title: 'A note from a tobacco tin', ref: 'g.survey', by: 'a survey party, 1938' }); } catch { /* defined */ }
 }
 
+// an alder clump: a few grey-brown stems out of one root, leaning away from the hull (`out`), leaves up their top half
+function alder(b, at, out, rng) {
+  const up = new THREE.Vector3(0, 1, 0);
+  for (let s = 0, n = 4 + Math.floor(rng() * 2); s < n; s++) {
+    const a = out + (rng() - 0.5) * 2.4, h = 0.85 + rng() * 0.6, lean = 0.22 + rng() * 0.3;
+    const pt = (t) => new THREE.Vector3(at.x + Math.cos(a) * lean * t * t, at.y - 0.05 + h * t, at.z + Math.sin(a) * lean * t * t);
+    b.tube([pt(0), pt(0.5), pt(1)], 0.014, 4, TILE.WOOD, new THREE.Color(0x6b5a4a));
+    for (let k = 0; k < 9; k++) {
+      const p = pt(0.38 + k * 0.077), d = a + k * 2.4 + rng() * 0.6, len = 0.17 + rng() * 0.08, dir = new THREE.Vector3(Math.cos(d), 0.25, Math.sin(d));
+      const side = new THREE.Vector3(-Math.sin(d), 0, Math.cos(d)).multiplyScalar(len * 0.36), mid = p.clone().addScaledVector(dir, len * 0.5), tip = p.clone().addScaledVector(dir, len);
+      const col = new THREE.Color([0x4f7a3a, 0x5d8a42, 0x426b36][k % 3]), L = mid.clone().add(side), R = mid.clone().sub(side);
+      for (const [q, w, e, f] of [[p, L, tip, R], [p, R, tip, L]]) for (const v of [q, w, e, q, e, f]) b.vert(v, up, 0.5, 0.5, TILE.PLAIN, col); // (both faces, lit from above as the bushes are)
+    }
+  }
+}
 // --- the props: one merged mesh each, the props' material; `at` the E point (local), `face` toward the water ----------
 export function propGeo(kind, rng = Math.random) {
   const b = new PropBuilder();
@@ -84,7 +99,7 @@ export function propGeo(kind, rng = Math.random) {
     for (const s of [-1, 1]) b.tube(Array.from({ length: 11 }, (_, i) => { const t = i / 5 - 1; return V(s * (0.43 * (1 - Math.abs(t) ** 2.6) + 0.015), 0.36 + 0.11 * t * t, t * 2.6); }), 0.018, 5, TILE.WOOD, C(0x8a6a44)); // the rails
     for (const z of [-1.4, 1.4]) timber(b, V(-0.9, 0.18, z), V(0.9, 0.18, z), 0.16, 0.14, rng, C(0x6e6050));
     b.box(V(0, 0.8, 2.45), X, Y, Z, 0.08, 0.02, 0.05, TILE.METAL, C(0xc9a24a));              // the plate on the deck
-    for (let k = 0; k < 6; k++) { const a = rng() * Math.PI * 2; b.cyl(V(Math.cos(a) * 1.4, 0, Math.sin(a) * 2.6), V(Math.cos(a) * 1.5, 0.9 + rng() * 0.5, Math.sin(a) * 2.7), 0.35, 0.05, 5, TILE.PLAIN, green); }
+    for (let k = 0; k < 6; k++) { const a = rng() * Math.PI * 2; alder(b, V(Math.cos(a) * 1.45, 0, Math.sin(a) * 2.8), a, rng); }
     at = V(0, 0.8, 0); r = 1.4;
   } else if (kind === 'rookery') {
     // dead pines, grey, with stick nests in their tops and herons standing on some
