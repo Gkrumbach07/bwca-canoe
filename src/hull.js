@@ -245,10 +245,10 @@ function seat(m, sx, depth, cols) {
 // a lighter canvas. Built standing on its own origin's middle: height along x (top +x), thickness along y
 // (the back panel, which goes against the wearer's back, +y), width along z.
 export const PACKS = {
-  gear: { H: 0.62, W: 0.5, D: 0.22, canvas: 0x7a6f4d, flap: 0x655b3e },
-  food: { H: 0.5, W: 0.42, D: 0.19, canvas: 0x96875f, flap: 0x7f7250 },
+  gear: { H: 0.62, W: 0.5, D: 0.22, canvas: 0xd9a53a, flap: 0xbf8c2c },
+  food: { H: 0.5, W: 0.42, D: 0.19, canvas: 0x5f7f86, flap: 0x4b6870 },
 };
-const PACK_LEATHER = 0x4e3322, PACK_LEATHER_DARK = 0x3d281b, PACK_BUCKLE = 0x9a9890;
+const PACK_LEATHER = 0x6b4a2e, PACK_LEATHER_DARK = 0x573a23, PACK_BUCKLE = 0x9a9890;
 const PACK_SHAPE = 3.0; // the bag's section: a soft rounded box
 
 // The bag's surface. s: 0 at the bottom, 1 at the top; side +1 the back panel, -1 the front. The section at s

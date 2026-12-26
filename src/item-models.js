@@ -113,7 +113,7 @@ function sack(b, o, { L = 0.4, R = 0.11, col = 0x8a5a3a, straps = 0, poles = 0, 
 model('sack', { build: (b, o) => sack(b, o, { L: 0.38, R: 0.1 }), tinted: true });
 model('sleepbag', { build: (b, o) => sack(b, o, { L: 0.36, R: 0.12, col: 0x2f5f8a, straps: 3 }), tinted: true });
 model('tarpsack', { build: (b, o) => sack(b, o, { L: 0.28, R: 0.07, col: 0x55704a }), tinted: true });
-model('tentbag', { build: (b, o) => sack(b, o, { L: 0.5, R: 0.085, col: 0xb5763a, poles: 3 }), tinted: true });
+model('tentbag', { build: (b, o) => sack(b, o, { L: 0.5, R: 0.085, col: 0xd0902c, poles: 3 }), tinted: true });
 // a roll-top dry bag on its side (the clothes): the bag, the top rolled flat three times and buckled into a loop
 model('drybag', {
   tinted: true,
@@ -704,7 +704,7 @@ const KEY_OF_ID = {
   'snack:apricots': ['bag', 0xd98a3a], 'snack:tortilla': ['tortilla'],
   'hot:breakfast': ['bowl', 0xcdb88a], 'hot:supper': ['bowl', 0xb9925a], 'hot:freeze': ['bowl', 0x9a6a3a],
   'hot:pancakes': ['pancakes'], 'hot:chili': ['bowl', 0x8a3a24], 'hot:bannock': ['bannock'],
-  leeches: ['cup'], aframe: ['tentbag', 0xb5763a], dome: ['tentbag', 0x5f7f3a], fourseason: ['tentbag', 0xc9a23a],
+  leeches: ['cup'], aframe: ['tentbag', 0xd0902c], dome: ['tentbag', 0x5f7f3a], fourseason: ['tentbag', 0xc9a23a],
   sleepingbag: ['sleepbag', 0x2f5f8a], bag3: ['sleepbag', 0x4a6a3a], bagdown: ['sleepbag', 0xa8402e], clothes: ['drybag', 0x4f7d9c],
   tarp: ['tarpsack', 0x55704a], pad: ['pad'], padair: ['padroll', 0xc96a2a], yokepads: ['yokepads'], pot: ['pot'], yokecontour: ['cedaryoke'], dillybobs: ['dillybobs'],
   tablets: ['tube'], pump: ['pump'], gravity: ['gravity'], saw: ['saw'], camera: ['camera'], bottle: ['bottle'],

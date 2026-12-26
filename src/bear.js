@@ -266,7 +266,7 @@ function addLitter(b, kind, x, y, z, rot, rng, n = V(0, 1, 0)) {
     const oat = C(0xd6c69c);
     for (let i = 0; i < 14; i++) { const u = (rng() - 0.5) * 0.5, w = (rng() - 0.5) * 0.35, q = 0.012 + rng() * 0.01; b.face([P(u - q, 0.006, w - q * 0.6), P(u + q, 0.006, w - q * 0.4), P(u, 0.006, w + q)], TILE.PLAIN, oat, { ref: up }); }
   } else {
-    const canvas = C(0x7a6f4d);
+    const canvas = C(0xd9a53a);
     for (let i = 0; i < 2; i++) { const o = (i - 0.5) * 0.08; b.face([P(-0.12, 0.01, o - 0.012), P(0.1, 0.014, o - 0.02), P(0.12, 0.012, o + 0.012), P(-0.1, 0.008, o + 0.02)], TILE.CANVAS, canvas.clone().offsetHSL(0, 0, i ? -0.05 : 0), { ref: up }); }
   }
 }

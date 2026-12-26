@@ -149,7 +149,19 @@ try {
       out.fire = window.__fire; out.keys = Object.keys(c).filter((k) => /tent|tarp|camp|chair/i.test(k)); return out;
     });
     log('camp', L);
-    await take('camp-1-site', null, { yaw: 2.6, dist: 7, height: 2.6, ahead: -2, look: 0.3, fov: 55 });
+    await P.evaluate(async () => { // a tent, a dome, the packs and the loose gear stood by the ring as they are built
+      const g = window.__game, T = g.THREE, p = g.player, R = await import('/src/props.js'), H = await import('/src/hull.js'), I = await import('/src/item-models.js'), F = window.__fire;
+      const put = (o, dx, dz, yaw = 0, up = 0) => { const x = F.x + dx, z = F.z + dz; o.position.set(x, g.tiles.groundAt ? g.tiles.groundAt(x, z) + up : p.altitude + up, z); o.rotation.y = yaw; o.castShadow = o.receiveShadow = true; g.scene.add(o); return o; };
+      { const T2 = await import('/src/tent.js'), t = new T2.TentStages(g.scene, 'aframe', 0xe0a233), gr = (x, z) => g.tiles.groundAt(x, z); t.place(R.tentPose(gr, F.x - 4.6, F.z + 1.4, 0.93, 0.36, R.AFRAME_SIZE).matrix); t.set(4); } put(R.buildTentMesh(0x5c7a55), -4.4, -2.6, 1.6);
+      const solid = g.canoe.hull && g.canoe.hull.material ? g.canoe.hull.material : g.canoe.figure.mesh.material;
+      ['gear', 'food'].forEach((k, i) => { const m = put(new T.Mesh(H.buildPackGeometry(k), solid), -1.6 - i * 0.7, 2.2, 0.8, 0.02); m.rotation.set(0, 0.8, 0); });
+['chair', 'aframe', 'tarp', 'sleepbag', 'pot'].forEach((id, i) => { const m = I.modelFor(id, null, { open: true }); if (m) put(m, -3.2 + i * 0.6, 3.3, 0.5, 0.01); });
+['barrel60', 'barrel30', 'bucket'].forEach((k, i) => { const geo = g.invView.geo(k); geo.computeBoundingBox(); put(new T.Mesh(geo, g.invView.mat), -0.7 + i * 0.55, 2.2, 0.4, -geo.boundingBox.min.y); });
+      await window.__pose({ where: 'camp', settle: 60 }); await new Promise((r) => setTimeout(r, 2500));
+    });
+    await take('camp-1-site', null, { yaw: -0.5, dist: 7, height: 2.6, ahead: -4, look: 0.3, fov: 55 });
+    await take('camp-3-tent', null, { yaw: 0.4, dist: 4.2, height: 1.7, ahead: -6.4, lat: 1.6, look: 0.4, fov: 50 });
+    await take('camp-4-packs', null, { yaw: -1.2, dist: 2.6, height: 1.2, ahead: -4.2, lat: 1.9, look: 0.2, fov: 50 });
     await take('camp-2-ring', null, { yaw: 0.6, dist: 2.2, height: 1.4, ahead: -2.4, lat: 0.6, look: 0.1, fov: 50 });
   }
   if (SETS.includes('folk')) { // a friend's canoe and people ashore, as actors.js draws anybody

@@ -36,7 +36,7 @@ const BARREL = { barrel30: { R: 0.15, H: 0.47 }, barrel60: { R: 0.195, H: 0.64 }
 const BUCKET = { R: 0.115, H: 0.25 };
 const BOX = { x: 0.19, y: 0.085, z: 0.1 }; // the tackle box's half sizes
 const ROD_LEN = 1.9, POLE_LEN = 3.4;
-const COL = { blue: 0x2c5f9f, blueDark: 0x244f86, ring: 0x1d1f22, strap: 0x2b2b29, pad: 0x3b3b37, bucket: 0x3f7a62, bucketLid: 0xe9e4d4, wire: 0x9aa0a6, box: 0x3c6a49, boxDark: 0x2e5439, latch: 0xb9bdc2, mapcase: 0x9fbcc8, mapEdge: 0x5d7480, rodBlank: 0x2f2b27, cork: 0xc9a671, reel: 0x3b3f45, rope: 0xcbbf9a };
+const COL = { blue: 0x35658f, blueDark: 0x2b5478, ring: 0x1d1f22, strap: 0x2b2b29, pad: 0x3b3b37, bucket: 0x3f7a62, bucketLid: 0xe9e4d4, wire: 0x9aa0a6, box: 0x3c6a49, boxDark: 0x2e5439, latch: 0xb9bdc2, mapcase: 0x9fbcc8, mapEdge: 0x5d7480, rodBlank: 0x2f2b27, cork: 0xc9a671, reel: 0x3b3f45, rope: 0xcbbf9a };
 // content D: the packs' sizes by mesh key (hull.js's two, and the dry pack), and the long things' looks by item id
 const DRY = { H: 0.6, W: 0.46, D: 0.24 };
 const packDims = (mk) => (String(mk).startsWith('packdry') ? DRY : PACKS[mk] || null);

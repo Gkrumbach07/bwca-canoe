@@ -12,7 +12,7 @@ import { bedding, seatRock, ROCK_FOOT, ROCK_KIND, TRAIL } from './placement.js';
 import { RockShape } from './collide.js';
 import { gridReader, trailMireAt, BOARDWALK } from './land.js'; // the wetlands underfoot: a trail's mud and puncheon
 import LANDINGS_DATA from './landings.json';
-import { TILE, PropBuilder, propMaterial, trailMaterial, occlude, obb, bakeSelf, MeshGround, buildHull, hullProfile, chunkStone, HULL_LENGTH } from './prop-kit.js';
+import { TILE, PropBuilder, propMaterial, trailMaterial, occlude, obb, bakeSelf, MeshGround, buildHull, hullProfile, chunkStone, HULL_LENGTH, boulder } from './prop-kit.js';
 import { SIGN_HEAD_UV, SIGN_GLYPH_ASPECT, signGlyphUv } from './prop-kit.js'; // d1 names: the trail sign's words
 import { tileCreeks, BROOK } from './creeks.js'; // the wetlands round: brooks, beaver dams and lodges
 import { roadExclusions, DECK, tileChains, chainsNear } from './roads.js'; // stream E3: the roads in 3D (round 5: every road, by tile)
@@ -258,9 +258,9 @@ function frame(ctx, x, z, d) {
 }
 // a stone (prop-kit.js chunkStone, about two units across) at tile-local p, scaled (s, s * up, s * deep) and
 // turned yaw, granite grey unless tinted
-function stone(b, p, s, yaw, rng, { up = 1.6, deep = 1.15, tilt = 0, tint = null } = {}) {
+function stone(b, p, s, yaw, rng, { up = 1.6, deep = 1.15, tilt = 0, tint = null, round = false } = {}) {
   const m = new THREE.Matrix4().makeRotationY(yaw).multiply(new THREE.Matrix4().makeRotationZ(tilt)).scale(V(s, s * up * 0.62, s * deep * 0.9)).setPosition(p);
-  chunkStone(b, m, rng, tint || tone(0x8e8780, rng, 0.08, 0.02));
+  (round ? boulder : chunkStone)(b, m, rng, tint || tone(0x8e8780, rng, 0.08, 0.02));
 }
 
 // --- portage trails ---------------------------------------------------------------------------------------------
@@ -1463,7 +1463,7 @@ function gearWall(b, rng, occ) {
   // tents and pads
   const y1 = levels[1] + 0.025;
   rollBag(b, g.a1 - 0.12, y1, g.b0 + 0.35, 0.095, 0.48, tone(0x5c7a55, rng, 0.04));
-  rollBag(b, fa + 0.1, y1, g.b0 + 0.4, 0.085, 0.42, tone(0xa8693f, rng, 0.04));
+  rollBag(b, fa + 0.1, y1, g.b0 + 0.4, 0.085, 0.42, tone(0xd0902c, rng, 0.04));
   rollBag(b, g.a1 - 0.1, y1, g.b0 + 1.15, 0.075, 0.55, tone(0x56708a, rng, 0.04));
   rollBag(b, fa + 0.09, y1, g.b0 + 1.2, 0.075, 0.55, tone(0xb8a04a, rng, 0.04));
   rollBag(b, fa + 0.1, y1, g.b0 + 1.72, 0.09, 0.4, tone(0x8d4f45, rng, 0.04));
@@ -2754,12 +2754,11 @@ function buildCampsite(ctx, c, pieces, ledges) {
   const b = new PropBuilder(), occ = [];
   // the ring: rocks round the grate, bigger and doubled at the back (away from the water)
   const n = 11 + Math.floor(crng() * 3), backX = -dir.x, backZ = -dir.z;
-  for (let i = 0; i < n; i++) {
-    const t = (i / n) * 6.28 + (crng() - 0.5) * 0.25, ux = Math.cos(t), uz = Math.sin(t), r = 0.8 + (crng() - 0.5) * 0.1;
-    const back = ux * backX + uz * backZ, s = (0.12 + crng() * 0.05) * (back > 0.3 ? 1.25 : 1);
+  for (let i = 0; i < n; i++) { // smooth uneven boulders shoulder to shoulder, long along the ring
+    const t = (i / n) * 6.28 + (crng() - 0.5) * 0.12, ux = Math.cos(t), uz = Math.sin(t), r = 0.82 + (crng() - 0.5) * 0.07;
+    const back = ux * backX + uz * backZ, s = (0.185 + crng() * 0.05) * (back > 0.3 ? 1.18 : 1);
     const x = fx + ux * r, z = fz + uz * r;
-    stone(b, L(x, H(x, z) - s * 0.3, z), s, Math.atan2(-uz, ux) + (crng() - 0.5) * 0.8, crng, { up: 1.8, deep: 1.3 });
-    if (back > 0.45) stone(b, L(x + ux * 0.04, H(x, z) + s * 0.55, z + uz * 0.04), s * 0.85, crng() * 6.28, crng, { up: 1.6, deep: 1.2 });
+    stone(b, L(x, H(x, z) - s * 0.3, z), s, Math.atan2(-uz, ux) + Math.PI / 2 + (crng() - 0.5) * 0.5, crng, { up: 1.75 + (back > 0.45 ? 0.5 : 0), deep: 1.25, round: true, tint: tone(0x8d8a86, crng, 0.07, 0.01) });
   }
   // ash and charcoal in the ring, a low mound
   const rings = [0, 0.3, 0.66], segs = 10, ash = C(0xffffff), pt = (rr, k) => { const t = (k / segs) * 6.28, x = fx + Math.cos(t) * rr, z = fz + Math.sin(t) * rr; return L(x, H(x, z) + 0.012 + 0.035 * (1 - (rr / 0.66) ** 2), z); };
@@ -2786,13 +2785,13 @@ function buildCampsite(ctx, c, pieces, ledges) {
   // the bench: a split log, flat face up, on two rounds standing in the ground
   const bx = fx + Math.cos(a) * 2.6, bz = fz + Math.sin(a) * 2.6, ax = -Math.sin(a), az = Math.cos(a);
   const rounds = [-0.72, 0.72].map((t) => { const x = bx + ax * t, z = bz + az * t; return { x, z, g: H(x, z) }; });
-  const rTop = Math.max(rounds[0].g, rounds[1].g) + 0.26, bark = tone(0x5b4a3b, crng, 0.06);
+  const rTop = Math.max(rounds[0].g, rounds[1].g) + 0.26, bark = tone(0x6a5646, crng, 0.06);
   // (seeTop: the camera's line passes over it, camera.js; to the walker it has no top, a thing to go round, not onto.
   // The fb3 join: standing up off it the chase was pulled in to 0.45 m by a 4 m "wall" and eased back out)
   ctx.obstacles.push({ x: bx, z: bz, ux: ax, uz: az, hx: 1.1, hz: 0.25, box: true, seeTop: rTop + 0.18 });
-  for (const r of rounds) b.cyl(L(r.x, r.g - 0.25, r.z), L(r.x, rTop, r.z), 0.19, 0.18, 9, TILE.BARK, bark, { cap1: true, capCol: C(0xc9c2b4), jitter: 0.1, rng: crng });
+  for (const r of rounds) b.cyl(L(r.x, r.g - 0.25, r.z), L(r.x, rTop, r.z), 0.19, 0.18, 14, TILE.BARK, bark, { cap1: true, capCol: C(0xcaa878), jitter: 0.1, rng: crng });
   const lr = 0.17, ly = rTop + lr;
-  b.cyl(L(bx - ax * 1.05, ly, bz - az * 1.05), L(bx + ax * 1.05, ly + 0.01, bz + az * 1.05), lr, lr * 0.93, 7, TILE.BARK, bark, { arc: [Math.PI, Math.PI * 2], flatTile: TILE.SPLIT, flatCol: tone(0xb39e80, crng, 0.06), cap0: true, cap1: true, capCol: C(0xc9c2b4), up: Y });
+  b.cyl(L(bx - ax * 1.05, ly, bz - az * 1.05), L(bx + ax * 1.05, ly + 0.01, bz + az * 1.05), lr, lr * 0.93, 12, TILE.BARK, bark, { arc: [Math.PI, Math.PI * 2], flatTile: TILE.SPLIT, flatCol: tone(0xb39e80, crng, 0.06), cap0: true, cap1: true, capCol: C(0xc9c2b4), up: Y });
   occ.push(obb(L(bx, ly - lr / 2, bz), V(ax, 0, az), Y, V(az, 0, -ax), 1.05, lr / 2, lr));
   const geo = b.build();
   occlude(geo, occ, { ground: localGround(ctx), rays: 8, reach: 0.6, floor: 0.4, bury: 0.15 });
@@ -2906,7 +2905,7 @@ function ledgeRock(obstacles, k, m, ox, oz, reach) {
 // ground): a rounded-rectangle dome for the fly, the vestibule bulging out over the door, the inner tent showing
 // under the fly's hem, guy lines out to stakes; its occlusion baked once. Pitched by camp.js (buildTentMesh,
 // tentPose) on the slope of the drawn ground where it stands. The flies come in muted colours.
-export const TENT_COLOURS = [0xa8693f, 0x5c7a55, 0x56708a, 0xa8925f, 0x8d4f45];
+export const TENT_COLOURS = [0xe0a233, 0x5c7a55, 0x56708a, 0xa8925f, 0x8d4f45];
 const TA = 1.15, TB = 0.82, TH = 1.12;
 export const TENT_SIZE = { a: TA, b: TB, h: TH }; // half length, half width, height (m)
 let tentOcc = null;
@@ -3040,7 +3039,7 @@ function aframeBuild(fly, line, peg) {
 }
 export function buildAFrameMesh(colour = TENT_COLOURS[0]) {
   shared();
-  const g = aframeBuild(new THREE.Color(colour), C(0xc8c2b0), C(0x8f8c86)).build();
+  const g = aframeBuild(new THREE.Color(colour), C(0x3b3630), C(0x9a7a52)).build();
   if (!aframeOcc) { const W = C(0xffffff), w = aframeBuild(W, W, W).build(); bakeSelf(w, { rays: 10, reach: 0.9, ground: 0, floor: 0.35 }); aframeOcc = w.getAttribute('aOcc').array.slice(); }
   g.getAttribute('aOcc').array.set(aframeOcc);
   occlude(g, [], { ground: 0, rays: 6, reach: 0.4, floor: 0.6, bury: 0.08 });

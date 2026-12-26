@@ -75,7 +75,7 @@ const REACH = 4.5;         // m from the sheet's middle within which the dot tak
 const SHOW = 260;          // m within which a rig is drawn
 const AHEAD = 0.9;         // m ahead of you the sheet's middle goes (you under its near half), where it will stand
 const GHOST = { ok: 0x86e29a, no: 0xe86a52 }; // fb5 D: the ghost green where it can stand, red where it can't
-const NYLON = new THREE.Color(0x5c7a58), UNDERSIDE = new THREE.Color(0x4a6347), CORD = new THREE.Color(0xd8d2b8), POLE = new THREE.Color(0x8b8276), STAKE = new THREE.Color(0x9a958c);
+const NYLON = new THREE.Color(0x5c7a58), UNDERSIDE = new THREE.Color(0x4a6347), CORD = new THREE.Color(0xd8d2b8), POLE = new THREE.Color(0x9a7a52), STAKE = new THREE.Color(0x9a958c);
 
 // The pitch, phase by phase (hold.js): its name once done, what is being done meanwhile, game minutes, real seconds held
 // (fb5 D: the words a line each, short)
