@@ -1,6 +1,6 @@
 // The forest, the light and the sky looked at from fixed cameras, the same pictures every time; and measured: flicker (the
 // camera still, and creeping a centimetre a frame) and the frame's cost.
-//   node scripts/trees-look.mjs --map small|big [--q "paint=0"] [--views a,b] [--sets jul,eve,night,oct,jan] [--measure 1] --out dir
+//   node scripts/trees-look.mjs --map small|big [--q "paint=0"] [--views a,b] [--sets jul,eve,night,oct,jan] [--measure 1] [--lod 0.5] --out dir
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -82,6 +82,7 @@ try {
       for (let i = 0; i < 60; i++) { r.info.reset(); const a = performance.now(); g.step(1 / 60, 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); info = { draws: r.info.render.calls, tris: r.info.render.triangles }; }
       r.info.autoReset = true; t.sort((x, y) => x - y); return { best: +((t[2] + t[3] + t[4]) / 3).toFixed(1), med: +t[30].toFixed(1), ...info, programs: r.info.programs.length }; };
   });
+  if (arg('lod')) await P.evaluate((k) => window.__game.settings.set('lod', k), +arg('lod')); // the far twins brought near, to hold against the trees they stand for
   for (const v of views) {
     await P.evaluate(([w, k]) => window.__rig.go(w, k), [VIEWS[v], MAP === 'small' ? 1 / 3 : 1]);
     for (const s of sets) {
