@@ -12,6 +12,7 @@
 //     ice-in rescue: stream w calls this instead of trip.evacuate to have the boat seen)
 //   rescue.come({ kind, near }) → Promise<mb | null>: only the boat coming (the squad night's start uses it too)
 //   rescue.busy, rescue.last
+import { KM } from './scale.js'; // the small map
 import { motorboat as MB } from './motorboat.js';
 
 export const RESCUE = { kmh: 25, base: 0.25, comeFrom: 380, comeMax: 15, stand: 9 }; // ride time: 15 min + km at 25 km/h; the boat comes from ~380 m, seen for at most 15 s
@@ -81,7 +82,7 @@ class Rescue {
     this.busy = true;
     try {
       if (come) await this.come({ kind: by === 'squad' ? 'squad' : 'tow', driver });
-      const p = g.player, km = (Math.hypot(dest.x - p.x, dest.z - p.z) * 1.25) / 1000, hours = RESCUE.base + km / RESCUE.kmh;
+      const p = g.player, km = (Math.hypot(dest.x - p.x, dest.z - p.z) * 1.25) / KM, hours = RESCUE.base + km / RESCUE.kmh;
       const paid = this.take(fee, why ? `a rescue: ${why}` : 'a rescue');
       const name = dest.name || dest.place || 'the landing';
       const card = {

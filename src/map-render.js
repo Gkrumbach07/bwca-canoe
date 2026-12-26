@@ -16,6 +16,7 @@
 //
 // Shared by the HUD's map (hud.js), the book's map tab, the lake page's portrait (map-book.js) and anyone else who wants
 // a piece of the map on a canvas: drawRegion(canvas, world, view, opts) (below) draws a region with markers.
+import { QH, sx } from './scale.js'; // the small map
 import { BURNS, burnDate } from './burns.js';
 import { OUTFITTER_EPS, placeOf } from './outfitters.js'; // round 2 markers: an outfitter at its store, an entry point at its put-in
 import { markOf } from './ep-start.js'; // round 2, entry points true to life: an entry point marked at its start
@@ -240,7 +241,7 @@ export function buildTile(world, slot, { fine = true, ink = null, ox = 0, oz = 0
     let sum = 0, cnt = 0;
     for (let dy = 0; dy < per; dy += Math.max(1, per >> 1)) for (let dx = 0; dx < per; dx += Math.max(1, per >> 1)) {
       const k = (halo + Math.floor(y * per + dy)) * side + halo + Math.floor(x * per + dx);
-      sum += slot.sd[k] < 0 ? hmin : slot.h[k] * 0.1; cnt++;
+      sum += slot.sd[k] < 0 ? hmin : slot.h[k] * QH; cnt++;
     }
     const t = Math.min(1, Math.max(0, (sum / cnt - hmin) / (hmax - hmin + 0.01))) ** 0.8, q = (y * tp + x) * 4;
     for (let ch = 0; ch < 3; ch++) img.data[q + ch] = TINT_LOW[ch] + (TINT_HIGH[ch] - TINT_LOW[ch]) * t;
@@ -253,7 +254,7 @@ export function buildTile(world, slot, { fine = true, ink = null, ox = 0, oz = 0
     const step = 2, nc = Math.floor((T + 4) / step) + 1, H = new Float32Array(nc * nc);
     let lo = Infinity, hi = -Infinity;
     for (let j = 0; j < nc; j++) for (let i = 0; i < nc; i++) {
-      const k = (halo - 2 + j * step) * side + halo - 2 + i * step, h = slot.sd[k] < 0 && slot.lvl ? slot.lvl[k] * 0.1 : slot.h[k] * 0.1;
+      const k = (halo - 2 + j * step) * side + halo - 2 + i * step, h = slot.sd[k] < 0 && slot.lvl ? slot.lvl[k] * QH : slot.h[k] * QH;
       H[j * nc + i] = h; if (h < lo) lo = h; if (h > hi) hi = h;
     }
     const oc = (-2 + 0.5) * cell, minor = new Path2D(), major = new Path2D(), HG = padGrid(H, nc, nc);
@@ -535,9 +536,9 @@ export function loadBoundary(url = new URL('./boundary.bin', import.meta.url)) {
       const hole = dv.getUint8(o++) === 1, np = varint(), pts = new Float64Array(np * 2);
       let x = 0, z = 0;
       for (let p = 0; p < np; p++) {
-        x += zig(); z += zig(); pts[p * 2] = x; pts[p * 2 + 1] = z;
-        if (p) path.lineTo(x, z); else path.moveTo(x, z);
-        if (x < box[0]) box[0] = x; if (z < box[1]) box[1] = z; if (x > box[2]) box[2] = x; if (z > box[3]) box[3] = z;
+        x += zig(); z += zig(); const X = sx(x), Z = sx(z); pts[p * 2] = X; pts[p * 2 + 1] = Z;
+        if (p) path.lineTo(X, Z); else path.moveTo(X, Z);
+        if (X < box[0]) box[0] = X; if (Z < box[1]) box[1] = Z; if (X > box[2]) box[2] = X; if (Z > box[3]) box[3] = Z;
       }
       path.closePath();
       BOUNDARY.rings.push({ hole, pts });

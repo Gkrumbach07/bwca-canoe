@@ -1,3 +1,4 @@
+import { SMALL } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { makeTerrainMesh, setLandSeason } from './terrain.js';
 import { makeVegetationMeshes, updateVegetationLOD, CARD, LOD_SCALE, SPECIES as VEG_SPECIES } from './vegetation.js';
@@ -588,7 +589,7 @@ export class TileManager {
     const roadGrade = makeRoadGrade(world);
     setRoadGrade(roadGrade);
     if (world.roads) setGradeFrame(world.originX, world.originZ, world.tileMetres, world.ntx);
-    const roadsOn = !!(world.roads && world.roads.bin), roadsBaked = world.meta && world.meta.source ? world.meta.source.baked : null;
+    const roadsOn = !!(world.roads && world.roads.bin), roadsBaked = world.meta && world.meta.source ? String(world.meta.source.baked).replace('/small', '') : null;
     // the season round: the creeks' channels through the flowages, as segments (water-build.js flowageBeds)
     const cs = [];
     if (world.creeks) for (const c of world.creeks.chans) for (let k = 3; k + 1 < c.length; k += 2) cs.push(c[k - 2], c[k - 1], c[k], c[k + 1]);
@@ -597,7 +598,7 @@ export class TileManager {
     this.workers = Array.from({ length: n }, () => {
       const w = new Worker(new URL('./tile-worker.js', import.meta.url), { type: 'module' });
       w.onmessage = (e) => this.onMessage(e.data);
-      w.postMessage({ type: 'init', grid: world.meta.grid, levelById: world.levelById, clarityById: world.clarityById, exclusions, seed,
+      w.postMessage({ type: 'init', small: SMALL, grid: world.meta.grid, levelById: world.levelById, clarityById: world.clarityById, exclusions, seed,
         bowlById: world.facts ? world.facts.bowlById : null, riceById: world.facts ? world.facts.riceById : null, // d1 lakes: the lakes' bowls and rice (lake-facts.js)
         land: typeof location === 'undefined' || !/[?&]land=off\b/.test(location.search), // d2 land: `?land=off`, the noise's land (land.js setLand)
         lowIds: world.lowIds, brooks, campLandings, views, ramps, roadGrade, roads: roadsOn, roadsBaked, // wetlands round 2: the seasonal creeks, whose water stands lower in late summer (water-build.js lowCreeks)

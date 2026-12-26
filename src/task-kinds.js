@@ -1,3 +1,4 @@
+import { CELL_M2, KM, sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { registerKind, KINDS, WORDS, NUMBERS, siteFeature, lakeNearGrid, fishWith } from './tasks.js';
 import { PropBuilder, propMaterial, TILE, bakeSelf } from './prop-kit.js';
@@ -765,7 +766,7 @@ registerKind('report', {
     if (!route) return null;
     const lakes = route.map((e) => { const l = T.lakeRec(e.to); return { id: e.to, name: T.lakeName(e.to), x: Math.round(l ? l.cx : 0), z: Math.round(l ? l.cz : 0), rods: e.rods, seen: false }; });
     let km = 0, px = c.landing.x, pz = c.landing.z;
-    for (const l of lakes) { km += Math.hypot(l.x - px, l.z - pz) / 1000; px = l.x; pz = l.z; }
+    for (const l of lakes) { km += Math.hypot(l.x - px, l.z - pz) / KM; px = l.x; pz = l.z; }
     const names = lakes.map((l) => l.name), longest = Math.max(...lakes.map((l) => l.rods || 0));
     const text = `From ${T.lakeName(start)}, paddle on by ${listWords(names)}: ${word(lakes.length)} ${plural(lakes.length, 'portage')}, the longest ${longest} rods. Tell us how it is: the water, the carries, the sites taken. ${pickR(c.rng, REPORT_WORDS.whys)}`;
     return { key: lakes.map((l) => l.id).join('>'), lakeId: lakes[0].id, route: lakes, km: +km.toFixed(1), title: pickR(c.rng, REPORT_WORDS.titles), text, sign: c.rng() < 0.5 ? 'the route board' : 'the trip planner by the door' };
@@ -779,7 +780,7 @@ registerKind('report', {
   fraction(t) { const r = t.route || []; return r.length ? r.filter((l) => l.seen).length / r.length : 0; },
   doneWords() { return 'the route paddled'; },
 });
-function ringFor(T, l) { const rec = T.lakeRec(l.id), lakeR = rec ? Math.sqrt((rec.cells * 100) / Math.PI) : 500; return { x: l.x, z: l.z, r: Math.round(clamp(lakeR * 0.7, 300, AREA[1])), label: l.name }; }
+function ringFor(T, l) { const rec = T.lakeRec(l.id), lakeR = rec ? Math.sqrt((rec.cells * CELL_M2) / Math.PI) : 500; return { x: l.x, z: l.z, r: Math.round(clamp(lakeR * 0.7, 300, AREA[1])), label: l.name }; }
 function onRoute(T, t) {
   const p = T.player, now = nowS(), q = tr(t);
   if ((q.lookT || 0) > now || !(p.mode === 'paddle' || p.mode === 'swim') || p.teleporting) return;
@@ -824,7 +825,7 @@ registerKind('lunch', {
     if (!out.hint) {
       const L = c.landing, near = [];
       for (const l of T.world.lakes) {
-        if (!l || !l.name || l.cells < 1000 || l.river || Math.abs(l.cx - L.x) > 8000 || Math.abs(l.cz - L.z) > 8000) continue;
+        if (!l || !l.name || l.cells < 1000 || l.river || Math.abs(l.cx - L.x) > sx(8000) || Math.abs(l.cz - L.z) > sx(8000)) continue;
         const h = hopsOf(T, c, l.id); if (h == null || h > 1) continue;
         near.push({ l, d: Math.hypot(l.cx - L.x, l.cz - L.z) });
       }

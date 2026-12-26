@@ -28,6 +28,7 @@
 // their trip is read from it alone (parties.js storyOf, talk-visitors.js tripWords: the lakes they slept on, their fish
 // and where, what they saw, the day the wind kept them in, the site they found taken), and every line they say is held
 // to what is true now (grounding.js). E on one of them tells people.onTalk ({ kind: 'party', partyId, lakeId }).
+import { sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PropBuilder, propMaterial, TILE, buildHull, bakeSelf } from './prop-kit.js';
@@ -54,7 +55,7 @@ export const CAMPS = {
   quiet: [22, 6],  // quiet hours: no greeting, no wave
   wave: 0.7,       // the chance of a hand lifted
   word: [0.55, 0.22], // the chance of a word with it, by a store and far from one
-  store: [3000, 15000], // m from the nearest landing over which that falls
+  store: [3000, 15000].map(sx), // m from the nearest landing over which that falls
   waveFor: 3.2,    // seconds the hand is up
   greetFor: 6,     // seconds the greeter stays drawn past figR (the hand, the word by the head)
   takenR: 55,      // m from a party's site, paddling, within which the action line says it is taken

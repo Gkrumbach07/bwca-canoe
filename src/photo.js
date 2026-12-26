@@ -1,3 +1,4 @@
+import { KM, sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { registerKind, KINDS, siteFeature, lakeNearGrid } from './tasks.js';
 import { esc, word } from './hud.js';
@@ -50,7 +51,7 @@ const STILL = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', '
 const PAY = { bird: 10, loon: 12, eagle: 12, beaver: 15, moose: 35, place: 12 };
 const PLACE_KM = 1.5, PAY_MAX = 60;    // a place is paid for the way out as a lost item is (tasks.js KM_PAY)
 const HOPS = { local: [0, 1], medium: [1, 2], far: [2, 4] };
-const RANGE = 14000;                   // metres from the landing a place notice may send you
+const RANGE = sx(14000);                   // metres from the landing a place notice may send you
 // the months of each subject (day of the year), as fauna.js and loons.js keep them
 const SEASON = { bird: [100, 304], loon: [122, 300], eagle: [95, 325], beaver: [110, 315], moose: [140, 300] };
 
@@ -59,7 +60,7 @@ const dateOf = (year, doy) => { const { month, day } = monthDay(year, doy); retu
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const pickR = (rng, list) => (list.length ? list[Math.floor(rng() * list.length)] : null);
 const hopsText = (h) => (h == null ? '' : h === 0 ? ', right off this landing' : h === 1 ? ', one portage in' : `, ${word(h)} portages in`);
-const kmFrom = (L, x, z) => +(Math.hypot(x - L.x, z - L.z) / 1000).toFixed(1);
+const kmFrom = (L, x, z) => +(Math.hypot(x - L.x, z - L.z) / KM).toFixed(1);
 const labelOf = (s) => (s.kind === 'moose' ? (s.calf ? 'a moose calf' : s.bull ? 'a bull moose' : 'a cow moose')
   : { beaver: 'a beaver', loon: 'a loon', eagle: 'a bald eagle', gull: 'a herring gull', raven: 'a raven' }[s.kind] || 'something');
 const MANY = { moose: 'moose', beaver: 'beavers', loon: 'loons', eagle: 'bald eagles', gull: 'herring gulls', raven: 'ravens' };
@@ -72,7 +73,7 @@ const MANY = { moose: 'moose', beaver: 'beavers', loon: 'loons', eagle: 'bald ea
 // radius, else the named lake it opens onto (same basin) or the nearest named lake (NEAR_NAMED m): "a pond by Lake One".
 const FRAME_REACH = 3;                 // × REACH: an animal this far is still what the picture is of, "in the distance"
 const SIGHT = { people: 250, bear: 120, camp: 260 }; // m: people, a bear, a campsite in the frame
-const NEAR_NAMED = 2500;               // m: the named lake an unnamed one is "by"
+const NEAR_NAMED = sx(2500);               // m: the named lake an unnamed one is "by"
 const PLACE_WORDS = new Set(['bay', 'narrows', 'island', 'point']); // GNIS places that name the water at a spot
 
 // --- the notices ----------------------------------------------------------------------------------------------------

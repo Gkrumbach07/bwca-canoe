@@ -29,6 +29,7 @@
 //   hereIds() → the sheets the outfitter you are at sells, soldAt(id) → the entry points whose table sells it,
 //   contents(id) → { campsites, portages, lakes }, migrate(inventory), update() (per frame: the migration's watch),
 //   version (bumps when the sheets owned change)
+import { sx } from './scale.js'; // the small map
 import { save } from './save.js';
 import { isOutfitter } from './outfitters.js';
 
@@ -37,7 +38,7 @@ export const SHEET_KG = 0.1;
 export const sheetKey = (id) => `sheet:${id}`;
 
 // the sheet grid, in world metres (x east, z south): 11 columns, 5 rows
-export const GRID = Object.freeze({ x0: -105590, z0: -43060, w: 20000, h: 17000, cols: 11, rows: 5 });
+export const GRID = Object.freeze({ x0: sx(-105590), z0: sx(-43060), w: sx(20000), h: sx(17000), cols: 11, rows: 5 });
 
 // [column, row, name]: the printed sheets, named for their landing lakes and their biggest water
 const PRINTED = [
@@ -88,7 +89,7 @@ function lakeOf(id) {
 const distTo = (s, x, z) => Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.z0 - z, 0, z - s.z1));
 // what an outfitter stocks: its own sheet, then the sheets around it that come within `reach` of its landing,
 // nearest first. ep: an entry point's number (with the world attached) or anything with x and z.
-export function stockFor(ep, reach = 12000) {
+export function stockFor(ep, reach = sx(12000)) {
   const at = typeof ep === 'object' && ep ? ep : sheets.world ? sheets.world.entryPoints.find((e) => e.ep === Number(ep)) : null;
   if (!at || !Number.isFinite(at.x)) return [];
   let own = sheetAt(at.x, at.z);
@@ -96,7 +97,7 @@ export function stockFor(ep, reach = 12000) {
   // a landing within a kilometre over a sheet's edge from its own lake (the real put-ins, 2026-10-24: Sawbill's lies 225 m
   // onto F-36, Sawbill Lake on F-26) leads with the lake's sheet; the landing's own is the first of the others
   const lake = lakeOf(at.lake), home = lake ? sheetAt(lake.cx, lake.cz) : null;
-  if (home && home !== own && Math.min(at.x - own.x0, own.x1 - at.x, at.z - own.z0, own.z1 - at.z) < 1000) own = home;
+  if (home && home !== own && Math.min(at.x - own.x0, own.x1 - at.x, at.z - own.z0, own.z1 - at.z) < sx(1000)) own = home;
   const near = neighbours(own.id).map((s) => [s, distTo(s, at.x, at.z)]).filter(([, d]) => d <= reach).sort((a, b) => a[1] - b[1]);
   return [own, ...near.map(([s]) => s)];
 }

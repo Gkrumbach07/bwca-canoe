@@ -12,16 +12,20 @@
 //   rocks  NHD's rocks above the water: half-metre integers, delta-coded (x0, z0, x1 - x0, z1 - z0, ...).
 // Pure (no three.js): the tile worker takes the levels and the rocks (patchTile, lakeRockBins); the main thread the rest
 // (whitewater.js draws the drops, audio-beds.js hears them, main.js's `// d1 rapids:` block wires them).
+import { SMALL, HS, VS, sx } from './scale.js'; // the small map
 import TABLE from './rapids.json';
 import { hash2 } from './rng.js';
 import { SPECIES, ROCK_KIND, ROCK_FOOT, seatRock, BIN_GROUPS, ROCK_STRIDE, REGION } from './placement.js';
 import { meshHeightAt } from './terrain-build.js';
 
+let BLOCKS = null;
 // ---- the drops ------------------------------------------------------------------------------------------------
 const mapWhite = (list) => list.map((w, id) => {
   const ux = Math.cos(w.dir || 0), uz = Math.sin(w.dir || 0);
   const half = w.a ? Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) / 2 : 0;
-  return { ...w, id, ux, uz, half, drop: w.drop || 0, flat: !!w.flat, hidden: !!w.hidden };
+  const p2 = (a) => a.map(sx);
+  if (SMALL) w = { ...w, x: sx(w.x), z: sx(w.z), ...(w.a ? { a: p2(w.a), b: p2(w.b) } : {}), ...(w.run ? { run: p2(w.run) } : {}), drop: (w.drop || 0) * VS };
+  return { ...w, id, ux, uz, half: half * HS, drop: w.drop || 0, flat: !!w.flat, hidden: !!w.hidden };
 });
 export let WHITE = mapWhite(TABLE.white);
 // d2 bake: a v4 release has every drop baked into its own levels (scripts/rapids-bake.mjs) and its own list of drops
@@ -32,6 +36,7 @@ export function useV4() {
   if (TABLE.v4 && TABLE.v4.white) WHITE = mapWhite(TABLE.v4.white);
   ROW_LIST = (TABLE.v4 && TABLE.v4.rows) || [];
   ROWS = null;
+  placeRocks(); // (the scale is known by now: world.js, the worker's init)
 }
 // the list the map draws and the place note reads (hud.mapPlaces, d1 names): { kind, name, x, z, a, b, drop }
 export function whiteWater() {
@@ -129,16 +134,16 @@ export function patchTile(buf, tx, ty, grid) {
 
 // ---- the rocks --------------------------------------------------------------------------------------------------
 const RX = [], RZ = [];
-{
+function placeRocks() {
+  RX.length = 0; RZ.length = 0; BLOCKS = null;
   const q = (TABLE.rocks && TABLE.rocks.q) || 0.5, xz = (TABLE.rocks && TABLE.rocks.xz) || [];
   let x = 0, z = 0;
-  for (let k = 0; k < xz.length; k += 2) { x += xz[k]; z += xz[k + 1]; RX.push(x * q); RZ.push(z * q); }
+  for (let k = 0; k < xz.length; k += 2) { x += xz[k]; z += xz[k + 1]; RX.push(sx(x * q)); RZ.push(sx(z * q)); }
 }
-export const ROCK_COUNT = RX.length;
 // the rocks by 640 m block, made once
-let BLOCKS = null;
 const BLOCK = 640;
 function forRocks(grid, x0, z0, x1, z1, fn) {
+  if (!RX.length) placeRocks();
   if (!BLOCKS) {
     BLOCKS = new Map();
     for (let k = 0; k < RX.length; k++) { const key = `${Math.floor(RX[k] / BLOCK)},${Math.floor(RZ[k] / BLOCK)}`; let a = BLOCKS.get(key); if (!a) BLOCKS.set(key, (a = [])); a.push(k); }

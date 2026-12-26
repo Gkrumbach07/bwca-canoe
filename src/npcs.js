@@ -70,6 +70,7 @@
 //   people.dialogue    dialogue.js (main.js sets it): barks and conversations; without it the lines go to hud.note
 //   people.keeperSays(ep, words, moment)  the keeper's hello or goodbye as a bark (outfitter.js); false: say it yourself
 //   people.speakerOf(person, fig)         the speaker dialogue.js places on the screen (the figure's head)
+import { CELL_M2, KM } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { buildFigure } from './figure.js';
 import { makeBody, makeGait, newState, sitPose, placeFigure, makeLife, poseSnap, fadeStep, snapArms, blendArms } from './poses.js'; // r2: the people's own gait
@@ -188,7 +189,7 @@ const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ?
 const absDay = (year, doy) => Math.round(Date.UTC(year, 0, doy) / 86400000); // as trip.js and tasks.js
 const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 const compass = (dx, dz) => COMPASS[Math.round((((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360) / 45) % 8];
-const kmOf = (m) => fmtKm(m / 1000);
+const kmOf = (m) => fmtKm(m / KM);
 const theWater = (name) => (/\bRiver$/.test(name || '') ? `the ${name}` : name);
 // content B: {vars} with a capitalised key for the capitalised value ({Lake} → "Lake Two", {out} → "two nights", {Out})
 const fillC = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => { if (v[k] != null) return v[k]; const lk = k[0].toLowerCase() + k.slice(1); return v[lk] != null ? cap(String(v[lk])) : m; });
@@ -557,7 +558,7 @@ function fetchFields(T, c, { thing = null, ranges = null, sign = null, lead = nu
   const to = T.landing(tg.e.ep), op = outfitterProfile(tg.e.ep, T.world), from = outfitterProfile(c.ep, T.world);
   const who = op && op.keeper ? op.keeper.name : `the keeper at ${to.name}`;
   const [what, short] = thing || pickR(c.rng, THINGS[op ? op.kind : 'lodge'] || THINGS.lodge);
-  const km = +(tg.d / 1000).toFixed(1), way = tg.hops == null ? ` (a ride up the road from the counter, ${fmtKm(km)} mi as the crow flies)` : tg.hops === 0 ? ' (on this water)' : ` (${word(tg.hops)} ${tg.hops === 1 ? 'portage' : 'portages'} over)`;
+  const km = +(tg.d / KM).toFixed(1), way = tg.hops == null ? ` (a ride up the road from the counter, ${fmtKm(km)} mi as the crow flies)` : tg.hops === 0 ? ' (on this water)' : ` (${word(tg.hops)} ${tg.hops === 1 ? 'portage' : 'portages'} over)`;
   const text = `${lead ? `${lead} ` : ''}${who} at ${to.name}, ${to.place}${way}, has ${what} for ${forWhom}. Pick it up at their dock and bring it back here.`;
   const title = fill(pickR(c.rng, FETCH_TITLES), { place: to.place });
   return { to: tg.e.ep, toName: to.name, toPlace: to.place, toKeeper: who, thing: what, short, hops: tg.hops, road: tg.hops == null, km, title, text, sign: sign || (from && from.keeper ? `${from.keeper.first}, behind the counter` : 'the counter'), hint: { x: to.x, z: to.z, r: 600 } };
@@ -616,7 +617,7 @@ function fishOf(l) {
   if (l.ha >= 10 && l.ha <= 160 && !l.river && l.secchi < 3) out.push(['perch', 0.8]);
   return out.sort((a, b) => b[1] - a[1]);
 }
-const ringOf = (l, kind) => ({ kind, lake: l.name, x: Math.round(l.x), z: Math.round(l.z), r: Math.round(Math.max(500, Math.sqrt(((l.cells || 3000) * 100) / Math.PI) * 1.2 + 250)) });
+const ringOf = (l, kind) => ({ kind, lake: l.name, x: Math.round(l.x), z: Math.round(l.z), r: Math.round(Math.max(500, Math.sqrt(((l.cells || 3000) * CELL_M2) / Math.PI) * 1.2 + 250)) });
 
 // The hint writer for one visitor: real lakes, sites and portages near the landing, none the keeper already tells
 class HintWriter {
@@ -641,7 +642,7 @@ class HintWriter {
   // the named lake a point is on, by each lake's size and middle (a circle of its area, and 150 m of shore round it)
   lakeByShape(x, z) {
     let best = null, bd = 150;
-    for (const l of this.f.lakes) { const d = Math.hypot(l.x - x, l.z - z) - Math.sqrt(((l.cells || 0) * 100) / Math.PI); if (d < bd) { bd = d; best = l; } }
+    for (const l of this.f.lakes) { const d = Math.hypot(l.x - x, l.z - z) - Math.sqrt(((l.cells || 0) * CELL_M2) / Math.PI); if (d < bd) { bd = d; best = l; } }
     return best;
   }
   camp(minD = 300) {
@@ -738,7 +739,7 @@ class HintWriter {
   // a site with a view: on a big lake's east shore (it looks west, down the water into the sunset), or its west shore
   viewSite() {
     const list = this.sites(9000).filter((s) => s.l.ha >= 120 && !this.taken.has(s.lake) && !this.used.has(s.lake));
-    const R = (s) => Math.sqrt((s.l.cells * 100) / Math.PI);
+    const R = (s) => Math.sqrt((s.l.cells * CELL_M2) / Math.PI);
     const east = list.filter((s) => s.c.x - s.l.x > R(s) * 0.3), west = list.filter((s) => s.l.x - s.c.x > R(s) * 0.3);
     const pool = east.length ? east : west; if (!pool.length) return null;
     const s = pool[Math.floor(this.rng() * Math.min(4, pool.length))];
@@ -1016,7 +1017,7 @@ const ASKS = {
     const road = !!tg && tg.hops == null;
     if (!tg) return null;
     const to = P.tasks.landing(tg.e.ep), op = outfitterProfile(tg.e.ep, P.world), keeper = op && op.keeper ? op.keeper.name : 'the keeper';
-    const km = +(tg.d / 1000).toFixed(1), old = v.arch === 'oldtimer';
+    const km = +(tg.d / KM).toFixed(1), old = v.arch === 'oldtimer';
     const thing = old ? `a letter for ${keeper}` : `the last of the mail for ${to.place}`, short = old ? 'the letter' : 'the mail';
     const way = tg.hops == null ? 'up the road' : tg.hops === 0 ? 'on this water' : `${word(tg.hops)} ${tg.hops === 1 ? 'portage' : 'portages'} over`;
     return { kind: 'npc', fields: { to: tg.e.ep, toName: to.name, toPlace: to.place, thing, short, km, road, base: old ? 12 : 10, title: old ? `A letter for ${keeper}` : `The mail for ${to.place}`, text: `${old ? `A letter for ${keeper}, an old friend, at ${to.name}` : `The mail sack for ${to.name}`} (${to.place}, ${way}). Hand it over at their counter.`, sign: v.name, left: old ? `${keeper} reads the letter twice and laughs out loud.` : `${keeper} takes the mail and signs for it.`, hint: { x: to.x, z: to.z, r: 600 }, gift: old ? 'lure:daredevle' : null },
@@ -1054,7 +1055,7 @@ ASKS.partyLost = (P, v, c) => {
   const id = S.stayLake(st), lake = id ? P.world.lakeName(id) : null, l = id ? P.world.lakes[id - 1] : null; if (!lake) return null;
   const side = l && l.cells >= 2500 ? compass(site.x - l.cx, site.z - l.cz) : null, name = side ? `our site on the ${side} shore of ${theWater(lake)}` : `our site on ${theWater(lake)}`;
   const r = seeded(hashKey(p.id), 0x1057), [thing, short] = pickR(r, [['a fillet knife in a leather sheath', 'the knife'], ['a blue enamel coffee pot', 'the coffee pot'], ['a folding saw', 'the saw'], ['a fly box', 'the fly box'], ['a red water bottle', 'the bottle']]);
-  const km = +(Math.hypot(site.x - c.landing.x, site.z - c.landing.z) / 1000).toFixed(1), lead = `We left ${thing} at ${name}, last night.`;
+  const km = +(Math.hypot(site.x - c.landing.x, site.z - c.landing.z) / KM).toFixed(1), lead = `We left ${thing} at ${name}, last night.`;
   return { kind: 'npc', fields: { site: { x: site.x, z: site.z, lake }, thing, short, km, base: 12, title: `The ${v.last}s’ ${short.replace(/^the /, '')}`, text: `${lead} By the fire grate, we think.`, sign: v.first, left: `You find ${thing} on the rock by the fire grate.`, hint: P.tasks && typeof P.tasks.hintFor === 'function' ? P.tasks.hintFor(id, site) : null },
     ask: `${lead} By the fire grate, we think. If you’re going that way, could you bring it back here?` };
 };
@@ -1069,7 +1070,7 @@ const PARTY_LORE = {
 async function siteErrand(P, v, c, who) {
   const H = new HintWriter(P, c.ep, c.rng), s = H.camp(1500) || H.camp(600); // an errand worth the paddle
   if (!s) return null;
-  const km = +(Math.hypot(s.site.x - c.landing.x, s.site.z - c.landing.z) / 1000).toFixed(1);
+  const km = +(Math.hypot(s.site.x - c.landing.x, s.site.z - c.landing.z) / KM).toFixed(1);
   if (who === 'lost') {
     const [thing, short, lead] = { family: ['a stuffed moose', 'the moose', 'Our youngest left her stuffed moose at'], trippers: ['a fillet knife in a leather sheath', 'the knife', 'We left the fillet knife at'], birder: ['a pair of binoculars', 'the binoculars', 'I set my binoculars down at'] }[v.arch] || (VISITORS[v.arch] && VISITORS[v.arch].lost) || ['a mug', 'the mug', 'We left a mug at'];
     const whose = { family: `The ${v.last}s’`, trippers: 'The trippers’', birder: 'The birder’s', returning: 'The paddlers’', scouts: 'The Scouts’' }[v.arch] || 'A';
@@ -1196,10 +1197,10 @@ export class People {
     const id = this.tasks && typeof this.tasks.lakeNear === 'function' ? this.tasks.lakeNear(x, z, 6) : 0;
     if (id) { if (f) { const l = f.lakes.find((q) => q.id === id); if (l) return l.name; } else { const n = w.lakeName(id); if (n) return n; } }
     let best = null, bd = 150;
-    if (f) { for (const l of f.lakes) { const d = Math.hypot(l.x - x, l.z - z) - Math.sqrt(((l.cells || 0) * 100) / Math.PI); if (d < bd) { bd = d; best = l.name; } } return best; }
+    if (f) { for (const l of f.lakes) { const d = Math.hypot(l.x - x, l.z - z) - Math.sqrt(((l.cells || 0) * CELL_M2) / Math.PI); if (d < bd) { bd = d; best = l.name; } } return best; }
     for (const l of w.lakes) {
       if (!l || !l.name || !(l.cells >= 200) || Math.abs(l.cx - x) > 6000 || Math.abs(l.cz - z) > 6000) continue;
-      const d = Math.hypot(l.cx - x, l.cz - z) - Math.sqrt((l.cells * 100) / Math.PI); if (d < bd) { bd = d; best = w.lakeName(l.id) || l.name; }
+      const d = Math.hypot(l.cx - x, l.cz - z) - Math.sqrt((l.cells * CELL_M2) / Math.PI); if (d < bd) { bd = d; best = w.lakeName(l.id) || l.name; }
     }
     return best;
   }
@@ -2904,7 +2905,7 @@ export class People {
     let ring;
     if (p.site) ring = { kind: name === 'secret' ? 'site' : 'site', lake: p.lake, x: Math.round(p.site.x), z: Math.round(p.site.z), r: 220, label: name === 'secret' ? 'a site nobody knows' : 'the site' };
     else if (p.carry) ring = { kind: 'carry', lake: p.carry, x: Math.round(p.x), z: Math.round(p.z), r: 450 };
-    else if (p.l) ring = { kind: k === 'fish' ? ch.vars.spId : k || 'lake', lake: p.lake, x: Math.round(p.l.x), z: Math.round(p.l.z), r: Math.round(Math.max(500, Math.sqrt(((p.l.cells || 3000) * 100) / Math.PI) * 1.2 + 250)) };
+    else if (p.l) ring = { kind: k === 'fish' ? ch.vars.spId : k || 'lake', lake: p.lake, x: Math.round(p.l.x), z: Math.round(p.l.z), r: Math.round(Math.max(500, Math.sqrt(((p.l.cells || 3000) * CELL_M2) / Math.PI) * 1.2 + 250)) };
     if (ring) this.tell(v, { ring, text: `${ch.vars.k}: ${p.words || p.lake || p.carry}` });
   }
   // the payoff: one of a kind (stream C's, given into a hand where its uniques can), a lure, a discount, a site nobody knows

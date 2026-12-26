@@ -27,6 +27,7 @@
 //   explored.attach({ world, profile, trip, camp }), update(player) (per frame), stay(site | {x, z}),
 //   hasLake(id), crossed(i), stayed(i), lakeIds(), portageIdx(), campIdx(), counts(), routeKm(),
 //   lakeV / portV / campV / routeV / version (bump on change), touches(ids, sinceV), serialize(), reset()
+import { HS } from './scale.js'; // the small map
 import { save } from './save.js';
 import { SHEETS } from './sheets.js';
 
@@ -347,7 +348,7 @@ class Explored {
     if (w && this.lakes.count) {
       for (const id of this.lakes.ids()) {
         const l = w.lakes[id - 1]; if (!l) continue;
-        const r = 2 * Math.sqrt((l.cells * w.cell * w.cell) / Math.PI) + 400;
+        const r = 2 * Math.sqrt((l.cells * w.cell * w.cell) / Math.PI) + 400 * HS;
         for (const s of SHEETS) if (l.cx + r > s.x0 && l.cx - r < s.x1 && l.cz + r > s.z0 && l.cz - r < s.z1) set.add(s.id);
       }
     }

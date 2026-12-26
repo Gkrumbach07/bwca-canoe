@@ -24,6 +24,7 @@
 //
 //   import { attachTaskKinds2 } from './task-kinds-2.js';
 //   attachTaskKinds2({ tasks, photo, parties, partyCamps, moves, npcs })   (main.js, the gl-d block)
+import { KM, sx } from './scale.js'; // the small map
 import { registerKind, KINDS, WORDS, NUMBERS } from './tasks.js';
 import { word, plural } from './hud.js';
 import { mulberry32 } from './rng.js';
@@ -302,7 +303,7 @@ const BEAVER_WORDS = {
 function creekName(T, x, z) {
   const id = lakeAt(T, x, z), n = id ? T.lakeName(id) : null;
   if (n) return n;
-  let best = null, bd = 3000;
+  let best = null, bd = sx(3000);
   for (const l of T.world.lakes) { if (!l || !l.name) continue; const d = Math.hypot(l.cx - x, l.cz - z); if (d < bd) { bd = d; best = l; } }
   return best ? `the creek off ${best.name}` : null;
 }
@@ -331,7 +332,7 @@ registerKind('beaver', {
     for (let k = 0; k < 6 && cands.length; k++) {
       const seed = cands.splice(Math.floor(c.rng() * Math.min(cands.length, 8)), 1)[0];
       // the dams along the same creek: the route dams within 1.5 km of the first, the nearest first, three at most
-      const near = Cr.dams.filter((q) => q.route && !q.old && q !== seed.d && Math.hypot(q.x - seed.d.x, q.z - seed.d.z) < 1500)
+      const near = Cr.dams.filter((q) => q.route && !q.old && q !== seed.d && Math.hypot(q.x - seed.d.x, q.z - seed.d.z) < sx(1500))
         .sort((a, b) => Math.hypot(a.x - seed.d.x, a.z - seed.d.z) - Math.hypot(b.x - seed.d.x, b.z - seed.d.z)).slice(0, 2);
       if (!near.length) continue;
       const dams = [seed.d, ...near].map((q) => ({ x: Math.round(q.x), z: Math.round(q.z), seen: false, state: null }));
@@ -377,7 +378,7 @@ registerKind('iceout', {
     if (doy < out || doy > out + ICE_DAYS) return null;
     const trout = T.troutLake(L, c.reach); if (!trout) return null;
     const where = trout.hops != null ? hopsText(trout.hops) : `, ${compass(trout.l.cx - L.x, trout.l.cz - L.z)} of here`;
-    return { species: 'laketrout', minCm: 0, need: 1, lakeHint: trout.l.id, km: +(trout.d / 1000).toFixed(1), title: 'Ice-out lakers',
+    return { species: 'laketrout', minCm: 0, need: 1, lakeHint: trout.l.id, km: +(trout.d / KM).toFixed(1), title: 'Ice-out lakers',
       text: `The smokehouse wants the first lakers of the year, while they’re up shallow after the ice. One, any size, kept. ${trout.l.name}${where} has them; a spoon near the shore.`,
       sign: c.rng() < 0.5 ? 'the smokehouse out back' : 'Arnie, smokehouse', hint: T.hintFor(trout.l.id, null, 'lakers, shallow') };
   },
@@ -444,7 +445,7 @@ registerKind('lastcheck', {
     if (cands.length < 2) return null;
     // the chain: the first lake (home turf first), then the lakes next to it in hops and within 5 km
     const first = cands[Math.floor(c.rng() * Math.min(4, cands.length))];
-    const chain = cands.filter((q) => Math.abs(q.hops - first.hops) <= 1 && Math.hypot(q.s.x - first.s.x, q.s.z - first.s.z) < 5000)
+    const chain = cands.filter((q) => Math.abs(q.hops - first.hops) <= 1 && Math.hypot(q.s.x - first.s.x, q.s.z - first.s.z) < sx(5000))
       .sort((a, b) => a.hops - b.hops || Math.hypot(a.s.x - first.s.x, a.s.z - first.s.z) - Math.hypot(b.s.x - first.s.x, b.s.z - first.s.z));
     const picked = [], perLake = new Map();
     for (const q of chain) { const n = perLake.get(q.lakeId) || 0; if (n >= 2) continue; perLake.set(q.lakeId, n + 1); picked.push(q); if (picked.length >= 4) break; }
@@ -505,7 +506,7 @@ registerKind('pma', {
     const L = c.landing, w = T.world;
     const cent = (q) => { let x = 0, z = 0; for (const [a, b] of q.poly) { x += a; z += b; } return { x: x / q.poly.length, z: z / q.poly.length }; };
     const cands = list.filter((q) => q && Array.isArray(q.poly) && q.poly.length >= 3 && !T.used('pma', `pma:${q.id}`))
-      .map((q) => ({ q, c: cent(q), d: 0 })).map((r) => ({ ...r, d: Math.hypot(r.c.x - L.x, r.c.z - L.z) })).filter((r) => r.q.near === c.ep || r.d < 30000)
+      .map((q) => ({ q, c: cent(q), d: 0 })).map((r) => ({ ...r, d: Math.hypot(r.c.x - L.x, r.c.z - L.z) })).filter((r) => r.q.near === c.ep || r.d < sx(30000))
       .sort((a, b) => (a.q.near === c.ep ? 0 : 1) - (b.q.near === c.ep ? 0 : 1) || a.d - b.d);
     for (const r of cands.slice(0, 3)) {
       const q = r.q; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -522,7 +523,7 @@ registerKind('pma', {
       const order = []; let at = { x: L.x, z: L.z };
       while (pts.length) { pts.sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z)); at = pts.shift(); order.push(at); }
       const name = q.name || 'the primitive area';
-      return { key: `pma:${q.id}`, pma: q.id, pmaName: name, pts: order, km: +(r.d / 1000).toFixed(1), title: `Trail survey: ${name}`,
+      return { key: `pma:${q.id}`, pma: q.id, pmaName: name, pts: order, km: +(r.d / KM).toFixed(1), title: `Trail survey: ${name}`,
         text: `The old trail into the ${name}: walk it and mark where it really goes. Three marks. The primitive-area permit for this one; it isn’t kept up.`,
         sign: 'the wilderness ranger', hint: { x: Math.round(r.c.x), z: Math.round(r.c.z), r: AREA[1], label: name } };
     }

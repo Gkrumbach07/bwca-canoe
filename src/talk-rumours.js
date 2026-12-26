@@ -18,6 +18,7 @@
 //                                                    hours, wet, uniques, manner, avoid (ids told in weeks before) }
 //   leadIn(manner, text, i) → the rumour in the keeper's mouth ("Word is the walleye are on…")
 //   adviceFor(ctx, given) → [{ id, text(manner) }], best first; ctx: { st, last, doy, wet, storm, rain, sheets, fishN }
+import { CELL_M2, sx } from './scale.js'; // the small map
 import { FORAGE, inSeason } from './forage.js';
 import { BURNS, eventsAt, burnDate, KIND as BURN } from './burns.js';
 
@@ -34,7 +35,7 @@ const FISH_TEXT = {
   smallmouth: { early: 'the smallmouth are on the gravel in {lake}{where}. Let them be till they’re off the nests.', summer: 'the smallmouth are on every rocky point in {lake}{where}. Afternoons, a crankbait.', fall: 'the smallmouth have gone deep off the points in {lake}{where}. A jig, slow.' },
   perch: { early: 'the perch are thick in the shallows of {lake}{where}. Kids’ fishing.', summer: 'the perch are thick in the weeds of {lake}{where}. A leech and a bobber.', fall: 'the perch are schooled up in {lake}{where}. Fill a stringer.' },
 };
-const ringOf = (l, kind) => ({ kind, lake: l.name, x: Math.round(l.x), z: Math.round(l.z), r: Math.round(Math.max(500, Math.sqrt(((l.cells || 3000) * 100) / Math.PI) * 1.2 + 250)) });
+const ringOf = (l, kind) => ({ kind, lake: l.name, x: Math.round(l.x), z: Math.round(l.z), r: Math.round(Math.max(500, Math.sqrt(((l.cells || 3000) * CELL_M2) / Math.PI) * 1.2 + 250)) });
 const siteRing = (s, kind, lake) => ({ kind, lake, x: Math.round(s.x), z: Math.round(s.z), r: 220, label: kind === 'bear' ? 'a bear about' : 'a good site' });
 const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
 
@@ -84,7 +85,7 @@ const RUMOURS = {
     return { id: `berries:${id}:${s.lake}`, kind: 'berries', text: `The ${n} are on round the campsites on ${theWater(s.lake)}${s.where}, and all along the portage trails.`, ring: { kind: 'berries', lake: s.lake, x: Math.round(s.site.x), z: Math.round(s.site.z), r: 600, label: n } };
   },
   clarity(H) {
-    const l = H.pickLake(H.lakes(9000).filter((x) => x.ha >= 40 && !x.river && (x.secchi >= 4.4 || x.secchi <= 1.6)), (x) => H.reachScore(x));
+    const l = H.pickLake(H.lakes(sx(9000)).filter((x) => x.ha >= 40 && !x.river && (x.secchi >= 4.4 || x.secchi <= 1.6)), (x) => H.reachScore(x));
     if (!l) return null;
     H.taken.add(l.name);
     const m = Math.round(l.secchi * 3.28084); // feet
@@ -107,7 +108,7 @@ const RUMOURS = {
     const L = H.landing;
     if (!L || !BURNS.records.length) return null;
     const d = burnDate(), Y = c.year ?? d.year, D = c.doy ?? d.doy, hits = [{}, {}];
-    const lakes = H.lakes(15000);
+    const lakes = H.lakes(sx(15000));
     const cands = [];
     for (const r of BURNS.records) {
       if (r.kind !== BURN.wildfire || !r.name || r.acres < 300) continue;

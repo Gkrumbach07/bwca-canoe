@@ -65,7 +65,7 @@ export class LakeFacts {
   // doc: lake-facts.json; world: the World (its index's lakes, levels and grid)
   constructor(doc, world) {
     this.doc = doc; this.world = world;
-    const lakes = world.lakes, n = lakes.length + 1, cellHa = (world.cell * world.cell) / 1e4;
+    const lakes = world.lakes, n = lakes.length + 1, cellHa = ((world.realCell || world.cell) ** 2) / 1e4;
     this.cellHa = cellHa;
     this.order = doc.fishOrder || [];
     this.rec = new Array(n).fill(null);

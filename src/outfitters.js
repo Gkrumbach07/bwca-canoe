@@ -35,15 +35,16 @@
 //
 // Pure data: no three, no DOM outside speakAtCounter, cached per world. The world needs entryPoints, lakes, campsites,
 // portages (and lakeName, or the lake records' names).
+import { KM, sx } from './scale.js'; // the small map
 import { mulberry32, hash2 } from './rng.js';
 import { PREMIUM_BY_HOST, SPECIALTY } from './outfitter-kit.js';
 import { miles, fmtDepth } from './units.js';
 import PLACES from './outfitter-places.json'; // round 2 markers: where each store stands (scripts/r2-outfitter-places.mjs)
 
 const TROUT_WATER = 20;      // fishing.js bites lake trout only where the lake is sounded this deep (m)
-const DEEP_REACH = 12000;    // m: deep lakes looked for
-const CAMP_REACH = 10000;    // m: campsites counted
-const HINT_REACH = 10000;    // m: lakes a hint may name
+const DEEP_REACH = sx(12000);    // m: deep lakes looked for
+const CAMP_REACH = sx(10000);    // m: campsites counted
+const HINT_REACH = sx(10000);    // m: lakes a hint may name
 const HOPS = 4;              // portages out by water
 // fishing.js SPECIES order: its abundance per lake and species is 0.75 + 0.5 × hash2(lake, index, 5), walleye ×0.35
 // in water under 25 ha
@@ -184,7 +185,8 @@ const ROADS = [
 ];
 const TRUNK = 1.15, SPUR = 1.3;
 export function roadOf(ep) { const r = ROADS.find(([, , eps]) => eps.includes(Number(ep))); return r ? r[0] : 'the county road'; }
-const wayAt = (w) => (typeof w === 'string' ? TOWN_AT[w] : w);
+for (const k in TOWN_AT) TOWN_AT[k] = TOWN_AT[k].map(sx);
+const wayAt = (w) => (typeof w === 'string' ? TOWN_AT[w] : w.map(sx));
 // the graph, built once per world (the entry points' spots are the world's, moved to their put-ins)
 const ROAD_CACHE = new WeakMap();
 function roadGraph(world) {
@@ -207,18 +209,18 @@ function roadGraph(world) {
       }
       const j = node(`${name}:ep${n}`, best.px, best.pz), me = node(`ep:${n}`, e.x, e.z);
       cut[best.s].push([best.t, j]);
-      edge(me, j, (best.d * SPUR) / 1000);
+      edge(me, j, (best.d * SPUR) / KM);
       if (!epNode.has(n)) epNode.set(n, me);
     }
     for (let s = 0; s + 1 < pts.length; s++) {
       const list = [[0, ids[s]], ...cut[s].sort((a, b) => a[0] - b[0]), [1, ids[s + 1]]];
-      for (let k = 0; k + 1 < list.length; k++) { const A = nodes[list[k][1]], B = nodes[list[k + 1][1]]; edge(list[k][1], list[k + 1][1], (Math.hypot(B.x - A.x, B.z - A.z) * TRUNK) / 1000); }
+      for (let k = 0; k + 1 < list.length; k++) { const A = nodes[list[k][1]], B = nodes[list[k + 1][1]]; edge(list[k][1], list[k + 1][1], (Math.hypot(B.x - A.x, B.z - A.z) * TRUNK) / KM); }
     }
   }
   // an entry point no road names (a later release's): a spur to the nearest town
   for (const e of world.entryPoints) if (!epNode.has(e.ep)) {
     let best = null; for (const [n, x, z] of TOWNS) { const d = Math.hypot(x - e.x, z - e.z); if (!best || d < best.d) best = { n, d }; }
-    const me = node(`ep:${e.ep}`, e.x, e.z); edge(me, key.get(`town:${best.n}`), (best.d * SPUR) / 1000); epNode.set(e.ep, me);
+    const me = node(`ep:${e.ep}`, e.x, e.z); edge(me, key.get(`town:${best.n}`), (best.d * SPUR) / KM); epNode.set(e.ep, me);
   }
   g = { nodes, adj, epNode, from: new Map() };
   ROAD_CACHE.set(world, g);
@@ -285,7 +287,7 @@ export function trailheadName(e) { return `${e && e.name ? e.name : 'The'} trail
 // --- small words ---------------------------------------------------------------------------------------------------
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const word = (n) => (n < WORDS.length ? WORDS[n] : String(n));
-const km = (m) => miles(m / 1000); // (miles now, from metres; the name kept)
+const km = (m) => miles(m / KM); // (miles now, from metres; the name kept)
 const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 const compass = (dx, dz) => COMPASS[Math.round((((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360) / 45) % 8];
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
@@ -373,7 +375,7 @@ export function placeFacts(ep, world) {
     ep: e.ep, name: e.name, x: e.x, z: e.z, lakeId: L.id, landing: landingName, ha: Math.round((L.cells || 0) / 100), depth: L.maxDepth || 0,
     secchi: L.secchi || 2.6, tp: L.tp || 0, river, lakes, deep, camps, carries: carries.slice(0, 4).map((p) => ({ name: p.name, rods: p.rods })),
     longest: carries[0] ? { name: carries[0].name, rods: carries[0].rods, x: carries[0].pts[0][0], z: carries[0].pts[0][1] } : null,
-    near, neighbours, town: town.name, townKm: Math.round(town.d / 1000), clear, road: roadOf(e.ep), reach,
+    near, neighbours, town: town.name, townKm: Math.round(town.d / KM), clear, road: roadOf(e.ep), reach,
   };
   c.facts.set(e.ep, f);
   return f;
@@ -590,7 +592,7 @@ const VOICE = {
 function placeChat(f) {
   const out = [];
   if (f.camps >= 20) out.push(`There’s ${f.camps >= 100 ? 'over a hundred' : `${Math.floor(f.camps / 10) * 10}-odd`} campsites within a day or two of here. The island ones go first.`);
-  if (f.near) out.push(`The ${f.near.name} outfitter is ${km(Number.isFinite(f.near.road) ? f.near.road * 1000 : f.near.d * 1.4)} miles down the road. They keep a board of their own.`);
+  if (f.near) out.push(`The ${f.near.name} outfitter is ${km(Number.isFinite(f.near.road) ? f.near.road * KM : f.near.d * 1.4)} miles down the road. They keep a board of their own.`);
   out.push(`${f.town}’s ${miles(f.townKm)} miles back down ${f.road}, if you forgot anything.`);
   if (f.longest && f.longest.rods >= 150) out.push(`The ${f.longest.rods}-rod carry, ${f.longest.name}, sorts people out. Take it in two.`);
   const deep = f.deep[0];

@@ -19,6 +19,7 @@
 //   seasons  a creek record `seasonal` (its paddled part mostly intermittent or seasonally flooded) runs shallow from
 //            late July through September: the canoe drags and scrapes (player.js creekDrag), still passable, and its
 //            water stands up to 1.3 ft lower, the mud of the bank showing (water-build.js lowCreeks).
+import { SMALL, sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { mulberry32, hash2, noise2, smoothstep, clamp } from './rng.js';
 import { makeLookMaterial } from './shading.js';
@@ -75,17 +76,18 @@ export class Creeks {
     this.brookBins = new Map(); this.damBins = new Map();
     // the season round: the creeks' channels through the flowages ([id, x0, z0, x1, z1, ...]), kept wet when they're
     // drawn down (water-build.js flowageBeds)
-    this.chans = data.chans || [];
+    this.chans = SMALL ? (data.chans || []).map((c) => c.map((v, i) => (i ? sx(v) : v))) : data.chans || [];
     const bin = (m, tx, ty, i) => { const k = ty * this.ntx + tx; const a = m.get(k); if (a) { if (a[a.length - 1] !== i) a.push(i); } else m.set(k, [i]); };
     this.brooks = (data.brooks || []).map((b, i) => {
       const p = b.pts, pts = [];
       let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-      for (let k = 0; k + 1 < p.length; k += 2) { const x = p[k], z = p[k + 1]; pts.push([x, z]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      for (let k = 0; k + 1 < p.length; k += 2) { const x = sx(p[k]), z = sx(p[k + 1]); pts.push([x, z]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
       const r = { id: b.id, i, perennial: b.perennial !== false, pts, bbox: [x0, z0, x1, z1], port: !!b.port, rapids: !!b.rapids }; // (the season round: port, a stretch a portage goes round; rapids, white water)
       const tx0 = Math.floor((x0 - 3 - ox) / T), tx1 = Math.floor((x1 + 3 - ox) / T), ty0 = Math.floor((z0 - 3 - oz) / T), ty1 = Math.floor((z1 + 3 - oz) / T);
       for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) bin(this.brookBins, tx, ty, i);
       return r;
     }).filter((b) => b.pts.length > 1);
+    if (SMALL) for (const d of data.dams || []) { d.x = sx(d.x); d.z = sx(d.z); d.len = Math.max(4, sx(d.len)); if (d.lodge) d.lodge = d.lodge.map(sx); } // (a dam is as long as its creek is wide)
     // (the bake sometimes puts an old meadow's dam on the very outlet of a live pond's: the live one stands there)
     const cellOf = (x, z) => Math.floor(x / 8) * 100000 + Math.floor(z / 8), live = new Set();
     for (const d of data.dams || []) if (!d.old) for (const ex of [-8, 0, 8]) for (const ez of [-8, 0, 8]) live.add(cellOf(d.x + ex, d.z + ez));

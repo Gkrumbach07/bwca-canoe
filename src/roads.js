@@ -19,6 +19,7 @@
 // What reads it: props.js (the ribbon in each tile's trail decal, bridges), road-grade.js (the ground), the tile worker
 // (the ground and the forest's clearing), truck.js (the truck), cabins.js (nearestRoad), thicket.js and mire-relief.js
 // (road-grade.js roadClearGap). `?roads=off` leaves them all out.
+import { sx, VS } from './scale.js'; // the small map
 import { SEG, ROAD_SHOULDER, addTileGrade, dropTileGrade } from './road-grade.js';
 
 export const KIND = { gravel: 1, blacktop: 2, track: 3 };
@@ -42,8 +43,8 @@ export function readRoads(table, baked) {
     const box = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < n; i++) {
       x += a[i * 4]; z += a[i * 4 + 1]; h += a[i * 4 + 2];
-      const X = x / 10, Z = z / 10;
-      p[i * 4] = X; p[i * 4 + 1] = Z; p[i * 4 + 2] = h / 100; p[i * 4 + 3] = a[i * 4 + 3] / 10;
+      const X = sx(x / 10), Z = sx(z / 10);
+      p[i * 4] = X; p[i * 4 + 1] = Z; p[i * 4 + 2] = (h / 100) * VS; p[i * 4 + 3] = a[i * 4 + 3] / 10;
       if (X < box[0]) box[0] = X; if (Z < box[1]) box[1] = Z; if (X > box[2]) box[2] = X; if (Z > box[3]) box[3] = Z;
     }
     return { k: r.k, hw: r.hw, line: !!r.line, name: r.name || '', n, p, bbox: box };
@@ -52,10 +53,10 @@ export function readRoads(table, baked) {
   for (const r of table.routes || []) {
     const a = r.p, n = Math.floor(a.length / 2), p = new Float32Array(n * 2);
     let x = 0, z = 0;
-    for (let i = 0; i < n; i++) { x += a[i * 2]; z += a[i * 2 + 1]; p[i * 2] = x / 10; p[i * 2 + 1] = z / 10; }
+    for (let i = 0; i < n; i++) { x += a[i * 2]; z += a[i * 2 + 1]; p[i * 2] = sx(x / 10); p[i * 2 + 1] = sx(z / 10); }
     routes.set(String(r.key), { key: String(r.key), ep: r.ep, at: r.at, snap: r.snap, p, stand: !!r.stand, drive: r.drive == null ? null : !!r.drive, edge: !!r.edge });
   }
-  const bridges = (table.bridges || []).map((b) => ({ ax: b.ax, az: b.az, ah: b.ah, bx: b.bx, bz: b.bz, bh: b.bh, hw: b.hw, k: b.k || 1, name: b.name || '' }));
+  const bridges = (table.bridges || []).map((b) => ({ ax: sx(b.ax), az: sx(b.az), ah: b.ah * VS, bx: sx(b.bx), bz: sx(b.bz), bh: b.bh * VS, hw: b.hw, k: b.k || 1, name: b.name || '' }));
   // (deckAt's bins: 64 m cells)
   const bb = new Map();
   bridges.forEach((b, i) => {
@@ -96,13 +97,13 @@ export function decodePiece(buf) {
   const zz = () => { const v = vi(); return v % 2 ? -(v + 1) / 2 : v / 2; };
   const chains = [], nRuns = vi();
   for (let r = 0; r < nRuns; r++) {
-    const id = vi(), s0 = vi() / 10, total = vi() / 10, k = b[o++], hw = b[o++] / 10, fl = b[o++], fadeA = b[o++], fadeB = b[o++], n = vi();
+    const id = vi(), s0 = sx(vi() / 10), total = sx(vi() / 10), k = b[o++], hw = b[o++] / 10, fl = b[o++], fadeA = b[o++], fadeB = b[o++], n = vi();
     const p = new Float32Array(n * 4), box = [Infinity, Infinity, -Infinity, -Infinity];
     let x = 0, z = 0, h = 0;
     for (let i = 0; i < n; i++) {
       x += zz(); z += zz(); h += zz();
-      const w = b[o++], X = x / 10, Z = z / 10;
-      p[i * 4] = X; p[i * 4 + 1] = Z; p[i * 4 + 2] = h / 100; p[i * 4 + 3] = (w & 128 ? -1 : 1) * (w & 127) / 10;
+      const w = b[o++], X = sx(x / 10), Z = sx(z / 10);
+      p[i * 4] = X; p[i * 4 + 1] = Z; p[i * 4 + 2] = (h / 100) * VS; p[i * 4 + 3] = (w & 128 ? -1 : 1) * (w & 127) / 10;
       if (X < box[0]) box[0] = X; if (Z < box[1]) box[1] = Z; if (X > box[2]) box[2] = X; if (Z > box[3]) box[3] = Z;
     }
     const na = vi(), ab = na ? new Uint8Array(n) : null; // (the abutments: by a bridge's end)

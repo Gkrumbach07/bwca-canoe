@@ -1,3 +1,4 @@
+import { HS } from './scale.js'; // the small map
 import { FLOAT_OFFSET, LENGTH } from './canoe.js';
 import { onboarding } from './onboarding.js'; // r3 replay: no canoe to swim to before the staff talk lends one
 import { resample, PUNCHEON_TOP, yardBlocked } from './props.js';
@@ -670,7 +671,7 @@ export class Player {
     if (this.damAhead && !warning) this.offerHaul(this.damAhead); // the dam's E outranks the shore's
     else if (land) {
       const p = land.def;
-      if (!warning) this.prompt = { key: 'E', text: `Go ashore · Portage: ${p.name} · ${p.rods} rods (${fmtDist(p.lengthM)})` }; // the sea's warning outranks the shore
+      if (!warning) this.prompt = { key: 'E', text: `Go ashore · Portage: ${p.name} · ${p.rods} rods (${fmtDist(p.lengthM / HS)})` }; // the sea's warning outranks the shore
       if (inp.pressed('KeyE') && !(this.suppressNoseIn > 0)) this.landing = { land, t: 0 };
     } else if (gap || this.world.campAccess) {
       // round world: a campsite's landing near, or one in reach where the bank here is too steep to walk up

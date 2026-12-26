@@ -22,6 +22,7 @@
 //   uniques.counterSection(), journalRows(), moments()   (main.js: the counter's paper, the journal, hints.js)
 //   uniques.guideSite()          { x, z, name, lake } the campsite Arvid's map pencils (near Seagull, EP 54)
 //   uniques.mapMarks()           [{ x, z, r, label, tight }] for the map's pencil (main.js adds them to tasks.hints)
+import { KM } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { itemDef, UNIQUE_IDS, ARTIFACT_IDS, defineItem } from './items.js'; // (e: defineItem, June's pot below)
 // e: June's pot (docs/story/60-side-stories.md S9 "What it gives"; Round 2 stream E): a unique cook pot, blue enamel with
@@ -110,7 +111,7 @@ export class Uniques {
         const cands = [];
         for (const p of w.portagesPublic()) {
           if (!p.pts || p.pts.length < 2 || (p.rods || 0) < f.rods) continue;
-          const m = p.pts[Math.floor(p.pts.length / 2)], d = Math.hypot(m[0] - L.x, m[1] - L.z) / 1000;
+          const m = p.pts[Math.floor(p.pts.length / 2)], d = Math.hypot(m[0] - L.x, m[1] - L.z) / KM;
           if (d >= f.km[0] && d <= f.km[1]) cands.push({ p, d });
         }
         cands.sort((a, b) => a.d - b.d);
@@ -122,7 +123,7 @@ export class Uniques {
           spot = { x: pts[i][0] - (dz / n) * 1.3, z: pts[i][1] + (dx / n) * 1.3, place: `the ${c.p.rods}-rod portage${names.length > 1 ? ` from ${names[0]} to ${names[1]}` : names[0] ? ` off ${names[0]}` : ''}`, lake: names[0] || null };
         }
       } else if (f.kind === 'campsite') {
-        const cands = w.campsites.map((c, i) => ({ c, i, d: Math.hypot(c.x - L.x, c.z - L.z) / 1000 })).filter((q) => q.d >= f.km[0] && q.d <= f.km[1]).sort((a, b) => a.d - b.d);
+        const cands = w.campsites.map((c, i) => ({ c, i, d: Math.hypot(c.x - L.x, c.z - L.z) / KM })).filter((q) => q.d >= f.km[0] && q.d <= f.km[1]).sort((a, b) => a.d - b.d);
         const q = cands[Math.min(cands.length - 1, f.nth || 0)];
         if (q) spot = { x: q.c.x + 1.6, z: q.c.z + 1.1, site: q.c, ash: !!f.ash, place: null, lake: null };
       } else if (f.kind === 'landing') {
@@ -351,7 +352,7 @@ export class Uniques {
     if (!w || !L) return null;
     let best = null, bd = -1;
     for (const c of w.campsites) {
-      const d = Math.hypot(c.x - L.x, c.z - L.z) / 1000;
+      const d = Math.hypot(c.x - L.x, c.z - L.z) / KM;
       if (d < GUIDE.km[0] || d > GUIDE.km[1]) continue;
       let nn = Infinity; for (const o of w.campsites) if (o !== c) nn = Math.min(nn, Math.hypot(o.x - c.x, o.z - c.z));
       if (nn > bd) { bd = nn; best = c; }

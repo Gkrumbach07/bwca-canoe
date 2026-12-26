@@ -16,6 +16,7 @@
 //   - the grass is lifted onto it by a small offset map round the player (detailGrass)
 // `?detail=10` (or `?detail=off`) turns it off; without a `detail/` folder (older data, Quetico) nothing changes.
 // `__game.tiles.detail.setEnabled(false | true)` switches at runtime.
+import { SMALL } from './scale.js'; // the small map: its 3.3 m ground is the detail
 import * as THREE from 'three';
 
 // The owner's call (2026-10-27): the cliff modules stay everywhere, over the 2 m ground too. The 2 m DEM rounds the
@@ -26,7 +27,7 @@ import { surfaceAt } from './terrain-build.js';
 import { REFLECT_SHORE_LAYER } from './water.js';
 import { smoothstep } from './rng.js';
 
-export const DETAIL_OFF = (() => {
+export const DETAIL_OFF = SMALL || (() => {
   if (typeof location === 'undefined') return true;
   const m = /[?&]detail=(\w+)/.exec(location.search);
   return !!m && /^(10|off|0|no)$/.test(m[1]);

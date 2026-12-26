@@ -44,7 +44,7 @@ export function waterInit(world) {
   return { cdomById: world.cdomById || null, riceShare: rice ? rice.share : null, riceExtra: rice ? rice.extra : null, lakeBeds: rice ? rice.beds : null };
 }
 export function riceBeds(world) {
-  const lakes = world.lakes, n = lakes.length + 1, facts = world.facts, cellAcres = (world.cell * world.cell) / 4046.86;
+  const lakes = world.lakes, n = lakes.length + 1, facts = world.facts, cellAcres = ((world.realCell || world.cell) ** 2) / 4046.86;
   if (!lakes.some((l) => l && l.emergent > 0)) return null;
   const share = new Float32Array(n).fill(-1), extra = new Float32Array(n), beds = new Uint8Array(n);
   // a DNR lake's acres belong to all its polygons: their mapped beds summed

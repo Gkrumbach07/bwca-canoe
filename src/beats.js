@@ -39,6 +39,7 @@
 //     story.tripBeats() → [{ abs, what: [...] }] the trip's days with a story beat ("story beats found this trip")
 //     story.tallyLines({ trip }) → [{ id, title, pay, kind: 'story' }] the `pay:` lines owed, paid into the purse now
 //   Actions handled here: beat:day | beat:stall | beat:tripend · card:<text id> · pay:<amount> <text id | words> | pay:<amount>@<text id>
+import { sx } from './scale.js'; // the small map
 import { compile } from './story-cond.js';
 import { T, texts } from './topics.js';
 import { ambient, WALT_LORE, BANNED } from './ambient.js';
@@ -53,9 +54,9 @@ export const PACE = {
 // the director's own measures (stream D)
 export const DIR = {
   hour: 19,          // the day's beat is weighed at this hour of a trip day (§12)
-  reachM: 6000,      // m: "within the day's travel": a place this near any point of today's track (or the player now)
-  partyR: 4000,      // m: "the next site": a party camped this near the player at the evening
-  sameLakeR: 2500,   // m: a place's voice is a party on its lake (by name or id), else one camped this near it
+  reachM: sx(6000),      // m: "within the day's travel": a place this near any point of today's track (or the player now)
+  partyR: sx(4000),      // m: "the next site": a party camped this near the player at the evening
+  sameLakeR: sx(2500),   // m: a place's voice is a party on its lake (by name or id), else one camped this near it
   until: 12,         // the armed line waits until this hour the next day, then lapses (the day stays quiet)
   keepTrips: 12,     // trip records kept
   keepDays: 40,      // trip days kept (the fallback's rate)

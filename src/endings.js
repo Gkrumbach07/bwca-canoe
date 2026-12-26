@@ -15,6 +15,7 @@
 //   endings.board(slots, ep)      tasks.boardFilterFn: the board by ending
 //   endings.tomScene(speaker) → bool   Tom Becker's "history or junk?" (12.4), for whoever stages Tom (journalist only)
 //   endings.staged() · endings.debug { stage(ep), arrive(), skip(h), choose('J'|'JN'|'M'), runStub(on), postcard() }
+import { KM } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { SceneRun, T } from './topics.js';
 import { registerSensor } from './story-cond.js';
@@ -601,7 +602,7 @@ function registerSampling() {
       if (Number(c.ep) !== N.KETTLE_FARM) return null;
       const title = T('50.notice.tasha.1') || 'Sampling with Tasha\'s crew';
       const text = T('50.notice.tasha.2') || 'Need a careful paddler for creek samples, Kettle drainage. Bring waders. Tasha (Northmark field).';
-      return { key: `tasha:${Tk.today ? Tk.today() : 0}`, station, title, text, sign: 'Tasha (Northmark field)', km: Math.hypot(station.x - c.landing.x, station.z - c.landing.z) / 1000 };
+      return { key: `tasha:${Tk.today ? Tk.today() : 0}`, station, title, text, sign: 'Tasha (Northmark field)', km: Math.hypot(station.x - c.landing.x, station.z - c.landing.z) / KM };
     },
     pay() { return N.SAMPLING_PAY; },
     update(Tk, t) {

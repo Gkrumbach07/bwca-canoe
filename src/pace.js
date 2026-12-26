@@ -43,10 +43,13 @@
 //   footHours(lifeHours, paceName, lifeSpeed, seenSpeed): the game hours a stretch on foot takes when walked yourself, from
 //     its hours at life (packs.js: a fetch costs what the walk would)
 //   LIFE: the paces at life, m/s; lifeKmh(gear): the canoe's cruise at life in km an hour, with the gear's cruise
+import { HS, SMALL } from './scale.js'; // the small map
 export const CLOCK = 8;
-export const CANOE = { cruise: 12.5, hustle: 15, stroke: 1 };
-export const CARRY = { seen: 8, hustle: 9 };
-export const TRAIL = { walk: 5, jog: 7 };
+// (the small map, the owner 2026-12-26: "small map with the faster canoe": lakes a third across at half the seen speed, so a
+// crossing takes two thirds of the time it did and a day goes half as far again; Unity's canoe made 4.2)
+export const CANOE = SMALL ? { cruise: 6, hustle: 7.5, stroke: 1 } : { cruise: 12.5, hustle: 15, stroke: 1 };
+export const CARRY = SMALL ? { seen: 4, hustle: 5 } : { seen: 8, hustle: 9 };
+export const TRAIL = SMALL ? { walk: 4, jog: 6 } : { walk: 5, jog: 7 };
 export const WALK = { seen: 3.5, jog: 6 };
 export const CAMP = { seen: 3, jog: 4.5 };
 export const SWIM_LAPSE = 1.5;
@@ -88,4 +91,4 @@ export function footHours(lifeHours, name, lifeSpeed, seenSpeed) {
   const P = paceOf(name), T = P.lapse ? Math.min(MAX_LAPSE, Math.max(1, seenSpeed / Math.max(0.1, lifeSpeed))) : 1;
   return (lifeHours * P.clock) / T;
 }
-export const lifeKmh = (gear = null) => LIFE.cruise * 3.6 * (gear && gear.cruise ? gear.cruise : 1);
+export const lifeKmh = (gear = null) => LIFE.cruise * 3.6 * (SMALL ? CANOE.cruise / 12.5 / HS : 1) * (gear && gear.cruise ? gear.cruise : 1);

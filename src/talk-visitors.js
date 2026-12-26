@@ -4,6 +4,7 @@
 // volunteer with the citizen lake monitoring program, whose Secchi readings are the lakes' own clarity from the data.
 // npcs.js merges each into its tables (ARCH, OPENERS, INTRO, AGAIN, LORE, REMARKS, BYE, THANKS, HOOK, ACCEPT, LATER,
 // PAIRS, ROLE) and their hints into HINTS; a hint is (H, v) → { text, ring? } or null, H the HintWriter.
+import { sx } from './scale.js'; // the small map
 const theWater = (name) => (/\bRiver$/.test(name || '') ? `the ${name}` : name);
 const listWords = (a) => { const b = a.map(theWater); return b.length <= 1 ? b.join('') : `${b.slice(0, -1).join(', ')} and ${b[b.length - 1]}`; };
 
@@ -73,7 +74,7 @@ export const VISITOR_HINTS = {
     return { text: `I caught it off the rock at ${c.name}${c.where}! It pulled so hard. Dad said it was a monster. It’s not a monster. It’s a good one, though.` };
   },
   secchi(H, v, n = 0) {
-    const list = H.lakes(9000).filter((x) => x.ha >= 40 && !x.river && Number.isFinite(x.secchi));
+    const list = H.lakes(sx(9000)).filter((x) => x.ha >= 40 && !x.river && Number.isFinite(x.secchi));
     const l = H.pickLake(list, (x) => H.reachScore(x) + (n ? 0 : Math.abs(x.secchi - 3) * 0.2)); if (!l) return null;
     H.taken.add(l.name);
     const m = Math.round(l.secchi * 3.28084); // feet

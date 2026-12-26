@@ -2,6 +2,7 @@
 // loaded tiles) and TileGrid (one baked tile with its halo, used by the build worker and for props).
 // Subclasses provide: cell, originX, originZ, hCell(i, j) (metres), sdCell(i, j) (metres, + land / - water),
 // lakeCell(i, j) (polygon id, 0 = land) and levelOf(lakeId).
+import { QH, QS } from './scale.js'; // the small map
 
 // ---- d2 bake: tile format v4 ----------------------------------------------------------------------------------------
 // A v4 fine tile is the v3 tile, side^2 cells of [height Int16 dm][lake Uint16][sdist Int16 dm][level Int16 dm], then one
@@ -132,10 +133,10 @@ export class TileGrid extends GridQueries {
     if (lj < 0) lj = 0; else if (lj > m) lj = m;
     return lj * this.side + li;
   }
-  hCell(i, j) { return this.h[this.local(i, j)] * 0.1; }
-  sdCell(i, j) { return this.sd[this.local(i, j)] * 0.1; }
+  hCell(i, j) { return this.h[this.local(i, j)] * QH; }
+  sdCell(i, j) { return this.sd[this.local(i, j)] * QS; }
   lakeCell(i, j) { return this.lake[this.local(i, j)]; }
-  levelCell(i, j) { return this.lvl[this.local(i, j)] * 0.1; }
+  levelCell(i, j) { return this.lvl[this.local(i, j)] * QH; }
   chCell(name, i, j) { const a = this.ch && this.ch[name]; return a ? a[this.local(i, j)] : 0; } // d2 bake
   levelOf(id) { return this.levelById[id]; }
   clarityOf(id) { return this.clarityById ? this.clarityById[id] || 2.6 : 2.6; }

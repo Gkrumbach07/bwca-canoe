@@ -1,3 +1,4 @@
+import { QH, QS } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { glslWaves, glslRipples, waveHeight, windWeights, windHeight, N as WAVE_DIRS, CHOP, CHOP_W, CHOP_PH } from './waves.js';
 import { glslNoise } from './shading.js';
@@ -1031,13 +1032,13 @@ export class WaterSystem {
         for (let q = 0, m = row + (i % T), k = lj * A + li; q < span; q++, m++, k++) {
           let id, sc = 0, cd = 0;
           if (t) {
-            shore[k] = t.sd[m] * 0.1; height[k] = t.h[m] * 0.1;
+            shore[k] = t.sd[m] * QS; height[k] = t.h[m] * QH;
             if (t.ch && t.ch.secchi) { sc = t.ch.secchi[m] * 0.1; cd = t.ch.cdom[m] * 0.05; } // d2 water: the cell's own colour (v4)
             const cv = t.cover;
             if (cv) { cover[k * 4] = cv[m * 4]; cover[k * 4 + 1] = cv[m * 4 + 1]; cover[k * 4 + 2] = cv[m * 4 + 2]; cover[k * 4 + 3] = cv[m * 4 + 3]; }
             else { cover[k * 4] = 0; cover[k * 4 + 1] = 0; cover[k * 4 + 2] = 0; cover[k * 4 + 3] = 0; }
             id = t.lake[m];
-            if (id) level[k] = t.lvl[m] * 0.1;
+            if (id) level[k] = t.lvl[m] * QH;
             if (id && t.low && t.low[m]) { level[k] -= t.low[m] * 0.01; shore[k] += (t.low[m] * 0.01) / LOW.slope; } // wetlands round 2: a seasonal creek low in late summer, its waterline out where it meets the bank
           } else {
             const ci2 = i + q;

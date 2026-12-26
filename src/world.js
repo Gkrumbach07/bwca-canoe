@@ -1,6 +1,7 @@
 // The streamed world: index.json plus whatever tiles are loaded right now. Spatial queries resolve through
 // the loaded fine tiles, fall back to the 80 m far field, and finally to a flat default, so nothing ever
 // has to wait for a tile to answer a question.
+import { SMALL, HS, VS, QH, QS, scaleDeep, stampFor } from './scale.js'; // the small map
 import { GridQueries, TileGrid, tileChannels } from './grid.js';
 import { LakeFacts } from './lake-facts.js'; // d1 lakes
 import { useV4 as rapidsV4 } from './rapids.js'; // d2 bake: a v4 release's own drops (its levels hold them)
@@ -117,14 +118,16 @@ export class World extends GridQueries {
       import('./roads.json').then((m) => m.default, () => null),
     ]);
     if (index.version >= 4) rapidsV4(); // d2 bake
+    const baked0 = index.source && index.source.baked;
     const epOff = typeof location !== 'undefined' && /[?&]eps=off\b/.test(location.search); // (`?eps=off`: as before, for a before and after)
     const w = new World(index, base, fixes, epOff ? null : epFixes);
+    w.keyPlaces(); w.shrink(); // the small map: from here on everything is on the map played
     if (access && access.for === (index.source && index.source.baked) && !(typeof location !== 'undefined' && /[?&]access=off\b/.test(location.search))) w.setCampAccess(access); // (`?access=off`: as before, for a before and after)
     if (fires && fires.for === (index.source && index.source.baked) && w.campAccess) w.setCampFires(fires);
-    w.roads = readRoads(roads, index.source && index.source.baked); // stream E3 (`?roads=off`: none)
+    w.roads = readRoads(roads, baked0); // stream E3 (`?roads=off`: none)
     // d1 lakes (`?facts=off` leaves them out, for a before and after)
     const off = typeof location !== 'undefined' && /[?&]facts=off\b/.test(location.search);
-    if (facts && !off && facts.for === (index.source && index.source.baked)) w.facts = new LakeFacts(facts, w);
+    if (facts && !off && facts.for === baked0) w.facts = new LakeFacts(facts, w);
     // the wetlands round: the brooks (land now, a stony bed) and the beaver dams, from a release that has them
     if (index.creeks) { onProgress(0.08, 'Reading the creeks…'); w.creeks = await Creeks.load(w, base); }
     w.markPast();
@@ -194,6 +197,44 @@ export class World extends GridQueries {
     // d2 bake: the v4 channels' names, in tile order (null on v3: every channel reads 0)
     this.fields = index.version >= 4 ? index.fields || null : null;
     this.gridDesc = { cell: g.cell, originX: g.originX, originZ: g.originZ, tile: g.tile, halo: g.halo, fields: this.fields || undefined };
+  }
+
+  // Each campsite's and trail's place in the release, whatever map is played: the names, the fires and a season's claims
+  // find it by that (c.rx, c.rz; p.ends).
+  keyPlaces() {
+    for (const c of this.campsites) { c.rx = Math.round(c.x); c.rz = Math.round(c.z); if (SMALL) { c.key = `${c.rx}:${c.rz}`; c.kx = c.rx; c.kz = c.rz; } }
+    for (const p of this.portages) if (p.pts && p.pts.length > 1) { const a = p.pts[0], b = p.pts[p.pts.length - 1]; p.ends = [Math.round(a[0]), Math.round(a[1]), Math.round(b[0]), Math.round(b[1])]; }
+  }
+  // The small map (scale.js): the release's positions, sizes and levels taken to a third across and 0.6 high, once, after
+  // the tables that fix it (they are in its own metres) and before anything else reads it. A lake keeps its own acres
+  // and depth (realCell), a portage its posted rods.
+  shrink() {
+    this.realCell = this.cell;
+    if (!SMALL || this.small) return;
+    this.small = true;
+    const m = this.meta, g = m.grid;
+    m.grid = { ...g, cell: g.cell * HS, originX: g.originX * HS, originZ: g.originZ * HS };
+    if (m.source) m.source = { ...m.source, baked: stampFor(m.source.baked) };
+    if (m.proj) m.proj = { ...m.proj, mPerDegLat: m.proj.mPerDegLat * HS, mPerDegLon: m.proj.mPerDegLon * HS };
+    if (m.start) scaleDeep(m.start);
+    if (m.heightRange) m.heightRange = m.heightRange.map((v) => v * VS);
+    for (const k of ['cell', 'originX', 'originZ', 'tileMetres', 'sizeX', 'sizeZ', 'minX', 'maxX', 'minZ', 'maxZ']) this[k] *= HS;
+    Object.assign(this.gridDesc, { cell: this.cell, originX: this.originX, originZ: this.originZ });
+    for (const l of this.lakes) if (l) { l.level *= VS; l.cx *= HS; l.cz *= HS; }
+    for (const b of this.basins || []) if (b) b.level *= VS;
+    for (let i = 0; i < this.levelById.length; i++) this.levelById[i] *= VS;
+    for (const c of this.campsites) { c.x *= HS; c.z *= HS; if (Number.isFinite(c.shore)) c.shore *= HS; }
+    for (const e of this.entryPoints) { scaleDeep(e); if (e.open && e.open.lengthM) e.open.lengthM *= HS; }
+    for (const p of this.portages) {
+      const had = p.trailPts && p.tread ? p.tread : null;
+      delete p.trailPts; delete p.bbox;
+      scaleDeep(p, ['ends', 'was']);
+      p.lengthM *= HS;
+      if (had) p.trailPts = resampleLine(p.tread, 1.6);
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of p.pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      p.bbox = [x0, z0, x1, z1];
+    }
   }
 
   // st-l (campaign-design §7.2): the portages anyone may know of. A story carry (story-world.js addStoryPortage,
@@ -396,17 +437,17 @@ export class World extends GridQueries {
     if (i < 0) i = 0; else if (i >= this.width) i = this.width - 1;
     if (j < 0) j = 0; else if (j >= this.height) j = this.height - 1;
     const T = this.tile, t = this.slots[((j / T) | 0) * this.ntx + ((i / T) | 0)];
-    if (t) return t.h[((j % T) + this.halo) * this.side + (i % T) + this.halo] * 0.1;
+    if (t) return t.h[((j % T) + this.halo) * this.side + (i % T) + this.halo] * QH;
     const f = this._farIndex(i, j);
-    return f ? f.s.h[f.m] * 0.1 : 0;
+    return f ? f.s.h[f.m] * QH : 0;
   }
   sdCell(i, j) {
     if (i < 0) i = 0; else if (i >= this.width) i = this.width - 1;
     if (j < 0) j = 0; else if (j >= this.height) j = this.height - 1;
     const T = this.tile, t = this.slots[((j / T) | 0) * this.ntx + ((i / T) | 0)];
-    if (t) return t.sd[((j % T) + this.halo) * this.side + (i % T) + this.halo] * 0.1;
+    if (t) return t.sd[((j % T) + this.halo) * this.side + (i % T) + this.halo] * QS;
     const f = this._farIndex(i, j);
-    return f ? f.s.sd[f.m] * 0.1 : 3000;
+    return f ? f.s.sd[f.m] * QS : 3000;
   }
   lakeCell(i, j) {
     if (i < 0) i = 0; else if (i >= this.width) i = this.width - 1;
@@ -422,9 +463,9 @@ export class World extends GridQueries {
     if (i < 0) i = 0; else if (i >= this.width) i = this.width - 1;
     if (j < 0) j = 0; else if (j >= this.height) j = this.height - 1;
     const T = this.tile, t = this.slots[((j / T) | 0) * this.ntx + ((i / T) | 0)];
-    if (t) { const m = ((j % T) + this.halo) * this.side + (i % T) + this.halo; return t.low ? t.lvl[m] * 0.1 - t.low[m] * 0.01 : t.lvl[m] * 0.1; }
+    if (t) { const m = ((j % T) + this.halo) * this.side + (i % T) + this.halo; return t.low ? t.lvl[m] * QH - t.low[m] * 0.01 : t.lvl[m] * QH; }
     const f = this._farIndex(i, j);
-    return f ? f.s.lvl[f.m] * 0.1 - (f.s.low ? f.s.low[f.m] * 0.01 : 0) : 0;
+    return f ? f.s.lvl[f.m] * QH - (f.s.low ? f.s.low[f.m] * 0.01 : 0) : 0;
   }
   // ground cover of a cell (cover | gold << 8 | ground class << 16 | moss and canopy shade nibbles << 24, see
   // placement.js coverField and tile-worker.js packFloor; the grass's per-cell splat bytes follow these four);

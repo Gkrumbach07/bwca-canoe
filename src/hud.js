@@ -1,3 +1,4 @@
+import { HS, KM, sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { clamp } from './rng.js';
 import { MONTHS, monthDay } from './astro.js';
@@ -30,13 +31,13 @@ const KIND_NAMES = Object.keys(KIND); // ground kind value -> its key (land.js K
 // arrow); Sandbox everything. The journal (journal.js) and the outfitter's counter
 // (outfitter.js) are paper too; one paper object is up at a time, on a scrim, and the HUD keeps the register of which.
 
-const GLANCE_SPAN = 5000;    // metres across the glance and the corner sheet
+const GLANCE_SPAN = sx(5000);    // metres across the glance and the corner sheet
 // round A join (the owner, 2026-10-26: "map full screen mode should start more zoomed in"): the sheet opens on you, on
 // your lake and the waters round it: about twice the lake's reach (from its area), 3 to 5 km across; the wheel still
 // goes out to the whole map
-const OPEN_SPAN = 4000, OPEN_MIN = 3000, OPEN_MAX = 5000;
+const OPEN_SPAN = sx(4000), OPEN_MIN = sx(3000), OPEN_MAX = sx(5000);
 const SHEET_FADE = 720;      // ms: the sheet keeps its place while it fades (.paper's opacity .7s), then lets it go
-const MIN_SPAN = 700, MAX_SPAN = 240000; // (the vector sheet stays sharp in close: 2 km was the raster's limit)
+const MIN_SPAN = sx(700), MAX_SPAN = sx(240000); // (the vector sheet stays sharp in close: 2 km was the raster's limit)
 const BASE_MARGIN = 256;     // canvas px: the base drawing reaches this far past the view on each side (drawMap)
 // the scale bar's round distances (m, words): feet under a quarter mile, then miles
 const SCALE_STEPS = [[152.4, '500 ft'], [304.8, '1,000 ft'], [402.34, '¼ mi'], [804.67, '½ mi'], [1609.34, '1 mi'], [3218.69, '2 mi'], [8046.72, '5 mi'], [16093.4, '10 mi'], [32186.9, '20 mi'], [80467.2, '50 mi']];
@@ -91,7 +92,7 @@ function pencilSeal(ctx, a, b, n, k, seed) {
 // within a few pixels; moving off that spot puts it away (hoverMove)
 const HOVER_REST = 420, HOVER_STILL = 5; // ms, css px
 const PRESS = 260;           // ms: M let go sooner than this was a press, not a hold (nothing shows until it is one or the other: fb3 C)
-const PREPAINT_RANGE = 6000; // m: tiles traced ahead for the map while it is away, this far from you at most
+const PREPAINT_RANGE = sx(6000); // m: tiles traced ahead for the map while it is away, this far from you at most
 const HOLD_OFF = 300;        // ms: held keys hide this long after release
 const TITLE_HOLD = 4, NOTE_HOLD = 5, CATCH_HOLD = 8; // seconds
 const WAVE_MATTERS = 0.3;    // m: waves above this make the compass speak
@@ -670,7 +671,7 @@ export class Hud {
     const walk = this.pinLocked; // Adventure: the pin measures the way, it does not move you
     let text = 'Paddle in here?';
     if (p) {
-      const km = Math.hypot(x - p.x, z - p.z) / 1000, dir = compassLong(bearingOf(Math.atan2(-(z - p.z), x - p.x)));
+      const km = Math.hypot(x - p.x, z - p.z) / KM, dir = compassLong(bearingOf(Math.atan2(-(z - p.z), x - p.x)));
       const wind = ctx && ctx.wind;
       let hops = '';
       const tasks = ctx && ctx.tasks;
@@ -1443,11 +1444,11 @@ export class Hud {
         : look === 'owned' ? (none ? 'blank paper: the map tables at the outfitters sell the sheets' : '')
           : '';
     if (e.mapHint) this.set('mhint', e.mapHint, [table ? 'drag to pan · wheel to zoom' : `drag to pan · wheel to zoom · click a spot ${this.pinLocked ? 'for the way there' : 'to paddle in'}`, detail].filter(Boolean).join(' · '));
-    this.set('mspan', e.mapSpan, `${miles(v.span / 1000)} mi across`);
+    this.set('mspan', e.mapSpan, `${miles(v.span / KM)} mi across`);
     if (this.mode === 'sheet' && this.scaleInfo) {
       const { label, cssPx } = this.scaleInfo, txt = label;
       if (this.scaleShown !== txt + cssPx) { this.scaleShown = txt + cssPx; e.mapScalebar.style.width = `${cssPx.toFixed(0)}px`; e.mapScale.textContent = txt; }
-      const far = v.span / this.canvas.width >= 7;
+      const far = v.span / this.canvas.width >= sx(7);
       const d = e.mapLayers.querySelector('[data-layer=depths]'); if (d) d.classList.toggle('far', far);
     }
   }
@@ -2047,8 +2048,8 @@ export class Hud {
     // the scale: a round distance close to 150 px, drawn on the glance, carried by the footer band on the sheet (in
     // miles, feet under a quarter mile)
     const want = (sheet ? 96 * (W / this.canvas.getBoundingClientRect().width || 1) : 150 * k) * mPerPx;
-    const { m: bar, label } = scaleBar(want); // a round imperial distance (feet, then miles)
-    const bpx = bar / mPerPx;
+    const { m: bar, label } = scaleBar(want / HS); // a round imperial distance (feet, then miles)
+    const bpx = (bar * HS) / mPerPx;
     if (sheet) this.scaleInfo = { bar, label, cssPx: bpx / (W / (this.canvas.getBoundingClientRect().width || W)) };
     else if (!blank) {
       ctx.fillStyle = '#4a3b26'; ctx.fillRect(24 * k, H - 28 * k, bpx, 3 * k); ctx.fillRect(24 * k, H - 34 * k, 2 * k, 9 * k); ctx.fillRect(24 * k + bpx - 2 * k, H - 34 * k, 2 * k, 9 * k);

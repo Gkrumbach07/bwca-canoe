@@ -34,6 +34,7 @@
 //   moves.moments()       the 'partytrail' moment for hints.js
 //   moves.lagOf(id)       hours a party is behind its plan (party-camps.js)
 //   moves.stats(), moves.active (Map plan id -> the followed leg)
+import { QS, sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { MOVE } from './parties.js';
 import { trailOf } from './actors.js';
@@ -54,7 +55,7 @@ export const MOVES = {
   talkR: 4,          // m: E on a canoe this near (the dot)
   talkFor: 8,        // s (real) they stop while a word is said
   quiet: [22, 6],
-  word: [0.55, 0.22], store: [3000, 15000], // the chance of a word, by a store and far from one (party-camps.js CAMPS)
+  word: [0.55, 0.22], store: [3000, 15000].map(sx), // the chance of a word, by a store and far from one (party-camps.js CAMPS)
   ahead: 11,         // m ahead of one of them on the tread within which you hold them up
   tread: 1.3,        // m off the trail's line that is standing on the tread
   clear: 1.9,        // m off it that is clear of it
@@ -134,7 +135,7 @@ class Masks {
     const w = this.w, T = w.tile, t = this.tile(Math.floor(i / T), Math.floor(j / T));
     if (!t || !t.lake) { out.lake = 0; out.sd = 100; return out; }
     const k = ((((j % T) + T) % T) + w.halo) * w.side + (((i % T) + T) % T) + w.halo;
-    out.lake = t.lake[k]; out.sd = t.sd[k] * 0.1;
+    out.lake = t.lake[k]; out.sd = t.sd[k] * QS;
     return out;
   }
 }

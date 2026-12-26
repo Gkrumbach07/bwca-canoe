@@ -18,6 +18,7 @@
 //   loadMapRoads() · paintRoads(ctx, v, W, H, { k, lettered, inView })   the roads and the towns on the map
 //   new EdgeWatch({ hud, permits, coop }) · watch.update(dt, player)     the notice (main.js, each frame)
 //   watch.state → 'in' | 'out' (what the notice says now) · watch.raw (the zone under you this frame)
+import { sx } from './scale.js'; // the small map
 import './edge.css';
 
 export const ZONE = { OUT: 0, WILD: 1, DOOR: 2, QUETICO: 3 }; // (QUETICO: the table's own code only; zoneAt never returns it)
@@ -42,7 +43,7 @@ export function loadEdge(url = new URL('./edge.bin', import.meta.url)) {
 }
 export function decodeEdge(buf) {
   const dv = new DataView(buf);
-  EDGE.cell = dv.getUint16(6, true); EDGE.x0 = dv.getInt32(8, true); EDGE.z0 = dv.getInt32(12, true); EDGE.W = dv.getUint16(16, true); EDGE.H = dv.getUint16(18, true);
+  EDGE.cell = sx(dv.getUint16(6, true)); EDGE.x0 = sx(dv.getInt32(8, true)); EDGE.z0 = sx(dv.getInt32(12, true)); EDGE.W = dv.getUint16(16, true); EDGE.H = dv.getUint16(18, true);
   let o = 20;
   const varint = () => { let v = 0, m = 1, b; do { b = dv.getUint8(o++); v += (b & 127) * m; m *= 128; } while (b & 128); return v; };
   const zig = () => { const v = varint(); return v % 2 ? -(v + 1) / 2 : v / 2; };
@@ -57,7 +58,7 @@ export function decodeEdge(buf) {
     const kind = dv.getUint8(o++), np = varint(), pts = new Float64Array(np * 2);
     let x = 0, z = 0;
     const path = kind ? qPath : inPath;
-    for (let p = 0; p < np; p++) { x += zig(); z += zig(); pts[p * 2] = x; pts[p * 2 + 1] = z; if (path) { if (p) path.lineTo(x, z); else path.moveTo(x, z); } }
+    for (let p = 0; p < np; p++) { x += zig(); z += zig(); pts[p * 2] = sx(x); pts[p * 2 + 1] = sx(z); if (path) { if (p) path.lineTo(sx(x), sx(z)); else path.moveTo(sx(x), sx(z)); } }
     if (path) path.closePath();
     EDGE.rings.push({ kind, pts });
   }
@@ -77,7 +78,7 @@ export function remapQuetico() {
   for (let k = 0; k < N; k++) if (Z[k] === 3) { any = true; break; }
   if (!any) return;
   // the distance in cells to the nearest wild cell, over the Quetico cells only (a chamfer pass each way, 1 / √2)
-  const R = BAND / EDGE.cell, INF = 1e9, d = new Float32Array(N).fill(INF);
+  const R = sx(BAND) / EDGE.cell, INF = 1e9, d = new Float32Array(N).fill(INF);
   for (let k = 0; k < N; k++) if (Z[k] === 1) d[k] = 0;
   const D2 = Math.SQRT2;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -221,7 +222,7 @@ export function decodeRoads(doc) {
   ROADS.lines = (doc.lines || []).map((f) => {
     const [cls, ni, paved] = f, n = (f.length - 3) / 2, pts = new Float64Array(n * 2);
     let x = 0, z = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (let p = 0; p < n; p++) { x += f[3 + p * 2]; z += f[4 + p * 2]; pts[p * 2] = x; pts[p * 2 + 1] = z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    for (let p = 0, rx = 0, rz = 0; p < n; p++) { rx += f[3 + p * 2]; rz += f[4 + p * 2]; x = sx(rx); z = sx(rz); pts[p * 2] = x; pts[p * 2 + 1] = z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     let path = null;
     if (typeof Path2D !== 'undefined') { path = new Path2D(); for (let p = 0; p < n; p++) (p ? path.lineTo(pts[p * 2], pts[p * 2 + 1]) : path.moveTo(pts[p * 2], pts[p * 2 + 1])); }
     return { cls, name: ni >= 0 ? ROADS.names[ni] : '', paved: !!paved, pts, path, bbox: [x0, z0, x1, z1] };

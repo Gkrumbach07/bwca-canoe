@@ -1,3 +1,4 @@
+import { CELL_M2, HS, KM, sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { TileGrid } from './grid.js';
 import { mulberry32 } from './rng.js';
@@ -44,12 +45,12 @@ import { isPast } from './edge.js'; // (r4 loopfix: no notice sends you past the
 // (hintFor: 400–700 m, the spot inside the ring, never the whole lake); a laker notice rings the lake's deep middle.
 
 const HOPS = 4;              // portages out from the landing a notice may send you
-const RANGE = 14000;         // metres from the landing, as the crow flies
+const RANGE = sx(14000);         // metres from the landing, as the crow flies
 // tuning (the content join's leftover: "the deadfall pays $45, as for a day trip, 13 km out"): the bands go by portages, so
 // a medium notice ("a day trip") could lie 13 km out, a full day each way at the pace, and a local one ("close by") 12 km
 // (240 sampled at six outfitters); a medium one now lies within BAND_KM.medium m (out and back in a day: 20 km at the
 // pace), a local one within BAND_KM.local (an hour or so each way), a far one anywhere in RANGE
-const BAND_KM = { local: 7000, medium: 9000 };
+const BAND_KM = { local: sx(7000), medium: sx(9000) };
 const rangeOf = (band) => Math.min(RANGE, BAND_KM[band] ?? RANGE);
 const PICKUP = 4;            // metres within which E picks an item up
 const SPOT_R = 80;           // metres: no two notices send you within this of one place (spotTaken)
@@ -146,10 +147,10 @@ const SIZE_PAY = 10;
 // notices from 24 boards: $16 local, $25 medium, $40 far, from $19, $29 and $50).
 const KM_PAY = { item: 1.5, survey: 2, laketrout: 1 };
 const PAY_MAX = 60;
-const kmFrom = (L, x, z) => +(Math.hypot(x - L.x, z - L.z) / 1000).toFixed(1);
+const kmFrom = (L, x, z) => +(Math.hypot(x - L.x, z - L.z) / KM).toFixed(1);
 // the map's rings (hints): tight round a known place, else the area the notice describes, never the whole lake
 const TIGHT = 150;           // metres round a known campsite or landing
-const AREA = [400, 700];     // metres round the bay, arm or stretch of an unknown one
+const AREA = [400, 700].map(sx);     // metres round the bay, arm or stretch of an unknown one
 const SITE_LABEL = { island: 'the island site', point: 'the site on the point', bay: 'the site in the bay', shore: 'the campsite' };
 const AREA_LABEL = { island: 'the island', point: 'off the point', bay: 'the bay' };
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -251,10 +252,10 @@ registerKind('fish', {
       if (trout && fresh('laketrout')) {
         const sizeIt = c.rng() < 0.3;
         const W = FISH_WORDS.laketrout, lake = trout.l.name, depth = Math.round(T.depthOf(trout.l.id) * 3.28084); // (d1 lakes: the DNR's depth; in feet for the words)
-        const where = trout.hops != null ? hopsText(trout.hops) : `, ${fmtKm(trout.d / 1000)} miles ${compass(trout.l.cx - c.landing.x, trout.l.cz - c.landing.z)} of here`;
+        const where = trout.hops != null ? hopsText(trout.hops) : `, ${fmtKm(trout.d / KM)} miles ${compass(trout.l.cx - c.landing.x, trout.l.cz - c.landing.z)} of here`;
         minCm = sizeIt ? sizeAt('laketrout', SIZE_PCT[0] + c.rng() * (SIZE_PCT[1] - SIZE_PCT[0])) : 0;
         const [say, sign] = pickR(c.rng, W.texts), text = fill(say, { one: minCm ? `One laker of ${fmtInUp(minCm)} or better` : 'One laker', lake, depth, where });
-        return { species: 'laketrout', minCm, need: 1, lakeHint: trout.l.id, km: +(trout.d / 1000).toFixed(1), title: minCm ? 'A big laker' : W.title, text, sign, hint: T.hintFor(trout.l.id, null, 'lakers, deep') };
+        return { species: 'laketrout', minCm, need: 1, lakeHint: trout.l.id, km: +(trout.d / KM).toFixed(1), title: minCm ? 'A big laker' : W.title, text, sign, hint: T.hintFor(trout.l.id, null, 'lakers, deep') };
       }
       species = pickR(c.rng, ['walleye', 'pike'].filter(fresh)) || 'walleye';
       minCm = sizeAt(species, SIZE_PCT[1] - c.rng() * 0.05);
@@ -662,7 +663,7 @@ export class Tasks {
       const d = Math.hypot(l.cx - landing.x, l.cz - landing.z);
       if (d > RANGE * 1.5) continue;
       const r = reach.get(l.basin), hops = r ? r.hops : null;
-      const score = (hops != null ? hops * 3000 : 30000) + d;
+      const score = (hops != null ? hops * 3000 : 30000) + d / HS;
       if (!best || score < best.score) best = { l, d, hops, score };
     }
     return best;
@@ -718,7 +719,7 @@ export class Tasks {
   hintFor(lakeId, site = null, label = null) {
     const l = this.lakeRec(lakeId);
     if (!l) return site ? { x: Math.round(site.x), z: Math.round(site.z), r: 500, label: label || 'about here' } : null;
-    const lakeR = Math.sqrt((l.cells * 100) / Math.PI); // the lake as a disc, in metres
+    const lakeR = Math.sqrt((l.cells * CELL_M2) / Math.PI); // the lake as a disc, in metres
     if (!site) return { x: Math.round(l.cx), z: Math.round(l.cz), r: Math.round(clampN(lakeR * 0.6, AREA[0], AREA[1])), label: label || 'the deep water' };
     const r = clampN(lakeR * 0.5, AREA[0], AREA[1]), dx = l.cx - site.x, dz = l.cz - site.z, d = Math.hypot(dx, dz) || 1;
     const push = Math.min(d * 0.5, r * 0.45);
@@ -904,7 +905,7 @@ export class Tasks {
     const L = this.landing(t.from), here = ep != null ? this.landing(ep) : null;
     if (!L) return t.npc ? 'That was asked of you at another outfitter.' : 'That notice came off another board.';
     const d = here ? Math.hypot(L.x - here.x, L.z - here.z) : 0;
-    const far = here && d > 500 ? `, about ${fmtKm(d / 1000)} miles ${compass(L.x - here.x, L.z - here.z)} of here` : '';
+    const far = here && d > 500 ? `, about ${fmtKm(d / KM)} miles ${compass(L.x - here.x, L.z - here.z)} of here` : '';
     // a visitor's task (npcs.js): theirs, asked at their outfitter, and paid by them or that counter
     if (t.npc) return `That is ${poss(t.npcName || 'a visitor')}, asked of you at ${L.name}. They pay it, or the counter there does: entry point ${L.ep}, ${L.place}${far}.`;
     return `That notice came off ${poss(L.name)} board. They pay it at their own counter: entry point ${L.ep}, ${L.place}${far}.`;

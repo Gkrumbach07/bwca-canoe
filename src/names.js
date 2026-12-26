@@ -15,6 +15,7 @@
 //              Falls and rapids are d1 rapids' (src/rapids.json), given to the map and the note through hud.mapPlaces.
 //
 // The tables are keyed by place (a site's rounded x:z, a portage's rounded ends), so a rebake of the same data finds them.
+import { sx } from './scale.js'; // the small map
 export const KINDS_NOTE = { bay: 350, narrows: 180, point: 160, island: 220, summit: 700, portage: 110, place: 400, falls: 120, rapids: 120 }; // m: how near counts as passing
 const NOTE_GAP = 25; // s between two place notes
 const NOTE_HOLD = 4.5; // s a place note stays
@@ -39,7 +40,7 @@ export const names = {
     if (S) {
       const by = new Map(S.rows.map((r) => [`${r[0]}:${r[1]}`, r]));
       for (const c of world.campsites) {
-        const r = by.get(key2(c.x, c.z));
+        const r = by.get(c.rx != null ? `${c.rx}:${c.rz}` : key2(c.x, c.z));
         if (!r) continue;
         const lake = S.lakes[r[3]];
         if (c.name && c.name !== `${lake} #${r[2]}`) c.osmName = c.name;
@@ -52,7 +53,7 @@ export const names = {
       for (const r of P.rows) { by.set(`${r[0]}:${r[1]}:${r[2]}:${r[3]}`, r); by.set(`${r[2]}:${r[3]}:${r[0]}:${r[1]}`, r); }
       for (const p of world.portagesPublic()) {
         if (!p.pts || p.pts.length < 2) continue;
-        const a = p.pts[0], b = p.pts[p.pts.length - 1], r = by.get(`${key2(a[0], a[1])}:${key2(b[0], b[1])}`);
+        const a = p.pts[0], b = p.pts[p.pts.length - 1], r = by.get(p.ends ? p.ends.join(':') : `${key2(a[0], a[1])}:${key2(b[0], b[1])}`);
         if (!r) continue;
         const [, , , , no, name, rods, cls] = r;
         p.usfs = { no, cls, rods };
@@ -63,7 +64,7 @@ export const names = {
       }
     }
     if (L) {
-      this.places = L.rows.map((r) => ({ kind: L.kinds[r[0]], name: r[1], x: r[2], z: r[3], lake: r[4] >= 0 ? L.lakes[r[4]] : null, src: r[5] ? 'ontario' : 'gnis', origin: r[6] || null }));
+      this.places = L.rows.map((r) => ({ kind: L.kinds[r[0]], name: r[1], x: sx(r[2]), z: sx(r[3]), lake: r[4] >= 0 ? L.lakes[r[4]] : null, src: r[5] ? 'ontario' : 'gnis', origin: r[6] || null }));
       st.places = this.places.length;
     }
     this.stats = st; this.ready = true;

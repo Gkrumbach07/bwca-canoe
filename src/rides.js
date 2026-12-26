@@ -27,6 +27,7 @@
 //
 // It hides the counter itself before the fade (so the counter's own close afterwards does nothing), and on arrival
 // sets outfitter.arrivedBy = 'ride' for the counter's greeting (keeperLine(profile, 'ride')).
+import { KM } from './scale.js'; // the small map
 import { outfitterProfile, keeperLine, roadOf, roadKm, roadWay, isOutfitter, reachOf, hostOf, nearWords } from './outfitters.js';
 import { miles } from './units.js';
 import { landingEp } from './ep-start.js'; // round 2: an entry point that puts in at an outfitter's own landing is a walk from its counter
@@ -43,7 +44,7 @@ const priceOf = (km) => Math.max(ROUND, Math.round((BASE_$ + PER_KM * km) / ROUN
 // 1.4 × straight line
 export function quoteBetween(a, b, world = WORLD) {
   let km = a && b && a.ep != null && b.ep != null && world ? roadKm(a.ep, b.ep, world) : null;
-  if (!Number.isFinite(km)) km = (Math.hypot(b.x - a.x, b.z - a.z) * ROAD) / 1000;
+  if (!Number.isFinite(km)) km = (Math.hypot(b.x - a.x, b.z - a.z) * ROAD) / KM;
   return { km: +km.toFixed(1), hours: +(BASE_H + km / KMH).toFixed(3), price: priceOf(km) };
 }
 // "40 min", "1 h 25"

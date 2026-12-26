@@ -57,6 +57,7 @@
 // point. Pure functions of the schedule, the season and the forecast, like the rest; nothing saved.
 //   parties.leaving(ep, T) → [party]   parties.storyOf(party, T) → { stays, lakes, tonight, catch, seen, windbound, taken,
 //     ahead, home }   parties.catchOf(party, T) → [{ sp, n, bestCm }]   parties.stayLake(stay) → lake id (0: none)
+import { HS, KM, SMALL, sx } from './scale.js'; // the small map
 import { mulberry32 } from './rng.js';
 import { seasonAt } from './season.js';
 import { abundanceOf } from './outfitters.js'; // gl-e: a lake's fish as the keepers read them (read only)
@@ -85,7 +86,7 @@ export const PARTIES = {
   start: 0.5,       // of the fill: where the tuning starts
   lead: 28,         // days before a block whose entries are swept with it (the longest trip and a margin)
   block: 7,         // days a sweep answers for
-  claimR: 6500,     // m: camps within this of you hold their sites in the registry
+  claimR: sx(6500),     // m: camps within this of you hold their sites in the registry
   watchR: 700,      // m: a camp this near, in the view, does not come or go while you look
   watchNear: 90,    // m: nor this near, whichever way you look
   watchCos: 0.34,   // the view's half-width as a cosine (about 70° each side)
@@ -110,9 +111,9 @@ const KIND_LIST = Object.keys(KINDS);
 // is time-lapsed with the clock as the player is: 4 km/h on the water at life (seen at about 4.4 m/s at Trip, slower
 // than you), and on a trail what the player's carry makes good per game hour (0.62 m/s: seen at 2.5 m/s at Trip)
 export const MOVE = {
-  paddle: 4 / 3.6, paddleMin: 2.8 / 3.6, paddleMax: 5.6 / 3.6, // m/s on the water
-  carry: 0.65, back: 0.8,  // m/s on a trail: loaded (a canoe or a pack), and walking back empty for the second load
-  detour: 1.22, add: 60,   // a water leg's length: the straight line times this, plus this (m)
+  paddle: (SMALL ? 1.95 : 4) / 3.6, paddleMin: (SMALL ? 1.4 : 2.8) / 3.6, paddleMax: (SMALL ? 2.7 : 5.6) / 3.6, // m/s on the water
+  carry: SMALL ? 0.4 : 0.65, back: SMALL ? 0.5 : 0.8,  // m/s on a trail: loaded (a canoe or a pack), and walking back empty for the second load
+  detour: 1.22, add: sx(60),   // a water leg's length: the straight line times this, plus this (m)
   ramp: 25,                // game seconds to get under way and to stop (each end of a water leg)
   launch: 0.25,            // h at the landing before they push off (the canoes in the water, loading)
   land: 0.3,               // h at the landing after they come in, unloading (the camp comes up)
@@ -345,7 +346,7 @@ export class Parties {
       // (a busy landing on a lake of few sites, Moose Lake's 27 a day for seven, sends most of them on)
       const room = Math.min(1, this.sitesIn(b).length / Math.max(1, (QUOTA[e.ep] ?? QUOTA_ELSE) * 0.6));
       const stayIn = i === 0 && this.sitesIn(b).length && rng() < (K.stayIn + (party.putIn > PARTIES.late[0] ? PARTIES.late[1] : 0)) * room;
-      const w = stayIn ? { basin: b, in: null, firstOut: null, via: [] } : this.walk(b, km * 1000, visited, rng, at, i === 0 ? room : 1, e);
+      const w = stayIn ? { basin: b, in: null, firstOut: null, via: [] } : this.walk(b, km * KM, visited, rng, at, i === 0 ? room : 1, e);
       if (!this.sitesIn(w.basin).length) { if (!O.length) return []; O.push(stay(O[O.length - 1])); continue; } // nowhere to camp out there: a layover
       if (O.length && w.basin !== b) O[O.length - 1].out = w.firstOut;
       if (w.basin === b && O.length) { O.push(stay(O[O.length - 1])); continue; }

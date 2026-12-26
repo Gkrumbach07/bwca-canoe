@@ -16,6 +16,7 @@
 // 4–7 m over 20 m, and a run of such cells along the contour (a single steep cell is a boulder, not a cliff).
 // Inland, where the data itself holds a cliff (the steep country to the east), the drawn ground is the data and
 // the same test finds it.
+import { QH, QS } from './scale.js'; // the small map
 import { smoothstep, clamp, fbm } from './rng.js';
 import { surfaceAt } from './terrain-build.js';
 import { burnAt, knobAt, sandAt, meadowAt } from './fields.js';
@@ -91,7 +92,7 @@ export class Site {
     this.land = L;
     const form = L && L.cliff ? (k) => (L.cliff[k] > 1 ? cliffClass(L.cliff[k]) : 0) : () => 0;
     const at = (li, lj) => clamp(lj, 0, n - 1) * n + clamp(li, 0, n - 1);
-    for (let k = 0; k < N; k++) { H[k] = grid.h[k] * 0.1; sd[k] = grid.sd[k] * 0.1; }
+    for (let k = 0; k < N; k++) { H[k] = grid.h[k] * QH; sd[k] = grid.sd[k] * QS; }
 
     // the data's slope and fall line
     const gx = A(), gz = A(), sl = A();

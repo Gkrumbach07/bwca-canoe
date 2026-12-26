@@ -17,11 +17,12 @@
 //     → [{ ep, x, y, r }] the markers in css px, for hit testing (markerAt)
 //   markerAt(marks, x, y) → ep or null
 
+import { KM } from './scale.js'; // the small map
 import { sketchPmas } from './map-render.js';
 import { pmaById } from './pma.js';
 import { paintRoads, ROADS, loadMapRoads } from './edge.js'; // the edge round: the real roads under the truck's pencil
 
-const MI = 1609.344;          // metres in a mile
+const MI = 1.609344 * KM;          // metres in a mile
 const PAD = 0.14;             // the margin round the outfitters, as a share of the span
 const MIN_SPAN = 16000;       // m: the smallest stretch of country the sketch shows
 const R = 11;                 // css px: an outfitter's ring

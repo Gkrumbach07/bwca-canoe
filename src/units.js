@@ -3,6 +3,7 @@
 // Everything inside the game stays metric (metres, km, cm, kg, °C); only what a player reads goes through here.
 // Rods stay rods (a portage rod is 16.5 ft, 5.03 m; see the portage code).
 
+import { KM } from './scale.js'; // the small map
 export const FT_PER_M = 3.28084;
 export const MI_PER_KM = 0.621371;
 export const IN_PER_CM = 0.393701;
@@ -23,7 +24,7 @@ export const fmtDepth = (m) => `${Math.round(m * FT_PER_M)} ft`;
 export function fmtDist(m) {
   const f = m * FT_PER_M;
   if (f < 1000) return `${f < 30 ? Math.max(1, Math.round(f)) : f < 200 ? Math.round(f / 5) * 5 : Math.round(f / 10) * 10} ft`;
-  return `${miles(m / 1000)} mi`;
+  return `${miles(m / KM)} mi`;
 }
 // a length from cm, to the half inch: "18½ in"
 export const inches = (cm) => halves(cm * IN_PER_CM);

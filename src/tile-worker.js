@@ -1,6 +1,7 @@
 // Build worker: fetches and decodes one tile, then builds its terrain, far water, forest and lake vegetation
 // placement and its ground-cover map as transferable typed arrays. The main thread only wraps them into
 // three.js objects.
+import { setScale, HS } from './scale.js'; // the small map
 import { TileGrid } from './grid.js';
 import { buildTerrainChunk, setLowCreeks, setWaterKinds } from './terrain-build.js'; // (wetlands round 2: setLowCreeks, the seasonal creeks' mud)
 import { buildWaterChunk, shoalBeds, lowCreeks, flowageBeds, setFlowChannels, isFlowage } from './water-build.js'; // (d2 water: shoalBeds; wetlands round 2: lowCreeks; the season round: flowageBeds)
@@ -195,7 +196,7 @@ async function buildFine(m) {
   setRoadGrade(R && R.segs); // (no await from here on: the grade is this tile's)
   const exclusions = withRoads(cfg.exclusions, R);
   bowlTile(buf, 'fine', cfg.grid, cfg.bowlById); // d1 lakes
-  const low = lowOf(m, buf, g.tile + 2 * g.halo, g.cell); // wetlands round 2 (before anything reads the shore distance)
+  const low = lowOf(m, buf, g.tile + 2 * g.halo, g.cell / HS); // wetlands round 2 (before anything reads the shore distance)
   const grid = new TileGrid({ cell: g.cell, originX: g.originX, originZ: g.originZ, tile: g.tile, halo: g.halo, fields: g.fields }, m.tx, m.ty, buf, cfg.levelById, cfg.clarityById); // (d2 bake: fields, the v4 channels)
   grid.cdomById = cfg.cdomById || null; // d2 water: the lakes' CDOM (water-build.js cellColour)
   shoalBeds(grid); // d2 water: the bed up under the mapped rice, reeds and lilies (v4; the grid's arrays view buf)
@@ -247,7 +248,7 @@ async function buildFar(m) {
   await burns; burnDate(m);
   setRoadGrade(null); // (round 5: the 80 m mesh draws no road)
   bowlTile(buf, 'far', cfg.grid, cfg.bowlById); // d1 lakes
-  const low = lowOf(m, buf, f.tile + 2 * f.halo, g.cell * f.factor); // wetlands round 2
+  const low = lowOf(m, buf, f.tile + 2 * f.halo, (g.cell * f.factor) / HS); // wetlands round 2
   const desc = { cell: g.cell * f.factor, originX: g.originX, originZ: g.originZ, tile: f.tile, halo: f.halo };
   const grid = new TileGrid(desc, m.fx, m.fy, buf, cfg.levelById, cfg.clarityById);
   grid.cdomById = cfg.cdomById || null; // d2 water
@@ -315,7 +316,7 @@ async function buildDetail(m) {
 
 self.onmessage = async (e) => {
   const m = e.data;
-  if (m.type === 'init') { cfg = m; setCampLandings(m.campLandings); setViews(m.views); setRamps(m.ramps); setRoadGrade(m.roadGrade); setBrookSegs(m.brooks); setMireExclusions(m.exclusions); setFlowChannels(m.chans); setLowCreeks(new Set(m.lowIds || [])); setWaterKinds(m.waterKinds); if (v4()) rapidsV4(); setLand(m.land !== false); burns = loadBurns(); return; } // (d2 bake: the v4 release's drops; d2 land: ?land=off)
+  if (m.type === 'init') { cfg = m; setScale(m.small); setCampLandings(m.campLandings); setViews(m.views); setRamps(m.ramps); setRoadGrade(m.roadGrade); setBrookSegs(m.brooks); setMireExclusions(m.exclusions); setFlowChannels(m.chans); setLowCreeks(new Set(m.lowIds || [])); setWaterKinds(m.waterKinds); if (v4()) rapidsV4(); setLand(m.land !== false); burns = loadBurns(); return; } // (d2 bake: the v4 release's drops; d2 land: ?land=off)
   if (m.type === 'chunk') {
     try { const r = await buildDetail(m); self.postMessage(r.msg, r.transfer); } catch (err) { self.postMessage({ type: 'error', key: m.key, error: String((err && err.message) || err) }); }
     return;

@@ -32,6 +32,7 @@
 // In the tile worker (tile-worker.js loads it before its first build) and on the main thread (main.js: the forage, the
 // burn's name the first time you are in it). The look is a pure function of the table, the date and the point, so
 // two tiles built on the same date agree at their seam.
+import { sx } from './scale.js'; // the small map
 import { fbm, clamp, smoothstep } from './rng.js';
 
 export const KIND = { none: 0, wildfire: 1, prescribed: 2, blowdown: 3 };
@@ -89,8 +90,8 @@ function parse(buf) {
       const np = varint(), pts = new Float64Array(np * 2);
       let x = 0, z = 0;
       for (let p = 0; p < np; p++) {
-        x += zig(); z += zig(); pts[p * 2] = x; pts[p * 2 + 1] = z;
-        if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+        x += zig(); z += zig(); const X = sx(x), Z = sx(z); pts[p * 2] = X; pts[p * 2 + 1] = Z;
+        if (X < x0) x0 = X; if (X > x1) x1 = X; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
       }
       rings.push(pts);
     }

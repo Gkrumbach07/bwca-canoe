@@ -61,6 +61,7 @@
 //   hints.next(id, text, { card }) → bool: a greyed verb's next step, the first time only
 //   hints.handles(id) → bool: the moments say this one (energy.js's cues)
 //   hints.stats(), hints.forget(), hints.fire(id)   for the console and the tests
+import { KM } from './scale.js'; // the small map
 import { esc, compassLong } from './hud.js';
 import { sheets } from './sheets.js';
 import { campKey } from './camp.js';
@@ -299,7 +300,7 @@ export class Hints {
   placeWords(x, z) {
     const p = this.t.player; if (!p) return '';
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), deg = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
-    const far = d < 300 ? `${Math.max(150, Math.round(d * 3.28084 / 50) * 50)} ft` : `${(d / 1609.344).toFixed(1)} mi`; // (imperial on screen)
+    const far = d < 300 ? `${Math.max(150, Math.round(d * 3.28084 / 50) * 50)} ft` : `${(d / KM / 1.609344).toFixed(1)} mi`; // (imperial on screen)
     return `${far} ${compassLong(deg)}`;
   }
   // the campsite you stand at on foot (free or yours), with its ring and how far it is

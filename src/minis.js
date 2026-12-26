@@ -18,6 +18,7 @@
 //   FREEZE_ROUTES · freezeRoute(cycle) → { i, from, lakes }
 //   FOG_ROUTE (M2's logbook places east along the voyageur road, US side), LONG_PROJECTS (M6), longStay(rec, start) (pure)
 
+import { sx } from './scale.js'; // the small map
 export const CYCLES = 6;
 export const cycleWhen = (k) => (k < CYCLES - 1 ? `count(year.turned.*)=${k}` : `count(year.turned.*)>=${k}`);
 export const idOf = (base, k) => `${base}_${k}`; // (an underscore: the lint's count()/any() atoms take [\w.*] only)
@@ -115,11 +116,11 @@ export const SKIM = { cells: 6, hits: 3 }; // skimice: a lead of skim ice is thi
 // names-portages.json. The runtime keeps the end that is in bounds (edge.js isPast). Grand Portage is past the edge: a
 // keeper tells it.
 export const FOG_ROUTE = [
-  { id: 'loon', name: 'Loon Falls', ends: [[-82703, -16386], [-83005, -16165]] },
-  { id: 'curtain', name: 'Curtain Falls', ends: [[-51456, -16318], [-52126, -16321]] },
-  { id: 'basswood', name: 'Basswood Falls', ends: [[-33702, -1982], [-32996, -2054]] },
-  { id: 'prairie', name: 'Prairie Portage', ends: [[-16720, 4231], [-16605, 4549]] },
-  { id: 'knife', name: 'Knife Lake', ends: [[-7194, 1850], [-6835, 1893]] },
+  { id: 'loon', name: 'Loon Falls', ends: [[-82703, -16386].map(sx), [-83005, -16165].map(sx)] },
+  { id: 'curtain', name: 'Curtain Falls', ends: [[-51456, -16318].map(sx), [-52126, -16321].map(sx)] },
+  { id: 'basswood', name: 'Basswood Falls', ends: [[-33702, -1982].map(sx), [-32996, -2054].map(sx)] },
+  { id: 'prairie', name: 'Prairie Portage', ends: [[-16720, 4231].map(sx), [-16605, 4549].map(sx)] },
+  { id: 'knife', name: 'Knife Lake', ends: [[-7194, 1850].map(sx), [-6835, 1893].map(sx)] },
 ];
 export const FOG_LAKE = 'Lac La Croix';
 export const FOG_HOURS = [4.5, 8.5]; // dawn

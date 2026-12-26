@@ -17,7 +17,8 @@
 // src/ep-fixes.json storeMoved), for the reach check (REACH_M straight-line from the door; the lint and the unit test).
 // Node only: no game imports.
 
-export const REACH_M = 25000;
+import { sx } from './scale.js'; // the small map
+export const REACH_M = sx(25000);
 
 export const DOORS = {
   1: { x: -82415, z: 19605 }, 12: { x: -89005, z: -20325 }, 16: { x: -65735, z: -4485 }, 6: { x: -56625, z: 10845 },

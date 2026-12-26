@@ -17,10 +17,11 @@ import { PropBuilder, TILE, occlude, obb } from './prop-kit.js';
 import { zoneAt, ZONE, EDGE } from './edge.js';
 import { nearestRoad } from './roads.js';
 import TABLE from './cabins.json';
+import { SMALL } from './scale.js'; // the small map: none yet (they stand by the big map's shore)
 
 // `?cabins=off` leaves them out (the rig's A/B)
 const OFF = typeof location !== 'undefined' && /[?&]cabins=off\b/.test(location.search);
-export const CABINS = OFF ? [] : TABLE.cabins || [];
+export const CABINS = OFF || SMALL ? [] : TABLE.cabins || [];
 // a cabin: walls' height to the eave, the roof's pitch (rise per run), its overhang, the front deck's depth; the floor's
 // least height over the highest ground under it; the steepest ground a cabin is built on (m of fall across it); how far
 // its cleared yard reaches past the walls

@@ -8,8 +8,10 @@
 //
 //   PMAS, pmaById(id), pmaAt(x, z) → pma | null, inPoly(poly, x, z)
 import TABLE from './pma.json';
+import { sx } from './scale.js'; // the small map
 
-export const PMAS = (TABLE && Array.isArray(TABLE.pmas) ? TABLE.pmas : []).map((p) => {
+export const PMAS = (TABLE && Array.isArray(TABLE.pmas) ? TABLE.pmas : []).map((p0) => {
+  const p = { ...p0, centre: (p0.centre || []).map(sx), poly: p0.poly.map((q) => q.map(sx)) };
   const xs = p.poly.map((q) => q[0]), zs = p.poly.map((q) => q[1]);
   return { ...p, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
 });

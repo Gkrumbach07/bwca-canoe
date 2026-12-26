@@ -3,6 +3,7 @@
 // were spent, and the days with any paddling in them. Read off the player each frame; saved every few
 // seconds under `bwca-canoe:stats` (save.js); reset when a trip starts or is forgotten. A night keeps the campsite it
 // was spent at (round A-A: { doy, where, key, lake }), which the season's record (record.js) reads at the trip's end.
+import { KM } from './scale.js'; // the small map
 import { save } from './save.js';
 
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
@@ -37,7 +38,7 @@ export class TripStats {
     if (p.teleporting) { this.lastMode = p.mode; return; }
     if (p.mode === 'paddle') {
       const m = (p.groundSpeed ?? Math.abs(p.speed)) * dt; // the ground made good, not the paddle's intent
-      if (m > 0) { this.km += m / 1000; this.touch((d) => { d.km += m / 1000; }); }
+      if (m > 0) { this.km += m / KM; this.touch((d) => { d.km += m / KM; }); }
     }
     if (p.mode === 'carry') {
       if ((this.t -= dt) <= 0) { this.t = 0.5; const tr = p.nearestTrail(p.x, p.z, 12); if (tr && tr.dist < 6) this.carried = { name: tr.def.name, rods: tr.def.rods, def: tr.def }; }
