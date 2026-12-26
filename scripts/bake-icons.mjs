@@ -14,11 +14,11 @@ const { chromium } = createRequire(import.meta.url)(process.env.PW || 'playwrigh
 const VIEW = {
   bag: [12, -18], trailmix: [10, -16], jerky: [10, -16], pouch: [10, -16], granola: [10, -16], coffee: [10, -16], bowl: [34, -10], pancakes: [34, -10], bannock: [48, 0], tortilla: [34, -10], bar: [8, -14, 8], sausage: [8, 0, 10],
   cup: [24, -10], fish: [0, 0], fillet: [0, 0], plate: [48, 0], tin: [34, -20], net: [0, 0], knife: [0, 0], tentbag: [10, -10], sleepbag: [12, -16], pad: [24, 0], padroll: [24, 0], tarpsack: [34, -24], sack: [12, -12], drybag: [12, -20],
-  chair: [20, -32], stove: [20, -10], canister: [20, -8], saw: [0, 0], axe: [0, 0], hatchet: [0, 0, -8], tube: [18, -8], pump: [12, -10], gravity: [8, -10], bottle: [14, -6], jacket: [0, 0], headnet: [12, 0], headlamp: [8, -14], toque: [12, -10],
+  chair: [66, -10, 90], stove: [20, -10], canister: [20, -8], saw: [0, 0], axe: [0, 0], hatchet: [0, 0, -8], tube: [18, -8], pump: [12, -10], gravity: [8, -10], bottle: [14, -6], jacket: [0, 0], headnet: [12, 0], headlamp: [8, -14], toque: [12, -10],
   cap: [16, -28], socks: [8, 0], yokepads: [30, 0], cedaryoke: [48, 0], kneelers: [34, -18], dillybobs: [0, 0], camera: [16, -14], canvas: [34, -18], sailroll: [0, 0], tump: [48, 0], blanket: [34, -26], card: [0, 0], map: [0, 0], paper: [0, 0, 6],
   book: [56, -20], reel: [14, -34], brooch: [0, 0], secchi: [0, 0], crate: [16, -24], radio: [10, -20], tincup: [24, -10], makersplate: [0, 0], spoon: [0, 0], pan: [58, -38], board: [48, -10], blade: [0, 0], cartridge: [14, -10, -24], can: [24, -8],
   glassbottle: [12, -8], butt: [30, 0, -24], lens: [0, 0], foxfire: [24, -16, 12], pie: [48, 20], berrypail: [18, -14],
-  pack: [12, -22], barrel: [14, -20], bucket: [14, -8], tacklebox: [20, -20], pot: [18, 76], junespot: [14, 84], tradekettle: [18, 76], chaga: [20, -16],
+  pack: [12, -22], barrel: [14, -20], bucket: [14, -34], tacklebox: [20, -20], pot: [18, 76], junespot: [14, 84], tradekettle: [18, 76], chaga: [20, -16],
 };
 const LURE = { jig: 28, jigminnow: 28, spinner: 24, spinnerbait: 24, spoon: 28, silverminnow: 28, copperspoon: 28 }; // the rest, the plugs: 26
 // drawn by hand still: these only borrow another thing's model in the world (a hammock is a tarp's sack there)

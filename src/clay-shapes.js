@@ -117,7 +117,7 @@ function berries(c, id, t) {
   const n = straw ? 9 : rasp ? 12 : 14, s = straw ? 2.3 : rasp ? 2.1 : 1.8;
   for (let k = 0; k < n; k++) {
     const a = k * 2.4 + 0.6, r = 5.7 * Math.sqrt((k + 0.3) / n), y = top + 1.1 + (1 - r / 6) * 2.4, x = Math.cos(a) * r, z = Math.sin(a) * r, col = k % 3 === 0 ? pale(t, 0.16) : k % 3 === 1 ? t : dark(t, 0.16);
-    if (straw) c.at(x, y, z, 20 + 30 * hash(k, 1), 60 * k, 0).loft(col, 10, 1, [-2, 0.4], [-0.8, 1.5], [0.8, 1.9], [1.7, 1]).lathe(hex(0x5f8f3f), 6, 1.5, 1.4, 0, 2.2).at();
+    if (straw) c.at(x, y, z, k % 3 ? 150 : 80, 60 * k, 0).loft(k % 3 ? pale(t, 0.05 + 0.1 * hash(k, 1)) : t, 10, 1, [-2, 0.4], [-0.8, 1.5], [0.8, 1.9], [1.7, 1]).lathe(hex(0x5f8f3f), 6, 1.5, 1.4, 0, 2.2).at();
     else { c.ball(col, x, y, z, s, s * 0.95, s, 12); if (cher) { if (k % 3 === 0) c.tube(hex(0x6f8f3f), 0.25, false, [P(x, y + s * 0.8, z), P(x + 1, y + s + 2.4, z)]); } else if (rasp) c.ball(pale(col, 0.2), x + 0.3, y + s * 0.6, z + s * 0.5, s * 0.5, s * 0.5, s * 0.5, 8); }
   }
   if (!pail && !cher) { leaf(c, hex(0x5f8a45), -4.4, 8.6, 4.4, 5, 62, -20); leaf(c, hex(0x7aa04e), 4.8, 8.8, 3.4, 4.6, -70, -20); }
