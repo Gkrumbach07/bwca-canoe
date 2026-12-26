@@ -14,6 +14,7 @@ import { foliageAtlas, ATLAS_SIZE } from './textures.js';
 //   kind 1  white spots in staggered, wandering rows, one per unit cell of (u, v) (bigger cells: bigger squares),
 //           each nudged about its cell and sized by a hash, now and then missing
 //   kind 2  white stripes across u inside the band 0 < v < 1 (a necklace)
+//   kind 3  the checks on a loon's back: nine rows along u of four across v, each smaller toward the tail and the flank
 // The marks are antialiased by their own derivatives and fade to their mean tone once a cell gets near a
 // pixel, so a far loon is a dark shape and never shimmers. The occlusion (w) darkens the white the way the
 // baked colour darkens everything else.
@@ -46,6 +47,13 @@ const glslPatFragment = /* glsl */ `
     float s = abs(fract(uv.x) - 0.5);
     mark = band * (1.0 - smoothstep(0.2 - fw.x, 0.2 + fw.x, s));
     mean = band * 0.4;
+  } else if (kind > 2.5) {
+    vec2 id = floor(uv);
+    float on = step(-0.5, id.x) * step(id.x, 8.5) * step(-0.5, id.y) * step(id.y, id.x > 5.5 ? 2.5 : 3.5);
+    vec2 hw = vec2(0.296, 0.326) * mix(1.0, 0.55, id.x / 8.0) * (1.0 - 0.09 * id.y), f = abs(fract(uv) - 0.5);
+    vec2 edge = 1.0 - smoothstep(hw - fw * 0.7, hw + fw * 0.7, f);
+    mark = on * edge.x * edge.y;
+    mean = on * 4.0 * hw.x * hw.y;
   }
   mark = mix(mark, mean, smoothstep(0.22, 0.55, px));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.85, 0.82) * vPat.w, mark);
@@ -158,11 +166,17 @@ export class Shape {
   merge(o) { const base = this.count; this.p.push(...o.p); this.c.push(...o.c); this.q.push(...o.q); for (const x of o.i) this.i.push(x + base); return this; }
   // The geometry, the occlusion baked into its colours and into aPat.w: `ground` is a plane the thing stands
   // in (or the water it floats in), `reach` how far an occluder still counts.
-  build({ reach = 0.2, floor = 0.45, ground = null, rays = 20 } = {}) {
+  // `weld` gives points that lie on each other one normal, so a sharp edge between two colours is not a crease.
+  build({ reach = 0.2, floor = 0.45, ground = null, rays = 20, weld = false } = {}) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setIndex(this.i);
     g.computeVertexNormals();
+    if (weld) {
+      const N = g.attributes.normal, at = new Map();
+      for (let v = 0; v < this.count; v++) { const k = [0, 1, 2].map((a) => Math.round(this.p[v * 3 + a] * 2e4)).join(); if (at.has(k)) at.get(k).push(v); else at.set(k, [v]); }
+      for (const l of at.values()) if (l.length > 1) { _t.set(0, 0, 0); for (const v of l) { _t.x += N.getX(v); _t.y += N.getY(v); _t.z += N.getZ(v); } if (_t.lengthSq() > 1e-6) { _t.normalize(); for (const v of l) N.setXYZ(v, _t.x, _t.y, _t.z); } }
+    }
     const job = makeAO(g, trianglesOf(g), { rays, reach, floor, ground });
     job.next();
     const C = new Float32Array(this.c), Q = new Float32Array(this.q);
