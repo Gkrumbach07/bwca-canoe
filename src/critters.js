@@ -4,16 +4,20 @@
 // you get a fine. but dont limit the sandbox").
 //
 // Who is where is worked out from the ground and the hour alone (a cell's own dice, turned every three hours), so in
-// co-op every screen has the same hare by the same log; what it does when you come near is each screen's, and a kill is
-// told to the others. All of them share one sense: how near, how fast you move, and what lands beside them.
+// co-op every screen has the same hare by the same log. One player's game says where each walker and swimmer really is
+// (the lowest id that has it, every two seconds; the others ease over), a fright is told at once and so is a kill. All of
+// them share one sense: how near, how fast you move, and what lands beside them. Otters, birds, owls, bats: wild.js.
 import * as THREE from 'three';
 import { Parts, Shape, V3, col, frameMatrix, partMatrix, headingOf, turnToward, smooth } from './fauna-kit.js';
-import { body, bird, done, MOOSE, mooseModels, loonModels, beaverModels, gullModels, eagleModels, ravenModels } from './fauna-models.js';
+import { bird, body, done, MOOSE, mooseModels, loonModels, beaverModels, gullModels, eagleModels, ravenModels, fishModel } from './fauna-models.js';
 import { itemDef, defineItem } from './items.js';
 import { hold } from './hold.js';
 import { segDist } from './throw.js';
+import { WILD_MODELS } from './wild-models.js';
+import { MINDS, AIR, inTheAir, idOf, clock, Fireflies, wolves } from './wild.js';
 
-const CELL = 34, NEAR = 85, MAX = 26, SLOT = 3; // m, m, animals, hours
+const CELL = 34, NEAR = 85, FAR = 170, MAX = 48, SLOT = 3; // m, m, m, animals, hours (near: how far off a kind is kept)
+const PARTS = ['body', 'head', 'leg', 'hind', 'legs', 'wingR', 'wingL', 'fish'];
 const _m = new THREE.Matrix4(), _p = new THREE.Matrix4();
 const hash = (a, b, c = 0, d = 0) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 1274126177) ^ Math.imul(d, 2246822519); h = Math.imul(h ^ (h >>> 13), 1103515245); h ^= h >>> 15; h = Math.imul(h, 2654435761); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const between = (d, a, b) => (a <= b ? d >= a && d <= b : d >= a || d <= b);
@@ -27,11 +31,26 @@ export const KINDS = {
   jay: { name: 'Canada jay', at: 'camp', w: 5, doy: [1, 366], hrs: [1, 1, 0], see: 3.5, hp: 6, kg: 0.07, r: 0.15, v: 7, fly: true, open: null, fine: 40, meat: 1, hop: 0.05 },
   hare: { name: 'snowshoe hare', at: 'wood', w: 4, doy: [1, 366], hrs: [1.4, 0.4, 0.9], see: 9, hp: 22, kg: 1.4, r: 0.2, v: 8, open: [262, 59], fine: 40, meat: 2, hop: 0.16 },
   grouse: { name: 'ruffed grouse', at: 'wood', w: 4, doy: [1, 366], hrs: [1.2, 0.8, 0], see: 4.5, hp: 16, kg: 0.6, r: 0.2, v: 10, fly: true, open: [262, 3], fine: 40, meat: 2 },
-  deer: { name: 'white-tailed deer', at: 'wood', w: 2.2, doy: [1, 366], hrs: [1.6, 0.25, 0.7], see: 24, hp: 190, kg: 60, r: 0.55, v: 9, open: [262, 365], fine: 120, meat: 6, hop: 0.35, big: true },
+  deer: { near: 140, name: 'white-tailed deer', at: 'wood', w: 2.2, doy: [1, 366], hrs: [1.6, 0.25, 0.7], see: 24, hp: 190, kg: 60, r: 0.55, v: 9, open: [262, 365], fine: 120, meat: 6, hop: 0.35, big: true },
   fox: { name: 'red fox', at: 'wood', w: 0.9, doy: [1, 366], hrs: [1.5, 0.3, 1], see: 17, hp: 60, kg: 4.5, r: 0.25, v: 8, open: [290, 75], fine: 60, meat: 2, hop: 0.05 },
-  heron: { name: 'great blue heron', at: 'shore', w: 1.6, doy: [98, 295], hrs: [1.3, 0.8, 0.1], see: 18, hp: 30, kg: 2.4, r: 0.3, v: 8, fly: true, open: null, fine: 100, meat: 2, still: true },
+  heron: { near: 165, name: 'great blue heron', at: 'shore', w: 1.6, doy: [98, 295], hrs: [1.3, 0.8, 0.1], see: 18, hp: 30, kg: 2.4, r: 0.3, v: 8, fly: true, open: null, fine: 100, meat: 2, still: true },
   turtle: { name: 'painted turtle', at: 'log', w: 2.2, doy: [130, 262], hrs: [0.2, 1.3, 0], see: 7, hp: 45, kg: 0.5, r: 0.13, v: 0.7, plop: true, open: null, fine: 40, meat: 1, still: true },
-  duck: { name: 'mallard', at: 'water', w: 3, doy: [98, 310], hrs: [1.2, 0.9, 0.3], see: 16, hp: 18, kg: 1.1, r: 0.22, v: 11, fly: true, swim: true, open: [269, 328], fine: 60, meat: 2 },
+  duck: { near: 165, name: 'mallard', at: 'water', w: 3, doy: [98, 310], hrs: [1.2, 0.9, 0.3], see: 16, hp: 18, kg: 1.1, r: 0.22, v: 11, fly: true, swim: true, open: [269, 328], fine: 60, meat: 2 },
+  otter: { name: 'river otter', at: 'shore', w: 1.5, doy: [95, 325], hrs: [1.4, 0.9, 0.4], see: 13, hp: 70, kg: 8, r: 0.3, v: 5, near: 150, max: 6, float: 0.145, many: [1, 3], open: null, fine: 150, meat: 3 },
+  mink: { name: 'mink', at: 'shore', w: 1, doy: [1, 366], hrs: [1.3, 0.6, 1], see: 9, hp: 20, kg: 0.9, r: 0.14, v: 5, float: 0.075, open: [325, 75], fine: 40, meat: 1, hop: 0.06 },
+  marten: { name: 'pine marten', at: 'wood', w: 0.9, doy: [1, 366], hrs: [1.3, 0.5, 1], see: 11, hp: 22, kg: 0.9, r: 0.17, v: 6, tree: true, open: [325, 350], fine: 60, meat: 1, hop: 0.09 },
+  frog: { name: 'green frog', at: 'shore', w: 3.4, doy: [120, 275], hrs: [1.2, 0.9, 1.4], see: 2.6, hp: 4, kg: 0.05, r: 0.07, v: 2, max: 14, many: [1, 3], still: true, near: 45, open: true, meat: 1 },
+  merganser: { name: 'common merganser', at: 'water', w: 2.6, doy: [98, 315], hrs: [1.2, 1, 0], see: 15, hp: 18, kg: 1.2, r: 0.24, v: 11, fly: true, swim: true, near: 170, open: [269, 328], fine: 60, meat: 2 },
+  mergling: { name: 'merganser duckling', w: 0, doy: [1, 0], see: 0, hp: 5, kg: 0.15, r: 0.09, v: 3, swim: true, near: 170, max: 20, open: null, fine: 80, meat: 1 },
+  woodpecker: { name: 'pileated woodpecker', at: 'wood', w: 2, doy: [1, 366], hrs: [1, 1, 0], see: 9, hp: 10, kg: 0.3, r: 0.18, v: 8, near: 110, tall: true, open: null, fine: 60, meat: 1 },
+  chickadee: { name: 'chickadee', at: 'wood', w: 3.4, doy: [1, 366], hrs: [1, 1, 0], see: 2.2, hp: 2, kg: 0.012, r: 0.08, v: 6, near: 45, max: 16, many: [2, 4], tall: true, open: null, fine: 40, meat: 1 },
+  warbler: { name: 'yellow warbler', at: 'shore', w: 3, doy: [130, 245], hrs: [1.3, 1, 0], see: 3, hp: 2, kg: 0.01, r: 0.08, v: 6, near: 50, max: 10, many: [1, 2], tall: true, open: null, fine: 40, meat: 1 },
+  owl: { name: 'barred owl', at: 'wood', w: 2.2, doy: [1, 366], hrs: [0.5, 0.03, 1.5], see: 7, hp: 16, kg: 0.8, r: 0.24, v: 7, near: 90, tall: true, open: null, fine: 100, meat: 1 },
+  wolf: { name: 'gray wolf', at: 'wood', w: 0.14, doy: [1, 366], hrs: [1.2, 0.05, 1.3], see: 48, hp: 260, kg: 38, r: 0.45, v: 9, near: 130, open: null, fine: 500, meat: 5, hop: 0.12, big: true },
+  // in the air, by the clock (wild.js AIR says where)
+  osprey: { name: 'osprey', w: 0, doy: [1, 0], see: 0, hp: 25, kg: 1.6, r: 0.4, v: 9, near: 330, max: 4, air: true, open: null, fine: 200, meat: 1 },
+  swallow: { name: 'tree swallow', w: 0, doy: [1, 0], see: 0, hp: 2, kg: 0.02, r: 0.12, v: 9, near: 125, max: 26, air: true, beat: 5, open: null, fine: 40, meat: 1 },
+  bat: { name: 'little brown bat', w: 0, doy: [1, 0], see: 0, hp: 2, kg: 0.01, r: 0.12, v: 7, near: 70, max: 20, air: true, beat: 9, open: null, fine: 60, meat: 1 },
   // the ones that were here before (loons.js, fauna.js, fauna-birds.js): only their body once killed
   loon: { name: 'common loon', hp: 45, kg: 4, r: 0.35, open: null, fine: 200, meat: 2, old: true },
   beaver: { name: 'beaver', hp: 110, kg: 18, r: 0.4, open: [304, 135], fine: 60, meat: 4, big: true, old: true },
@@ -42,53 +61,25 @@ export const KINDS = {
 };
 export const inSeason = (kind, doy) => { const o = (KINDS[kind] || {}).open; return o === true || (Array.isArray(o) && between(doy, o[0], o[1])); };
 const cap = (s) => s[0].toUpperCase() + s.slice(1), an = (s) => `${/^[aeiou]/.test(s) ? 'an' : 'a'} ${s}`;
-for (const [k, d] of Object.entries(KINDS)) if (!d.big) defineItem({ id: `game:${k}`, name: cap(d.name), kind: 'gear', w: d.kg > 1 ? 2 : 1, h: 2, kg: d.kg, icon: 'fish', model: 'game', tint: { squirrel: 0x9a5a32, chipmunk: 0x9a6a42, jay: 0x8a9098, hare: 0x8a7458, grouse: 0x7a6248, fox: 0xb8602a, heron: 0x7c8a98, turtle: 0x38402c, duck: 0x6a5c48, loon: 0x22262a, gull: 0xc8ccd0, eagle: 0x3a2c20, raven: 0x15171a }[k], identity: 'Fresh game' });
+for (const [k, d] of Object.entries(KINDS)) if (!d.big) defineItem({ id: `game:${k}`, name: cap(d.name), kind: 'gear', w: d.kg > 1 ? 2 : 1, h: 2, kg: d.kg, icon: 'fish', model: 'game', tint: { squirrel: 0x9a5a32, chipmunk: 0x9a6a42, jay: 0x8a9098, hare: 0x8a7458, grouse: 0x7a6248, fox: 0xb8602a, heron: 0x7c8a98, turtle: 0x38402c, duck: 0x6a5c48, loon: 0x22262a, gull: 0xc8ccd0, eagle: 0x3a2c20, raven: 0x15171a, otter: 0x4e3626, mink: 0x2c1c14, marten: 0x6d4527, frog: 0x5d8a34, merganser: 0x8b9299, mergling: 0x5a4a3c, woodpecker: 0x1e1e22, chickadee: 0x7d8288, warbler: 0xf2cf35, owl: 0x5f4b3a, osprey: 0x46362a, swallow: 0x27508a, bat: 0x3a2c24 }[k], identity: 'Fresh game' });
 defineItem({ id: 'fillet:game', name: 'Wild meat', short: 'Meat', kind: 'fish', w: 1, h: 2, kg: 0.4, species: 'game', fillet: true, icon: 'fillet', model: 'fillet', tint: 0x8c3a30, eat: { ...itemDef('fillet:walleye').eat }, identity: 'Dressed out · not cooked yet' });
 defineItem({ id: 'fried:game', name: 'Roast wild meat', short: 'Roast', kind: 'food', w: 2, h: 1, kg: 0.35, cooked: 'fillet:game', keep: 6, species: 'game', eat: { ...itemDef('fried:walleye').eat }, icon: 'fish', identity: 'Roasted on the grate' });
 
-// --- their shapes: a few hundred triangles each, facing +x, the ground at y = 0 -------------------------------------------
-const Z = V3(0, 0, 1), SIDE = V3(0, 0, -1), X = V3(1, 0, 0);
-function quad({ L, h, w, t, coat, belly, head, ear, tail, leg, legW, neck = 0.3, snout = 1, tailC = null, stripe = null }) {
-  const c = col(coat), bl = col(belly), s = new Shape();
-  body(s, [[-L * 0.5, h, w * 0.3, t * 0.4], [-L * 0.42, h, w * 0.85, t * 0.9], [-L * 0.15, h, w, t], [L * 0.15, h * 1.0, w * 0.9, t * 0.92], [L * 0.38, h * 1.04, w * 0.72, t * 0.8], [L * 0.5, h * 1.08, w * 0.3, t * 0.4]], 10,
-    (th, p) => { const up = Math.sin(th); const k = stripe && up > 0.35 && Math.abs(Math.abs(p.z) - w * 0.45) < w * 0.22 ? col(stripe) : c; return [k.clone().lerp(bl, smooth(-0.35, -0.8, up))]; });
-  if (tail) s.tube(tail.map(([x, y, r]) => [V3(-L * 0.46 + x, h + y, 0), r, r]), Z, 7, (th, p, f) => [tailC ? c.clone().lerp(col(tailC), smooth(0.6, 0.9, f)) : c], { capStart: true, capEnd: true });
-  const H = new Shape(), n = neck;
-  H.tube([[V3(-0.04 * L, -0.06 * L, 0), w * 0.75, t * 0.7], [V3(n * 0.55, n * 0.75, 0), w * 0.5, t * 0.48], [V3(n * 0.8, n * 1.0, 0), head * 0.55, head * 0.6]], SIDE, 8, () => [c], { capStart: true });
-  H.tube([[V3(n * 0.65, n * 1.05, 0), head * 0.42, head * 0.5], [V3(n * 0.8 + head * 0.35, n * 1.05, 0), head * 0.52, head * 0.56], [V3(n * 0.8 + head * 0.9, n * 1.05 - head * 0.15, 0), head * 0.34, head * 0.34], [V3(n * 0.8 + head * (0.9 + 0.65 * snout), n * 1.05 - head * 0.32, 0), head * 0.17, head * 0.17]], SIDE, 8, (th, p, f) => [c.clone().lerp(bl, Math.sin(th) < -0.4 && f > 0.4 ? 0.7 : 0)], { capStart: true, tipEnd: V3(n * 0.8 + head * (1.0 + 0.75 * snout), n * 1.05 - head * 0.36, 0) });
-  for (const g of [1, -1]) {
-    H.tube([[V3(n * 0.8 + head * 0.15, n * 1.05 + head * 0.4, g * head * 0.3), ear * 0.2, ear * 0.1], [V3(n * 0.8, n * 1.05 + head * 0.4 + ear * 0.6, g * (head * 0.3 + ear * 0.12)), ear * 0.24, ear * 0.08]], X, 5, () => [c], { capStart: true, tipEnd: V3(n * 0.8 - ear * 0.1, n * 1.05 + head * 0.4 + ear, g * (head * 0.3 + ear * 0.15)) });
-    H.bead(V3(n * 0.8 + head * 0.62, n * 1.05 + head * 0.16, g * head * 0.45), head * 0.09, col(0x0b0908));
-  }
-  H.bead(V3(n * 0.8 + head * (1.0 + 0.75 * snout), n * 1.05 - head * 0.33, 0), head * 0.09, col(0x17110e));
-  const l = new Shape(); l.tube([[V3(0, 0.02 * leg, 0), legW * 1.9, legW * 1.7], [V3(0.02 * leg, -leg * 0.45, 0), legW * 1.05, legW], [V3(0, -leg * 0.95, 0), legW * 0.85, legW * 0.85]], SIDE, 6, () => [c], { capStart: true, tipEnd: V3(legW * 0.8, -leg, 0) });
-  const R = Math.max(0.03, L * 0.25);
-  return { body: done(s, { reach: R }), head: done(H, { reach: R * 0.6 }), leg: done(l, { reach: R * 0.4 }), neckAt: [L * 0.4, h * 1.04], legs: [[L * 0.3, leg, w * 0.5], [L * 0.3, leg, -w * 0.5], [-L * 0.33, leg, w * 0.55], [-L * 0.33, leg, -w * 0.55]], hip: leg };
-}
+// --- their shapes (the rest of them in wild-models.js), facing +x, the ground at y = 0 -------------------------------------------
+const Z = V3(0, 0, 1), SIDE = V3(0, 0, -1);
 const feather = (o) => { const m = bird(o); m.hip = (o.legs || {}).len || 0; return m; };
 const MODELS = {
-  squirrel: () => quad({ L: 0.2, h: 0.075, w: 0.034, t: 0.038, coat: 0x9a4f28, belly: 0xe6d9c4, head: 0.045, ear: 0.024, leg: 0.05, legW: 0.007, neck: 0.03, tail: [[0, 0, 0.012], [-0.05, 0.06, 0.03], [-0.045, 0.13, 0.034], [-0.09, 0.17, 0.014]] }),
-  chipmunk: () => quad({ L: 0.13, h: 0.045, w: 0.024, t: 0.026, coat: 0x9a6236, belly: 0xe8dcc6, stripe: 0x2c2018, head: 0.033, ear: 0.014, leg: 0.03, legW: 0.005, neck: 0.02, tail: [[0, 0, 0.007], [-0.05, 0.02, 0.012], [-0.09, 0.05, 0.005]] }),
-  hare: () => quad({ L: 0.31, h: 0.12, w: 0.085, t: 0.105, coat: 0x7d6549, belly: 0xd8cdb8, head: 0.08, ear: 0.14, leg: 0.065, legW: 0.017, neck: 0.035, snout: 0.3, tail: [[0, 0, 0.03], [-0.03, 0.02, 0.022]] }),
-  harewhite: () => quad({ L: 0.31, h: 0.12, w: 0.085, t: 0.105, coat: 0xeeeeea, belly: 0xf6f6f4, head: 0.08, ear: 0.14, leg: 0.065, legW: 0.017, neck: 0.035, snout: 0.3, tail: [[0, 0, 0.03], [-0.03, 0.02, 0.022]] }),
-  fox: () => quad({ L: 0.62, h: 0.34, w: 0.085, t: 0.1, coat: 0xb5571f, belly: 0xe9e0d2, head: 0.1, ear: 0.085, leg: 0.3, legW: 0.017, neck: 0.12, tail: [[0, 0, 0.03], [-0.12, -0.06, 0.06], [-0.27, -0.13, 0.06], [-0.38, -0.16, 0.02]], tailC: 0xf0ebe2 }),
-  deer: () => quad({ L: 1.25, h: 0.86, w: 0.18, t: 0.22, coat: 0x8f6238, belly: 0xe2d5bf, head: 0.16, ear: 0.17, leg: 0.8, legW: 0.028, neck: 0.42, tail: [[0, 0.05, 0.05], [-0.1, -0.08, 0.05], [-0.12, -0.2, 0.02]], tailC: 0xf4f0e8 }),
+  ...WILD_MODELS,
   jay: () => feather({ legs: { len: 0.05, apart: 0.014, thick: 0.003, colour: 0x1c1c1e, toe: 0.02 }, rows: [[-0.08, 0, 0.018, 0.016], [-0.03, 0.004, 0.036, 0.036], [0.03, 0.012, 0.04, 0.042], [0.07, 0.034, 0.03, 0.031], [0.1, 0.044, 0.028, 0.03], [0.122, 0.042, 0.017, 0.02]], colourAt: (x, up) => col(x > 0.085 ? 0xeceae4 : up > 0.1 ? 0x6e747c : 0xb6b6b2), bill: { rows: [[0.118, 0.04, 0.008, 0.009], [0.13, 0.037, 0.005, 0.006]], tip: V3(0.142, 0.033, 0) }, billColour: col(0x18181a), tail: [[-0.06, 0, 0.018, 0.007], [-0.16, -0.012, 0.024, 0.005]], tailColour: col(0x5a6068), wingRows: [[0.012, 0.045, 0.1, 0.01], [0.1, 0.04, 0.1, 0.008], [0.17, 0.01, 0.06, 0.005]], wingOpts: { top: col(0x5c626a), under: col(0x9a9c9c), tip: V3(-0.04, 0, 0.21) } }),
   grouse: () => feather({ legs: { len: 0.07, apart: 0.025, thick: 0.006, colour: 0x8a7a62, toe: 0.035 }, rows: [[-0.14, 0, 0.035, 0.03], [-0.07, 0.004, 0.075, 0.075], [0.03, 0.02, 0.08, 0.085], [0.1, 0.07, 0.045, 0.055], [0.145, 0.11, 0.034, 0.038], [0.175, 0.112, 0.024, 0.026]], colourAt: (x, up) => col(up > 0 ? (Math.abs(Math.sin(x * 90)) > 0.55 ? 0x5e432b : 0x8a6a48) : 0xb8a482), bill: { rows: [[0.17, 0.108, 0.01, 0.012], [0.186, 0.104, 0.006, 0.008]], tip: V3(0.198, 0.096, 0) }, billColour: col(0x3a3026), tail: [[-0.11, 0.0, 0.035, 0.012], [-0.2, 0.0, 0.07, 0.008], [-0.25, -0.004, 0.075, 0.006]], tailColour: col(0x7a5636), wingRows: [[0.03, 0.08, 0.17, 0.018], [0.16, 0.08, 0.17, 0.014], [0.25, 0.04, 0.12, 0.009]], wingOpts: { top: col(0x74553a), under: col(0xb09a7a), tip: V3(-0.03, 0, 0.3) } }),
   duck: () => feather({ rows: [[-0.2, 0.03, 0.03, 0.02], [-0.12, 0.02, 0.08, 0.06], [0.0, 0.015, 0.1, 0.075], [0.1, 0.03, 0.08, 0.07], [0.15, 0.09, 0.042, 0.055], [0.18, 0.14, 0.038, 0.04], [0.22, 0.142, 0.026, 0.028]], colourAt: (x, up) => col(x > 0.145 ? 0x1f5a40 : x > 0.125 ? 0xeceae4 : x > 0.06 ? 0x5e3524 : up > 0.2 ? 0x8a8478 : 0xb0aca2), bill: { rows: [[0.21, 0.138, 0.02, 0.013], [0.25, 0.128, 0.02, 0.008]], tip: V3(0.275, 0.124, 0) }, billColour: col(0xc9a83a), tail: [[-0.16, 0.03, 0.04, 0.012], [-0.25, 0.05, 0.03, 0.008]], tailColour: col(0xe4e2dc), wingRows: [[0.05, 0.08, 0.16, 0.018], [0.22, 0.08, 0.14, 0.014], [0.36, 0.03, 0.08, 0.008]], wingOpts: { top: col(0x7e766a), under: col(0xd8d6ce), tip: V3(-0.05, 0, 0.45) } }),
   heron: () => {
-    const g = 0x6f7f8e, m = feather({ legs: { len: 0.55, apart: 0.035, thick: 0.009, colour: 0x5a5140, toe: 0.09 }, rows: [[-0.25, -0.03, 0.03, 0.03], [-0.14, 0, 0.08, 0.08], [0.02, 0.05, 0.095, 0.1], [0.14, 0.12, 0.06, 0.075], [0.18, 0.18, 0.03, 0.04]], colourAt: (x, up) => col(up > -0.3 ? g : 0xaab0b4), bill: { rows: [[0.17, 0.17, 0.01, 0.01], [0.175, 0.17, 0.008, 0.008]], tip: V3(0.18, 0.17, 0) }, billColour: col(g), tail: [[-0.2, -0.02, 0.05, 0.015], [-0.34, -0.06, 0.05, 0.01]], tailColour: col(0x5a6876), wingRows: [[0.04, 0.12, 0.32, 0.024], [0.4, 0.14, 0.32, 0.018], [0.75, 0.06, 0.2, 0.012]], wingOpts: { top: col(g), under: col(0x8a949c), tipTop: col(0x25292e), tipFrom: 0.5, tip: V3(-0.1, 0, 0.92) } });
+    const g = 0x6f8499, m = feather({ legs: { len: 0.55, apart: 0.035, thick: 0.009, colour: 0x5a5140, toe: 0.09 }, rows: [[-0.25, -0.03, 0.03, 0.03], [-0.14, 0, 0.08, 0.08], [0.02, 0.05, 0.095, 0.1], [0.14, 0.12, 0.06, 0.075], [0.18, 0.18, 0.03, 0.04]], colourAt: (x, up) => col(up > -0.3 ? g : 0xaab0b4), bill: { rows: [[0.17, 0.17, 0.01, 0.01], [0.175, 0.17, 0.008, 0.008]], tip: V3(0.18, 0.17, 0) }, billColour: col(g), tail: [[-0.2, -0.02, 0.05, 0.015], [-0.34, -0.06, 0.05, 0.01]], tailColour: col(0x5a6876), wingRows: [[0.04, 0.12, 0.32, 0.024], [0.4, 0.14, 0.32, 0.018], [0.75, 0.06, 0.2, 0.012]], wingOpts: { top: col(g), under: col(0x8a949c), tipTop: col(0x364454), tipFrom: 0.5, tip: V3(-0.1, 0, 0.92) } });
     const n = new Shape(), nc = col(0x9a9ea2); // the S of the neck, the white head with its black plume, the dagger bill
     n.tube([[V3(0.15, 0.14, 0), 0.04, 0.05], [V3(0.22, 0.24, 0), 0.026, 0.032], [V3(0.17, 0.36, 0), 0.02, 0.026], [V3(0.19, 0.48, 0), 0.02, 0.024], [V3(0.24, 0.53, 0), 0.028, 0.032]], Z, 7, () => [nc], { capStart: true, capEnd: true });
-    n.tube([[V3(0.2, 0.53, 0), 0.02, 0.02], [V3(0.25, 0.535, 0), 0.028, 0.03], [V3(0.31, 0.53, 0), 0.016, 0.018]], SIDE, 7, (th) => [col(Math.sin(th) > 0.35 ? 0x1c1e22 : 0xeeece6)], { tipStart: V3(0.1, 0.51, 0), tipEnd: V3(0.45, 0.505, 0) });
+    n.tube([[V3(0.2, 0.53, 0), 0.02, 0.02], [V3(0.25, 0.535, 0), 0.028, 0.03], [V3(0.31, 0.53, 0), 0.016, 0.018]], SIDE, 7, (th) => [col(Math.sin(th) > 0.35 ? 0x1c1e22 : 0xeeece6)], { tipStart: V3(0.1, 0.51, 0), tipEnd: V3(0.33, 0.525, 0) });
+    n.tube([[V3(0.3, 0.53, 0), 0.014, 0.015], [V3(0.36, 0.522, 0), 0.01, 0.01]], SIDE, 7, () => [col(0xe0a030)], { capStart: true, tipEnd: V3(0.47, 0.505, 0) });
     m.head = done(n, { reach: 0.05 }); m.neckAt = [0, 0]; return m;
-  },
-  turtle: () => {
-    const s = new Shape();
-    body(s, [[-0.09, 0.035, 0.03, 0.012], [-0.06, 0.042, 0.06, 0.03], [0, 0.045, 0.07, 0.038], [0.06, 0.042, 0.055, 0.028], [0.085, 0.036, 0.025, 0.012]], 12, (th) => [col(Math.sin(th) < -0.2 ? 0xc8a83c : Math.abs(Math.sin(th)) < 0.2 ? 0xa03a24 : 0x2c3426)]);
-    s.tube([[V3(0.075, 0.038, 0), 0.014, 0.013], [V3(0.11, 0.055, 0), 0.015, 0.014]], SIDE, 6, (th) => [col(Math.sin(th * 3) > 0.4 ? 0xd2b83c : 0x2a3226)], { tipEnd: V3(0.13, 0.055, 0) });
-    for (const [x, z] of [[0.05, 0.06], [0.05, -0.06], [-0.05, 0.055], [-0.05, -0.055]]) s.tube([[V3(x, 0.03, z), 0.014, 0.01], [V3(x * 1.4, 0.008, z * 1.45), 0.012, 0.007]], X, 5, () => [col(0x2a3226)], { capStart: true, capEnd: true });
-    return { body: done(s, { reach: 0.05 }), hip: 0 };
   },
 };
 // a dead one, in one piece: its parts put together, lying on its side
@@ -96,7 +87,7 @@ function whole(kind) {
   const list = [], add = (g, m = null) => { const c = g.clone(); if (m) c.applyMatrix4(m); list.push(c); }, T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
   if (KINDS[kind].old) {
     if (kind === 'moose') { const m = mooseModels(); add(m.body); add(m.cow, T(MOOSE.neck[0], MOOSE.neck[1], 0)); for (const l of MOOSE.legs) add(m.leg, T(...l)); } else if (kind === 'loon') { const m = loonModels(); add(m.body); add(m.head, T(0.27, 0, 0)); } else if (kind === 'beaver') { const m = beaverModels(); add(m.body); add(m.tail, T(-0.33, -0.1, 0)); } else add({ gull: gullModels, eagle: eagleModels, raven: ravenModels }[kind]().body);
-  } else { const m = MODELS[kind](); add(m.body, m.hip && !m.leg ? T(0, m.hip, 0) : null); if (m.head) add(m.head, m.leg ? T(m.neckAt[0], m.neckAt[1], 0) : T(0, m.hip, 0)); if (m.leg) for (const l of m.legs) add(m.leg, T(l[0], l[1], l[2])); if (m.legs && !m.leg) add(m.legs, T(0, m.hip, 0)); }
+  } else { const m = MODELS[kind](); add(m.body, m.hip && !m.leg ? T(0, m.hip, 0) : null); if (m.head) add(m.head, m.leg || m.upright ? T(m.neckAt[0], m.neckAt[1], 0) : T(0, m.hip, 0)); if (m.leg) m.legs.forEach((l, i) => add(i > 1 && m.hind ? m.hind : m.leg, T(l[0], l[1], l[2]))); if (m.legs && !m.leg && !m.upright) add(m.legs, T(0, m.hip, 0)); }
   const g = new THREE.BufferGeometry(); let nV = 0, nI = 0; for (const q of list) { nV += q.attributes.position.count; nI += q.index.count; }
   for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['aPat', 4]]) { const A = new Float32Array(nV * n); let o = 0; for (const q of list) { A.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(A, n)); }
   const I = new Uint32Array(nI); let o = 0, base = 0; for (const q of list) { for (const i of q.index.array) I[o++] = i + base; base += q.attributes.position.count; } g.setIndex(new THREE.BufferAttribute(I, 1));
@@ -108,7 +99,7 @@ function whole(kind) {
 export class Critters {
   constructor(d) {
     Object.assign(this, d); // scene world tiles player fauna loons audio hud day inventory pointer coop people outfitter profile throwing
-    this.cells = new Map(); this.list = []; this.gone = new Set(); this.pools = {}; this.deadPools = {}; this.dead = []; this.scanT = 0; this.slot = null; this.n = 1; this.stat = { kills: 0, fines: 0, paid: 0 }; this.lawT = 0;
+    this.cells = new Map(); this.list = []; this.gone = new Set(); this.pools = {}; this.deadPools = {}; this.dead = []; this.scanT = 0; this.slot = null; this.n = 1; this.stat = { kills: 0, fines: 0, paid: 0 }; this.lawT = 0; this.air = new Map(); this.moved = new Map(); this.bushes = new Map(); this.tellT = 2; this.flies = new Fireflies(this.scene); this.sky = { wolf: 0, howl: null };
     this.siteCell = new Map(); for (const c of this.world.campsites || []) { const k = `${Math.floor(c.x / 64)},${Math.floor(c.z / 64)}`; let l = this.siteCell.get(k); if (!l) this.siteCell.set(k, l = []); l.push(c); }
     const T = this.throwing;
     T.hitters.push((b, x0, y0, z0, x1, y1, z1, E) => T.hitFriend(b, x0, y0, z0, x1, y1, z1, E) || this.hitPerson(b, x0, y0, z0, x1, y1, z1) || this.hitAnimal(b, x0, y0, z0, x1, y1, z1, E));
@@ -116,15 +107,19 @@ export class Critters {
     T.onUse = () => this.dressHeld();
     this.pointer.register((ray, near) => this.targets(near));
     const c = this.coop;
+    // what is about, for the camera and whatever keeps count (fauna.js subjects)
+    const F = this.fauna, was = F.subjects.bind(F); F.subjects = () => { const o = was(); for (const a of this.list) if (!a.hide) o.push({ kind: a.kind, state: a.state, x: a.x, y: (a.y || 0) + a.d.r, z: a.z, label: an(a.d.name), reach: Math.max(12, Math.min(120, a.d.r * 110)) }); return o; };
     if (c) {
       c.on('kill', (m) => { if (!KINDS[m.kind] || ![m.x, m.z].every(Number.isFinite)) return; this.gone.add(m.id); this.list = this.list.filter((q) => q.id !== m.id); if (!this.dead.some((q) => q.id === m.id)) this.addDead({ id: String(m.id), kind: m.kind, x: m.x, z: m.z, heading: +m.h || 0, poached: !!m.p }); });
+      c.on('shy', (m) => { if (![m.x, m.z, m.fx, m.fz].every(Number.isFinite)) return; const a = this.list.find((q) => q.id === m.id); if (!a) { this.moved.set(m.id, { x: m.x, z: m.z, fled: true }); return; } a.fix = { x: m.x - a.x, z: m.z - a.z }; this.flee(a, m.fx, m.fz, false); });
+      c.on('anim', (m) => { if (!Array.isArray(m.l)) return; const now = clock(), first = m.from < c.id; for (const [id, x, z] of m.l) { if (!Number.isFinite(x) || !Number.isFinite(z)) continue; const a = this.list.find((q) => q.id === id); if (!a) { this.moved.set(id, { x, z }); continue; } if (!first) continue; a.theirs = now; a.fix = { x: x - a.x, z: z - a.z }; } if (this.moved.size > 300) this.moved.clear(); });
       c.on('carc', (m) => { this.dead = this.dead.filter((q) => q.id !== m.id); });
     }
   }
   pool(kind) {
     let P = this.pools[kind]; if (P) return P;
-    const m = MODELS[kind](), n = 8, mats = this.fauna.materials.solid, mk = (g, q, name) => new Parts(this.scene, g, mats, q, { shadow: true, reflect: kind === 'duck' || kind === 'heron', name: `${kind} ${name}` });
-    P = this.pools[kind] = { m, body: mk(m.body, n, 'body') }; if (m.head) P.head = mk(m.head, n, 'head'); if (m.leg) P.leg = mk(m.leg, n * 4, 'leg'); if (m.legs && !m.leg) P.legs = mk(m.legs, n, 'legs'); if (m.wingR) { P.wingR = mk(m.wingR, n, 'wing'); P.wingL = mk(m.wingL, n, 'wing'); }
+    const m = MODELS[kind](), D = KINDS[kind.replace('white', '')], n = D.max || 8, mats = this.fauna.materials.solid, mk = (g, q, name) => new Parts(this.scene, g, mats, q, { shadow: !D.air, reflect: !!(D.swim || D.air || D.float || kind === 'heron'), name: `${kind} ${name}` });
+    P = this.pools[kind] = { m, body: mk(m.body, n, 'body') }; if (m.head) P.head = mk(m.head, n, 'head'); if (m.leg) P.leg = mk(m.leg, m.hind ? n * 2 : n * 4, 'leg'); if (m.hind) P.hind = mk(m.hind, n * 2, 'hind leg'); if (kind === 'otter' || kind === 'osprey') P.fish = mk(fishModel(), n, 'catch'); if (m.legs && !m.leg) P.legs = mk(m.legs, n, 'legs'); if (m.wingR) { P.wingR = mk(m.wingR, n, 'wing'); P.wingL = mk(m.wingL, n, 'wing'); }
     return P;
   }
   sitesNear(x, z, r) { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const c of this.siteCell.get(`${Math.floor(x / 64) + i},${Math.floor(z / 64) + j}`) || []) if (Math.hypot(c.x - x, c.z - z) < r) return true; return false; }
@@ -135,45 +130,57 @@ export class Critters {
     for (let k = 0; k < 3; k++) {
       const x = (ci + hash(ci, cj, k, slot)) * CELL, z = (cj + hash(ci, cj, k + 10, slot)) * CELL;
       if (!w.isReady(x, z)) return null;
-      const s = w.shoreAt(x, z), at = s < -40 ? null : s < -4 ? 'water' : s < 3 ? 'shore' : this.sitesNear(x, z, 26) ? 'camp' : 'wood';
-      if (!at || hash(ci, cj, k + 20, slot) > (at === 'camp' ? 0.9 : at === 'water' ? 0.12 : 0.42)) continue;
+      const s = w.shoreAt(x, z), at = s < -140 ? null : s < -4 ? 'water' : s < 3 ? 'shore' : this.sitesNear(x, z, 26) ? 'camp' : 'wood';
+      if (!at || hash(ci, cj, k + 20, slot) > (at === 'camp' ? 0.9 : at === 'water' ? (s < -40 ? 0.05 : 0.17) : at === 'shore' ? 0.62 : 0.44)) continue;
       let sum = 0; const L = [];
-      for (const [kind, d] of Object.entries(KINDS)) { if (d.old || !(d.at === at || (at === 'camp' && kind === 'squirrel') || (at === 'shore' && d.at === 'log')) || !between(doy, d.doy[0], d.doy[1])) continue; const q = d.w * d.hrs[H]; if (q > 0) { sum += q; L.push([kind, q]); } }
+      for (const [kind, d] of Object.entries(KINDS)) { if (d.old || !(d.at === at || (at === 'camp' && (kind === 'squirrel' || kind === 'chickadee')) || (at === 'shore' && kind === 'chickadee') || (at === 'shore' && d.at === 'log')) || !between(doy, d.doy[0], d.doy[1])) continue; const q = d.w * d.hrs[H]; if (q > 0) { sum += q; L.push([kind, q]); } }
       let r = hash(ci, cj, k + 30, slot) * sum, kind = null; for (const [q, v] of L) { r -= v; if (r <= 0) { kind = q; break; } }
       if (!kind) continue;
-      const many = kind === 'duck' ? 2 + Math.floor(hash(ci, cj, k + 40, slot) * 2) : 1;
+      const u = hash(ci, cj, k + 40, slot), M = KINDS[kind].many, many = kind === 'duck' ? 2 + Math.floor(u * 2) : M ? M[0] + Math.floor(u * (M[1] - M[0] + 1)) : 1, young = kind === 'merganser' && doy > 158 && doy < 245 ? 4 + Math.floor(u * 5) : 0;
       for (let i = 0; i < many; i++) out.push({ id: `${ci}:${cj}:${slot}:${k}:${i}`, kind, x: x + i * 1.3, z: z + (i % 2) * 1.1 });
+      for (let i = 1; i <= young; i++) out.push({ id: `${ci}:${cj}:${slot}:${k}:y${i}`, kind: 'mergling', x: x - i * 0.4, z, lead: `${ci}:${cj}:${slot}:${k}:0`, i });
     }
     return out;
   }
   scan() {
     const p = this.player, doy = this.day.doy, h = this.day.hours, L = this.fauna.light, H = Math.max(L.dawn, L.dusk) > 0.3 ? 0 : L.night > 0.5 ? 2 : 1, slot = doy * 8 + Math.floor(h / SLOT);
     if (slot !== this.slot) { this.slot = slot; this.cells.clear(); }
-    const want = [], n = Math.ceil(NEAR / CELL), ci = Math.floor(p.x / CELL), cj = Math.floor(p.z / CELL);
+    if (this.sx !== undefined && Math.hypot(p.x - this.sx, p.z - this.sz) > 45) this.warm = false; this.sx = p.x; this.sz = p.z; // (set down somewhere else: they are simply there)
+    const nearOf = (k) => KINDS[k].near || NEAR, view = this.fauna.view, want = [], n = Math.ceil(FAR / CELL), ci = Math.floor(p.x / CELL), cj = Math.floor(p.z / CELL);
     for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
       const key = `${i},${j}`; let c = this.cells.get(key);
       if (c === undefined) { c = this.cellOf(i, j, slot, doy, H); if (c) this.cells.set(key, c); }
-      for (const q of c || []) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < NEAR && !this.gone.has(q.id)) want.push([d, q]); }
+      for (const q of c || []) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < nearOf(q.kind) && !this.gone.has(q.id)) want.push([d / nearOf(q.kind), q, d]); }
     }
-    this.list = this.list.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < NEAR * 1.5);
+    for (const q of inTheAir(this, p.x, p.z, doy)) if (!this.gone.has(q.id)) want.push([Math.hypot(q.x - p.x, q.z - p.z) / nearOf(q.kind), q, 1e3]);
+    this.list = this.list.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < nearOf(q.kind) * (q.d.air ? 1.25 : 1.5) && !(q.d.air && !(AIR[q.kind].when(this.fauna.light) > 0.2)));
     want.sort((a, b) => a[0] - b[0]);
-    for (const [d, q] of want) { if (this.list.length >= MAX) break; if (d < 12 && this.warm) continue; if (this.list.some((r) => r.id === q.id)) continue; this.add(q); }
+    const have = new Set(this.list.map((q) => q.id)), clear = (q, d) => { if (!this.warm || d > 900) return true; const k = nearOf(q.kind), f = ((q.x - p.x) * view.x + (q.z - p.z) * view.z) / (d || 1); return d > k * 0.72 || (d > 12 && f < 0.35); }; // nothing appears under your eyes
+    for (const [, q, d] of want) { if (this.list.length >= MAX) break; if (have.has(q.id) || !clear(q, d)) continue; this.add(q); }
     this.warm = true;
   }
-  add({ id, kind, x, z }) {
-    const d = KINDS[kind], a = { id, kind, d, x, z, y: 0, hx: x, hz: z, heading: Math.random() * 6.28, state: 'idle', t: 0, hold: 1 + Math.random() * 4, hp: d.hp, phase: 0, speed: 0, up: 0, head: 0, fold: 1, tx: x, tz: z };
+  add({ id, kind, x, z, lead = null, i = 0 }) {
+    const mv = this.moved.get(id); if (mv) { x = mv.x; z = mv.z; }
+    const d = KINDS[kind], a = { id, n: idOf(String(id)), lead, i, kind, d, x, z, y: 0, hx: x, hz: z, heading: hash(idOf(String(id)), 3) * 6.28, state: 'idle', t: 0, hold: 1 + Math.random() * 4, hp: d.hp, phase: 0, speed: 0, up: 0, head: 0, fold: 1, tx: x, tz: z };
     if (kind === 'turtle' || kind === 'heron') { // on the waterline: a log's end, a stone; in the shallows
       const w = this.world; let g = null; try { g = w.deeperDir(x, z); } catch { g = null; }
       if (!g) return null; for (let i = 0; i < 12 && w.shoreAt(a.x, a.z) > (kind === 'heron' ? -0.6 : 0.5); i++) { a.x += g.x * 0.5; a.z += g.z * 0.5; } a.heading = headingOf(g.x, g.z);
     }
+    const M = MINDS[kind]; if (M && M.place && M.place(a, this) === false) { if (this.world.isReady(x, z)) this.gone.add(id); return null; }
     this.list.push(a); return a;
   }
+  shareBrush(x, z, find) { const k = `${Math.floor(x / 6)},${Math.floor(z / 6)}`; let b = this.bushes.get(k); if (!b || clock() - b.t > 60) { b = { t: clock(), l: find() }; this.bushes.set(k, b); if (this.bushes.size > 60) this.bushes.delete(this.bushes.keys().next().value); } return b.l; }
+  stay(a) { a.speed = 0; return true; }
 
   // --- what they do -----------------------------------------------------------------------------------------------------------
-  ground(a) { const w = this.world; if (a.d.swim) return w.levelAt(a.x, a.z, 3) - 0.02; return this.tiles.groundAt(a.x, a.z); }
-  flee(a, fx, fz) {
+  ground(a) { const w = this.world; if (a.d.swim) return w.levelAt(a.x, a.z, 3) - 0.02; const g = this.tiles.groundAt(a.x, a.z); return a.d.float && w.shoreAt(a.x, a.z) < 0.6 ? Math.max(g, w.levelAt(a.x, a.z, 3) - a.d.float) : g; }
+  // told to the others: this one has taken fright, here, of somebody there
+  scared(a) { const c = this.coop, p = this.threat || this.player; if (a.told !== false && c && c.live) c.send({ t: 'shy', id: a.id, x: +a.x.toFixed(2), z: +a.z.toFixed(2), fx: +p.x.toFixed(2), fz: +p.z.toFixed(2) }); }
+  flee(a, fx, fz, tell = true) {
+    if (a.d.air) return;
+    if (MINDS[a.kind] && !(a.kind === 'merganser' && tell === 'fly')) { a.spook = { x: fx, z: fz }; a.told = tell; return; }
     if (a.state === 'flee' || a.state === 'climb' || a.state === 'fly' || a.state === 'under') return;
-    const g = Math.hypot(a.x - fx, a.z - fz) || 1; a.dx = (a.x - fx) / g; a.dz = (a.z - fz) / g; a.t = 0; a.head = 0;
+    const g = Math.hypot(a.x - fx, a.z - fz) || 1; a.dx = (a.x - fx) / g; a.dz = (a.z - fz) / g; a.t = 0; a.head = 0; a.fold = 1; a.pitch = a.sink = undefined; if (tell) { this.threat = { x: fx, z: fz }; this.scared(a); }
     if (a.d.fly) { a.state = 'fly'; a.vy = a.d.swim ? 1.4 : 2.6; a.heading = headingOf(a.dx, a.dz); if (a.kind === 'grouse') this.whirr(a); if (a.d.swim) this.fauna.splash(a.x, a.z, 0.5, 6); return; }
     a.state = 'flee'; a.tree = null;
     if (a.d.tree) { let best = 14; for (const t of this.tiles.treesNear(a.x, a.z, 10)) if (!t.shape && !t.box && t.r > 0.09 && t.r < 0.6) { const q = Math.hypot(t.x - a.x, t.z - a.z); if (q < best) { best = q; a.tree = t; } } }
@@ -188,8 +195,10 @@ export class Critters {
     a.speed = v; a.phase += dt * v / Math.max(0.12, a.d.r * 3.2); return false;
   }
   step(a, dt, v) {
-    const p = this.player, d = Math.hypot(a.x - p.x, a.z - p.z), k = a.d; a.t += dt; a.speed = 0;
-    const pace = this.pace < 0.3 ? 0.4 : this.pace < 4.5 ? 1 : 1.5, see = k.see * pace;
+    const p = a.spook || this.player, d = a.spook ? 0 : Math.hypot(a.x - p.x, a.z - p.z), k = a.d; this.threat = p; a.t += dt; a.speed = 0;
+    if (a.fix && !/^(fly|climb|flit|cling|perch|under|leap)$/.test(a.state)) { const q = Math.hypot(a.fix.x, a.fix.z) > 25 ? 1 : 1 - Math.exp(-1.2 * dt), x = a.fix.x * q, z = a.fix.z * q; a.x += x; a.z += z; a.fix.x -= x; a.fix.z -= z; }
+    const pace = this.pace < 0.3 ? 0.4 : this.pace < 4.5 ? 1 : 1.5, see = k.see * pace, M = MINDS[a.kind];
+    if (M && M.step) { const r = M.step(a, dt, this, d, a.spook ? Math.max(1, see) : see); a.spook = null; a.told = undefined; if (r !== undefined) return r; }
     if (a.state === 'idle' || a.state === 'walk' || a.state === 'alert') {
       if (d < see) { if (k.plop) { a.state = 'plop'; a.t = 0; } else this.flee(a, p.x, p.z); } else if (d < see * 1.7 && a.state !== 'alert' && pace > 0.5) { a.state = 'alert'; a.t = 0; a.hold = 2 + Math.random() * 2; if (a.kind === 'squirrel' && Math.random() < 0.5) this.scold(a); }
     }
@@ -213,15 +222,23 @@ export class Critters {
   scold(a) { const au = this.audio; if (au && au.ctx && au.enabled && this.squirrel) { const now = performance.now(); if (now - (this.scoldAt || 0) > 6000) { this.scoldAt = now; this.squirrel(au, { x: a.x, y: a.y + 0.5, z: a.z }); } } }
   whirr(a) { this.throwing.swish({ x: a.x, y: a.y + 0.3, z: a.z }, 0.2); for (let i = 1; i < 5; i++) setTimeout(() => this.throwing.swish({ x: a.x, y: a.y + 0.3 + i * 0.2, z: a.z }, 0.4), i * 70); }
   draw(a) {
-    const kind = a.kind === 'hare' && (this.day.doy < 100 || this.day.doy > 325) ? 'harewhite' : a.kind, P = this.pool(kind), m = P.m; P.used = true;
+    if (a.hide) return;
+    const kind = a.kind === 'hare' && (this.day.doy < 100 || this.day.doy > 325) ? 'harewhite' : a.kind, P = this.pool(kind), m = P.m, flying = a.fold < 0.5;
     const hop = a.d.hop && a.speed > 0.2 ? Math.abs(Math.sin(a.phase * Math.PI)) * a.d.hop * Math.min(1, a.speed / a.d.v + 0.3) : 0;
-    a.y = (a.state === 'climb' ? this.tiles.groundAt(a.tree.x, a.tree.z) : a.state === 'fly' && !a.d.swim ? (a.gy = Math.max(this.ground(a), (a.gy ?? -1e9) - 0.05)) : this.ground(a)) + a.up;
-    if (a.state === 'climb') { const vy = a.up >= a.goal ? 0.25 : 1.5; frameMatrix(_m, a.x, a.y, a.z, a.side + Math.PI, vy === 0.25 ? 1.2 : 1.5, 0); } else frameMatrix(_m, a.x, a.y + hop + (m.leg ? 0 : a.d.swim ? 0.02 : m.hip * (a.fold > 0.5 ? 1 : 0.4)), a.z, a.heading, a.state === 'fly' ? 0.12 : hop ? 0.25 * Math.cos(a.phase * Math.PI * 2) * Math.min(1, a.d.hop * 4) : 0, 0);
+    a.y = a.abs !== undefined && a.state !== 'fly' ? a.abs : (a.state === 'climb' ? this.tiles.groundAt(a.tree.x, a.tree.z) : a.state === 'fly' && !a.d.swim ? (a.gy = Math.max(this.ground(a), (a.gy ?? -1e9) - 0.05)) : this.ground(a)) + a.up + (a.sink || 0);
+    if (a.state === 'climb') { const vy = a.up >= a.goal ? 0.25 : 1.5; frameMatrix(_m, a.x, a.y, a.z, a.side + Math.PI, vy === 0.25 ? 1.2 : 1.5, 0); } else {
+      const lift = m.leg || a.d.air || a.pitch > 1 ? 0 : a.d.swim ? 0.02 : m.hip * (flying ? 0.4 : 1);
+      frameMatrix(_m, a.x, a.y + hop + lift, a.z, a.heading, (a.pitch ?? (a.state === 'fly' ? 0.12 : 0)) + (hop ? 0.25 * Math.cos(a.phase * Math.PI * 2) * Math.min(1, a.d.hop * 4) : 0), a.roll || 0);
+    }
     P.body.push(_m);
-    if (P.head) P.head.push(m.leg ? partMatrix(_p, _m, m.neckAt[0], m.neckAt[1], 0, 0, 0, a.head * (a.kind === 'deer' ? 1.5 : 0.8), 'YZX') : a.state === 'fly' ? partMatrix(_p, _m, -0.06, 0.02, 0, 0, 0, -0.5, 'YZX') : _m);
-    if (P.leg) { const sw = a.speed > 0.05 ? Math.min(0.75, 0.3 + 0.4 * a.speed / a.d.v) : 0; m.legs.forEach((l, i) => P.leg.push(partMatrix(_p, _m, l[0], l[1], l[2], 0, 0, sw * Math.sin(a.phase * Math.PI * 2 + (a.d.hop && a.speed > 2 ? (i < 2 ? 0 : 2.4) : i === 0 || i === 3 ? 0 : Math.PI)), 'XYZ'))); }
-    if (P.legs && a.fold > 0.5) P.legs.push(_m);
-    if (P.wingR && a.fold < 0.5) { const f = 0.75 * Math.sin(a.phase * Math.PI * 2); P.wingR.push(partMatrix(_p, _m, 0.02, 0.03, 0.02, -f, 0, 0, 'XYZ')); P.wingL.push(partMatrix(_p, _m, 0.02, 0.03, -0.02, f, 0, 0, 'XYZ')); }
+    if (P.head) P.head.push(m.leg ? partMatrix(_p, _m, m.neckAt[0], m.neckAt[1], 0, 0, 0, a.state === 'look' ? -0.75 : a.head * (a.kind === 'deer' ? 1.5 : 0.8), 'YZX') : m.upright ? partMatrix(_p, _m, m.neckAt[0], m.neckAt[1], 0, 0, flying ? 0 : a.headYaw || 0, flying ? 0.9 : 0, 'YZX') : a.state === 'fly' ? partMatrix(_p, _m, -0.06, 0.02, 0, 0, 0, -0.5, 'YZX') : _m);
+    if (P.leg) { const sw = !a.still && a.speed > 0.05 ? Math.min(0.75, 0.3 + 0.4 * a.speed / a.d.v) : 0; m.legs.forEach((l, i) => (i > 1 && P.hind ? P.hind : P.leg).push(partMatrix(_p, _m, l[0], l[1], l[2], 0, 0, sw * Math.sin(a.phase * Math.PI * 2 + (a.d.hop && a.speed > 2 ? (i < 2 ? 0 : 2.4) : i === 0 || i === 3 ? 0 : Math.PI)) + (a.state === 'slide' ? (i < 2 ? -1.2 : -1.3) : 0), 'XYZ'))); }
+    if (P.legs && (!flying || a.legs) && !(a.pitch > 1)) P.legs.push(a.legs && flying ? partMatrix(_p, _m, 0, 0, 0, 0, 0, 0.5) : _m);
+    if (P.wingR && flying) {
+      const f = a.glide ? 0.1 : (a.tuck ? 0.1 : 0.75) * Math.sin(a.phase * Math.PI * 2) + (a.d.air ? 0.12 : 0), t = a.tuck ? 1.15 : 0;
+      if (m.upright) { P.wingR.push(partMatrix(_p, _m, 0.0, 0.2, 0.05, 0, -f, Math.PI / 2, 'XYZ')); P.wingL.push(partMatrix(_p, _m, 0.0, 0.2, -0.05, 0, f, Math.PI / 2, 'XYZ')); } else { P.wingR.push(partMatrix(_p, _m, 0.02, 0.03, 0.02, -f, -t, 0, 'XYZ')); P.wingL.push(partMatrix(_p, _m, 0.02, 0.03, -0.02, f, t, 0, 'XYZ')); }
+    }
+    if (P.fish && a.fish) { if (a.kind === 'otter') { if (a.state === 'eat') P.fish.push(partMatrix(_p, _m, 0.47, 0.115 + 0.03 * Math.sin(clock() * 7), 0, 0, Math.PI / 2, 0, 'XYZ', 0.75, 0.75, 0.75)); } else P.fish.push(partMatrix(_p, _m, 0.05, -0.24, 0, 0, 0, 0)); }
   }
 
   // --- hit ------------------------------------------------------------------------------------------------------------------------
@@ -236,9 +253,9 @@ export class Critters {
   hitAnimal(b, x0, y0, z0, x1, y1, z1, E) {
     const lo = Math.min(y0, y1) - b.r, hi = Math.max(y0, y1) + b.r;
     for (const a of this.list) {
-      if (b.hit.has(a) || segDist(a.x, a.z, x0, z0, x1, z1) > a.d.r + b.r) continue;
+      if (a.hide || b.hit.has(a) || segDist(a.x, a.z, x0, z0, x1, z1) > a.d.r + b.r) continue;
       const top = a.kind === 'deer' ? 1.35 : a.kind === 'heron' ? 1.1 : a.d.r * 2.2; if (hi < a.y || lo > a.y + top) continue;
-      b.hit.add(a); a.hp -= E; if (a.hp <= 0) this.kill(a, () => { this.gone.add(a.id); this.list = this.list.filter((q) => q !== a); }); else this.flee(a, x0, z0); return true;
+      b.hit.add(a); a.hp -= E; if (a.hp <= 0) this.kill(a, () => { this.gone.add(a.id); for (const q of this.list) if (q.lead === a.id) q.spook = { x: x0, z: z0 }; this.list = this.list.filter((q) => q !== a); }); else this.flee(a, x0, z0); return true;
     }
     for (const a of this.old()) {
       const d = KINDS[a.kind]; if (b.hit.has(a.o) || segDist(a.x, a.z, x0, z0, x1, z1) > d.r + b.r || Math.abs((lo + hi) / 2 - a.y) > d.r * (a.kind === 'moose' ? 1 : 1.6) + b.r) continue;
@@ -315,15 +332,23 @@ export class Critters {
     const mv = this.lx === undefined ? 0 : Math.hypot(p.x - this.lx, p.z - this.lz) / Math.max(1e-3, dt); this.lx = p.x; this.lz = p.z; this.pace = (this.pace || 0) + (Math.min(12, mv) - (this.pace || 0)) * Math.min(1, 4 * d);
     if ((this.scanT -= d) <= 0) { this.scanT = 0.8; this.scan(); }
     if ((this.lawT -= d) <= 0) { this.lawT = 1; this.law(); }
-    for (const P of Object.values(this.pools)) for (const k of ['body', 'head', 'leg', 'legs', 'wingR', 'wingL']) if (P[k]) P[k].begin();
+    this.flies.update(this, d, p.x, p.z); wolves(this, this.sky);
+    if ((this.tellT -= d) <= 0) { this.tellT = 2; this.tell(); }
+    for (const P of Object.values(this.pools)) for (const k of PARTS) if (P[k]) P[k].begin();
     this.list = this.list.filter((a) => { if (!this.world.isReady(a.x, a.z)) return false; const ok = this.step(a, d); if (!ok) this.gone.add(a.id); return ok; });
     for (const a of this.list) this.draw(a);
-    for (const P of Object.values(this.pools)) for (const k of ['body', 'head', 'leg', 'legs', 'wingR', 'wingL']) if (P[k]) P[k].end();
+    for (const P of Object.values(this.pools)) for (const k of PARTS) if (P[k]) P[k].end();
     for (const P of Object.values(this.deadPools)) P.begin();
     for (const c of this.dead) { if (Math.hypot(c.x - p.x, c.z - p.z) > 150) continue; let P = this.deadPools[c.kind]; if (!P) { P = this.deadPools[c.kind] = new Parts(this.scene, whole(c.kind), this.fauna.materials.solid, 24, { shadow: true, name: `dead ${c.kind}` }); P.begin(); } P.push(frameMatrix(_m, c.x, this.tiles.groundAt(c.x, c.z), c.z, c.heading)); }
     for (const P of Object.values(this.deadPools)) P.end();
   }
+  // the walkers and swimmers as they are here, for the friends who came to them later or whose copy has strayed
+  tell() {
+    const c = this.coop; if (!c || !c.live || !c.remotes || !c.remotes.size) return; const now = clock(), l = [];
+    for (const a of this.list) if (!a.d.air && !a.d.tall && !a.lead && a.state !== 'fly' && a.state !== 'climb' && !(now - (a.theirs || 0) < 6) && !String(a.id).startsWith('f:') && l.length < 40) l.push([a.id, +a.x.toFixed(1), +a.z.toFixed(1)]);
+    if (l.length) c.send({ t: 'anim', l });
+  }
   // for the tests and the console: one of a kind, `dist` m ahead of the camera's way
-  force(kind = 'hare', dist = 8) { const p = this.player, v = this.fauna.view, a = this.add({ id: `f:${this.n++}`, kind, x: p.x + v.x * dist, z: p.z + v.z * dist }); return a; }
+  force(kind = 'hare', dist = 8) { const p = this.player, v = this.fauna.view, id = `f:${this.coop && this.coop.id || 0}:${this.n++}`, a = this.add({ id, kind, x: p.x + v.x * dist, z: p.z + v.z * dist }); if (a && kind === 'merganser') for (let i = 1; i < 6; i++) this.add({ id: `${id}:y${i}`, kind: 'mergling', x: a.x - i * 0.4, z: a.z, lead: id, i }); return a; }
   stats() { return { n: this.list.length, kinds: this.list.reduce((o, a) => { o[a.kind] = (o[a.kind] || 0) + 1; return o; }, {}), states: this.list.map((a) => a.state), dead: this.dead.length, ...this.stat }; }
 }

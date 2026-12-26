@@ -62,7 +62,7 @@ const pickR = (rng, list) => (list.length ? list[Math.floor(rng() * list.length)
 const hopsText = (h) => (h == null ? '' : h === 0 ? ', right off this landing' : h === 1 ? ', one portage in' : `, ${word(h)} portages in`);
 const kmFrom = (L, x, z) => +(Math.hypot(x - L.x, z - L.z) / KM).toFixed(1);
 const labelOf = (s) => (s.kind === 'moose' ? (s.calf ? 'a moose calf' : s.bull ? 'a bull moose' : 'a cow moose')
-  : { beaver: 'a beaver', loon: 'a loon', eagle: 'a bald eagle', gull: 'a herring gull', raven: 'a raven' }[s.kind] || 'something');
+  : { beaver: 'a beaver', loon: 'a loon', eagle: 'a bald eagle', gull: 'a herring gull', raven: 'a raven' }[s.kind] || s.label || 'something');
 const MANY = { moose: 'moose', beaver: 'beavers', loon: 'loons', eagle: 'bald eagles', gull: 'herring gulls', raven: 'ravens' };
 // The caption (the owner, 2026-10-31: "They always say an unnamed lake. Even if I have like an animal in the picture or
 // I'm taking a picture of something else, it just is not getting it right"). The caption used to name an animal only
@@ -448,7 +448,7 @@ export class PhotoCamera {
     const eye = _eye.setFromMatrixPosition(cam.matrixWorld), g = this.geom(), f = this.fauna;
     const list = f && typeof f.subjects === 'function' ? f.subjects() : [];
     for (const s of list) {
-      const r = REACH[s.kind];
+      const r = REACH[s.kind] || s.reach; // (critters.js: the small ones bring their own reach and name)
       if (!r) continue;
       const d = Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z);
       if (d > r * 3) continue;
