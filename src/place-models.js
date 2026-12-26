@@ -46,7 +46,7 @@ export function sticks(b, at, n, rng, tones, { len = [0.5, 1.2], r = [0.02, 0.04
   for (let i = 0; i < n; i++) {
     const u = 0.05 + rng() * (top - 0.05), a = rng() * TAU, p = at(u, a), up = at(Math.min(1, u + 0.08), a).sub(p).normalize(), side = at(u, a + 0.12).sub(p).normalize(), phi = rng() < 0.6 ? (rng() - 0.5) * 0.9 : rng() * Math.PI;
     const d = up.clone().multiplyScalar(Math.cos(phi)).addScaledVector(side, Math.sin(phi)).normalize(), out = up.clone().cross(side).normalize(); if (out.y < 0) out.negate();
-    const L = (len[0] + rng() * (len[1] - len[0])) / 2, rr = r[0] + rng() * (r[1] - r[0]), c = tones[Math.floor(rng() * tones.length)], j = rng() < 0.15 ? 0.35 : 0.04; p.addScaledVector(out, rr * 0.7); p.y = Math.max(p.y, foot + Math.abs(d.y) * L);
+    let L = (len[0] + rng() * (len[1] - len[0])) / 2; const rr = r[0] + rng() * (r[1] - r[0]), c = tones[Math.floor(rng() * tones.length)], j = rng() < 0.15 ? 0.35 : 0.04; p.addScaledVector(out, rr * 0.7); L = Math.min(L, Math.max(0.15, (p.y - foot) / Math.max(0.01, Math.abs(d.y)))); // (one low on a steep face is stuck in the bottom, not hung under it)
     b.tube([p.clone().addScaledVector(d, -L), p.clone().addScaledVector(out, 0.01 + rng() * 0.03), p.clone().addScaledVector(d, L).addScaledVector(out, L * j)], (f) => rr * (1 - 0.35 * f), 4, TILE.WOOD, c, { cap0: true, cap1: true });
   }
   return b;
