@@ -46,7 +46,7 @@ export const RECIPES = [
 ];
 
 export function recipeFor(d) {
-  if (!d || !d.eat || !d.eat.cook || d.cooked) return null;
+  if (!d || !d.eat || (!d.eat.cook && d.kind !== 'forage') || d.cooked) return null; // (berries are eaten as they are, or boiled to jam)
   for (const r of RECIPES) if (typeof r.takes === 'function' ? r.takes(d) : r.takes === d.id) return r;
   // a meal from another file with no row of its own: a plain supper's
   return d.kind === 'meal' ? { ...RECIPES[1], id: d.id, takes: d.id, out: d.cooksTo || 'hot:supper' } : null;
