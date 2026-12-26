@@ -23,7 +23,7 @@ const C = {
   // the lake bed by depth, seen through the water where it is clear: pale sand in the shallows, then
   // boulder-and-weed olive, then the dark green of a drop-off, then the near-black of a deep hole
   bedSand: hex(0xc4b894), bedShelf: hex(0x9fa478), bedWeed: hex(0x6f8a66), bedDeep: hex(0x4d6a63), bedHole: hex(0x3a5250),
-  rock: hex(0x9e958a), rockDark: hex(0x666a70), rockLichen: hex(0xa4a58d),
+  rock: hex(0xe0c6b0), rockDark: hex(0xc6b1a3), rockLichen: hex(0xd0bfa4),
   // the forest floor is needle duff, not grass: a calm warm tan in the sun (forest), golden in the sunny
   // stands (forestLight), a cool grey-brown under a thick canopy (forestDark); moss comes in below. The
   // meadow is a light yellow-green, the burn an olive (its fireweed, grass, bracken and blueberry over the old char: the
@@ -142,7 +142,7 @@ export const mossAt = (x, z) => smoothstep(0.44, 0.6, fbm(x * 0.05 + 13, z * 0.0
 // `shadeK` is how far each goes toward its shade colour under a full canopy.
 // `shore` is the old damp grey-brown margin: the terrain no longer paints it (the waterline is the margin, the ledge
 // or the sand below), but the trail decal still mixes its packed soil from it (prop-kit.js trailMaterial).
-const SHORE = { lit: hex(0x8e8670), shade: hex(0x66604f) };
+const SHORE = { lit: hex(0xa8947c), shade: hex(0x74685a) };
 export const SPLAT = [
   // the duff's shade partner a step lighter than forestDark: the trees' real shadows now fall on it as well,
   // with no toon floor to lift them, and together they went to charcoal
@@ -150,16 +150,16 @@ export const SPLAT = [
   { name: 'moss', lit: MOSS.lit, shade: MOSS.shade, shadeK: 1 },
   { name: 'meadow', lit: C.meadow, shade: SHADE.meadow, shadeK: 0.7 },
   { name: 'burn', lit: C.burn, shade: SHADE.burn, shadeK: 0.7 },
-  { name: 'rock', lit: C.rock, shade: hex(0x77736e), shadeK: 0.6 },
-  { name: 'rockDark', lit: C.rockDark, shade: hex(0x52565c), shadeK: 0.6 },
-  { name: 'rockLichen', lit: C.rockLichen, shade: hex(0x7c7d6c), shadeK: 0.6 },
+  { name: 'rock', lit: C.rock, shade: hex(0x9c9290), shadeK: 0.6 },
+  { name: 'rockDark', lit: C.rockDark, shade: hex(0x878083), shadeK: 0.6 },
+  { name: 'rockLichen', lit: C.rockLichen, shade: hex(0x938c80), shadeK: 0.6 },
   { name: 'shore', lit: SHORE.lit, shade: SHORE.shade, shadeK: 0.5 },
-  { name: 'cliff', lit: C.cliff, shade: hex(0x484d47), shadeK: 0.5 },
-  { name: 'talus', lit: C.talus, shade: hex(0x51514d), shadeK: 0.5 },
+  { name: 'cliff', lit: hex(0xa9988c), shade: hex(0x776e69), shadeK: 0.5 },
+  { name: 'talus', lit: hex(0x948a82), shade: hex(0x716a65), shadeK: 0.5 },
   // the shoreline pass: the sand of the few real beaches (a little warmer and darker than the bed's sand, dry), and
   // the wet margin under the trees at the waterline, dark duff and roots
   { name: 'sand', lit: hex(0xbaa784), shade: hex(0x857a63), shadeK: 0.5 },
-  { name: 'margin', lit: hex(0x5b4c3c), shade: hex(0x3a3129), shadeK: 0.6 },
+  { name: 'margin', lit: hex(0x7d6a54), shade: hex(0x54483c), shadeK: 0.6 },
 ];
 export const SPLAT_SUNNY = C.forestLight; // the duff's lit colour in the broad sunny stands
 // d2 land: an open bog's floor, where the survey maps one (site.js sphag; terrain.js lays it over the moss): the ochre and
@@ -181,7 +181,7 @@ export const BED_DEPTH_SCALE = 16; // aFloor.w is the bed depth over this many m
 // (water.js) tints and veils them by depth and clarity, so they carry no depth darkening of their own beyond the
 // organic ooze of the deep holes (terrain.js). The shader gives each its pattern: ripples in the sand, a stone per
 // cell for the cobble, soft mottle in the silt, joints in the bedrock, ragged dark tufts for the weed.
-export const BED_MATS = [hex(0xb3a27c), hex(0x786e5d), hex(0x584833), hex(0x625d55), hex(0x41562e), hex(0x3d3528)]; // ..., ooze
+export const BED_MATS = [hex(0xb3a27c), hex(0x85735c), hex(0x5e4b34), hex(0x7d7068), hex(0x41562e), hex(0x3d3528)]; // ..., ooze
 // What the bed is made of at a point under water, from the shore it lies off (sd < 0, depth the true water depth):
 //   cobble   off a rocky shore (bare rock, a cliff or its scree, a steep bank behind it), and in patches on any shelf
 //            (the till the ice left: the Shield's lakes are stony in the shallows wherever the waves reach)

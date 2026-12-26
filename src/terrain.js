@@ -1,3 +1,4 @@
+import { glslRock, rockUniforms } from './rock-paint.js';
 import * as THREE from 'three';
 import { applyLook } from './shading.js';
 import { applyWet } from './weather.js';
@@ -31,7 +32,7 @@ export const groundUniforms = {
   uBedMats: { value: BED_MATS.map(v3) },
   uBedTime: { value: 0 },
   uBedSun: { value: new THREE.Vector3(0, 1, 0) },
-  uBedLook: { value: new THREE.Vector3(0.55, 1, 1) },
+  uBedLook: { value: new THREE.Vector3(0.4, 0.4, 1) },
   uGroundTint: { value: new THREE.Vector3(1, 1, 1) },
   // a fresh burn's ground (burns.js, terrain-build.js splatAt: the floor's w on land): the char and the pale ash in it
   uGroundChar: { value: [new THREE.Vector3(0.022, 0.02, 0.018), new THREE.Vector3(0.2, 0.195, 0.185)] },
@@ -210,11 +211,11 @@ float bedStone(vec2 p, float size, uint seed, out float hue, out float shade) {
 vec3 bedCobble(vec2 p, float px) {
   float F = lookFade(0.32, px);
   if (F <= 0.0) return vec3(0.9);
-  float h2, s2, h1, s1;
-  float g = bedStone(p + vec2(0.37, 0.11), 0.11, 41u, h2, s2) * lookFade(0.11, px);
-  vec3 grav = mix(vec3(0.58), stoneTint(h2) * s2 * 0.92, g);
+  // (the poster look: one size of stone in two flat tones with a quiet edge; the gravel between is one tone)
+  float h1, s1;
+  vec3 grav = vec3(0.66);
   float m = bedStone(p, 0.3, 37u, h1, s1);
-  vec3 c = mix(grav, stoneTint(h1) * s1, m);
+  vec3 c = mix(grav, stoneTint(h1) * mix(0.84, 1.08, smoothstep(0.86, 0.94, s1)), m);
   return mix(vec3(0.9), mix(vec3(0.9), c, uBedLook.y), F);
 }
 // The sand's ripples: low crests ten centimetres apart along a wandering direction, a little lighter on one flank
@@ -427,13 +428,13 @@ export function makeTerrainMaterial() {
   const vary = 'varying vec4 vSplatA;\nvarying vec4 vSplatB;\nvarying vec4 vSplatC;\nvarying vec4 vFloor;\nvarying vec4 vLand;\nvarying vec4 vRelief;\nvarying vec3 vLookWorld;';
   m.onBeforeCompile = (shader) => {
     applyLook(shader, { wrap: 0 });
-    Object.assign(shader.uniforms, groundUniforms);
+    Object.assign(shader.uniforms, groundUniforms, rockUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nattribute vec4 aSplatA;\nattribute vec4 aSplatB;\nattribute vec4 aSplatC;\nattribute vec4 aFloor;\nattribute vec4 aLand;\nattribute vec4 aRelief;\n' + vary)
       .replace('#include <project_vertex>', '#include <project_vertex>\n\tvSplatA = aSplatA; vSplatB = aSplatB; vSplatC = aSplatC; vFloor = aFloor; vLand = aLand; vRelief = aRelief;\n\tvLookWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <color_pars_fragment>', '#include <color_pars_fragment>\n' + vary + '\n' + glslGround)
-      .replace('#include <color_fragment>', '\tfloat lookPx = length( fwidth( vLookWorld.xz ) );\n\tgroundRockTint = vec3( 1.0 ) + vLand.xyz; groundSeasonK = 1.0; groundSphagnum = max( vLand.w, 0.0 ); groundMire = max( -vLand.w, 0.0 ) + 0.85 * smoothstep( 0.55, 0.95, vLand.w );\n\tgroundHummock = vRelief.x; groundMireK = smoothstep( 0.02, 0.18, vRelief.y ); groundPoolT = clamp( ( vRelief.y - 0.2 ) / 0.8, 0.0, 1.0 ); groundSwamp = vRelief.z;\n\tdiffuseColor.rgb *= groundColor( vLookWorld.xz, vSplatA, vSplatB, vSplatC, vFloor, lookPx );')
+      .replace('#include <color_pars_fragment>', '#include <color_pars_fragment>\n' + vary + '\n' + glslGround + glslRock)
+      .replace('#include <color_fragment>', '\tfloat lookPx = length( fwidth( vLookWorld.xz ) ), lookPx3 = length( fwidth( vLookWorld ) );\n\tgroundRockTint = vec3( 1.0 ) + vLand.xyz; groundSeasonK = 1.0; groundSphagnum = max( vLand.w, 0.0 ); groundMire = max( -vLand.w, 0.0 ) + 0.85 * smoothstep( 0.55, 0.95, vLand.w );\n\tgroundHummock = vRelief.x; groundMireK = smoothstep( 0.02, 0.18, vRelief.y ); groundPoolT = clamp( ( vRelief.y - 0.2 ) / 0.8, 0.0, 1.0 ); groundSwamp = vRelief.z;\n\tdiffuseColor.rgb *= groundColor( vLookWorld.xz, vSplatA, vSplatB, vSplatC, vFloor, lookPx );\n\tif ( groundRock > 0.3 ) diffuseColor.rgb = mix( diffuseColor.rgb, rockPaint( diffuseColor.rgb, vLookWorld, normalize( ( vec4( vNormal, 0.0 ) * viewMatrix ).xyz ), lookPx3, 0.0 ), smoothstep( 0.3, 0.6, groundRock ) * ( 1.0 - groundPool ) );')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\t{ vec2 r = groundRelief( vLookWorld.xz, lookPx ) * ( 1.0 - vFloor.z ) * ( 1.0 + 1.5 * groundMireK ); normal = normalize( normal + mat3( viewMatrix ) * vec3( r.x, 0.0, r.y ) * ( 1.0 - groundPool ) ); normal = normalize( mix( normal, mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ), groundPool ) ); }')
       .replace('#include <opaque_fragment>', mireSheen('groundPool * 0.9 * groundPoolGloss'));
     // rain: the soil darkens most, the rock half as much and shines a little more; less sheen under the canopy
