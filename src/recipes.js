@@ -39,6 +39,10 @@ export const RECIPES = [
   { id: 'bannock', takes: 'meal:bannock', water: 0.2, minutes: 15, out: 'hot:bannock', word: 'Cooking' },
   { id: 'fillet', takes: (d) => d.kind === 'fish' && !!d.fillet, water: 0, minutes: 6, dry: true, out: 'fried', word: 'Frying' },
   { id: 'fish', takes: (d) => d.kind === 'fish', water: 0, minutes: 10, dry: true, out: 'fried', word: 'Frying' },
+  // pastimes.js: tea off the trees, and jam
+  { id: 'sprucetea', takes: 'tips', water: 0.3, minutes: 6, out: 'hot:sprucetea', word: 'Steeping' },
+  { id: 'chagatea', takes: 'chaga', water: 0.3, minutes: 14, out: 'hot:chagatea', word: 'Steeping' },
+  { id: 'jam', takes: (d) => /^(strawberries|juneberries|blueberries|raspberries|pincherries)$/.test(d.id), water: 0.1, minutes: 20, out: 'jam', word: 'Boiling down' },
 ];
 
 export function recipeFor(d) {
