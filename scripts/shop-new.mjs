@@ -46,7 +46,8 @@ try {
   await sleep(1500); await shot('shelf');
   const seen = await P.evaluate(() => Object.fromEntries(['hammock', 'nightline', 'cards'].map((id) => { const el = document.querySelector(`.ig-shelf .ig-item[data-id="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); return [id, !!el]; })));
   result('1 the three stand on the tackle shelf', up.open && Object.values(seen).every(Boolean), { up, seen });
-  for (const [id, price] of [['hammock', 28], ['nightline', 5], ['cards', 4]]) {
+  const tags = await P.evaluate(() => { const o = window.__game.outfitter; return ['hammock', 'nightline', 'cards'].map((id) => [id, (o.shop.shelfStock('tackle', o.at.ep).find((s) => s.id === id) || {}).price]); }); // (each store has its own prices)
+  for (const [id, price] of tags) {
     const get = () => P.evaluate((id) => { const g = window.__game; return { money: g.outfitter.profile.money, n: g.inventory.count(id, { reachable: false }) }; }, id);
     const was = await get(), el = await P.$(`.ig-shelf .ig-item[data-id="${id}"]`); if (!el) { result(`2 ${id} bought`, false, { none: true }); continue; }
     await el.scrollIntoViewIfNeeded(); await sleep(300); await el.dblclick(); await sleep(900); const now = await get();
@@ -54,7 +55,7 @@ try {
   }
   await shot('bought'); await P.keyboard.press('Escape'); await sleep(700);
   // the cards from the pack to the hand, and laid down with the left mouse's own verb
-  const deck = await P.evaluate(async () => { const g = window.__game, f = g.inventory.find('cards', { reachable: false }); if (!f) return { none: true }; const c = f.c || f.container || f.box, e = f.e || f.entry || f.item, r = g.inventory.toHand(c && c.id, e && e.uid); await new Promise((q) => setTimeout(q, 300)); const used = g.pastimes.use(); await new Promise((q) => setTimeout(q, 500)); return { r: r && (r.ok ?? r), why: r && r.why, keys: Object.keys(f), used, game: !!g.pastimes.game, box: !!document.querySelector('#deck:not([hidden])') }; });
+  const deck = await P.evaluate(async () => { const g = window.__game, f = g.inventory.find('cards')[0]; if (!f) return { none: true }; const r = g.inventory.toHand(f.c.id, f.e.uid); await new Promise((q) => setTimeout(q, 300)); const used = g.pastimes.use(); await new Promise((q) => setTimeout(q, 500)); return { r: r && (r.ok ?? r), why: r && r.why, from: f.c.item, used, game: !!g.pastimes.game, box: !!document.querySelector('#deck:not([hidden])') }; });
   await shot('deck'); result('3 the bought cards come to the hand and open a game', deck.game && deck.box, deck);
   result('no page errors', !errs.length, { errs });
 } catch (e) { result('the run', false, { e: String(e.stack || e).slice(0, 500) }); }
