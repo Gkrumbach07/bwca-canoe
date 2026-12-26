@@ -18,7 +18,7 @@ const TURN = 0.75;       // rad: how far the body turns on the seat (the head an
 const BOARD_S = 0.55;    // s: from where you stand into the seat
 const LAND_R = 3.6;      // m: ground to step out onto, from the seat
 const WADE = 0.95;       // m: the water you can still stand in
-const GONE_MS = 4000;    // ms: the paddler's connection lost this long and you are out
+const GONE_MS = 15000;   // ms: the paddler's connection lost this long and you are out (a stall of a few seconds only holds the boat still)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), r3 = (v) => Math.round(v * 1000) / 1000;
 const _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _o = new THREE.Vector3(1, 1, 1);
 
