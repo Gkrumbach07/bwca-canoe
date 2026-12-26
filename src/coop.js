@@ -361,7 +361,7 @@ export class Coop {
     // the host's map is the trip's: on the other one this page comes back on theirs and goes straight in (season-map.js)
     const h = (r.welcome.peers || []).find((p) => p.host), theirs = h ? (h.look && h.look.m ? 'small' : 'big') : MAP;
     if (theirs !== MAP) { this.disconnect(); visitOn(theirs, code); return new Promise(() => {}); }
-    await this.enterAsGuest(r.welcome);
+    await (this.entering = this.enterAsGuest(r.welcome)); // (restoreWhere waits for it: coop-boat.js)
     return true;
   }
   // in at the host's side, in Sandbox, the clock theirs; this browser's own season is left as it was (nothing is written)

@@ -54,10 +54,13 @@ try {
   await P.evaluate(() => { const g = window.__game; g.day.setClock(2026, 190, 10.5); g.day.running = true; }); await sleep(3000); await jpg('2-store');
   log('fonts', await P.evaluate(async () => { await document.fonts.ready; return ['700 20px Jost', '500 20px Caveat'].map((f) => [f, document.fonts.check(f)]); }));
   const key = async (k, n, wait = 1200) => { await P.keyboard.press(k); await sleep(wait); await jpg(n); };
-  await key('KeyI', '3-pack'); await P.keyboard.press('Escape'); await sleep(800);
-  await key('KeyJ', '4-journal'); await P.keyboard.press('Escape'); await sleep(800);
-  await key('KeyM', '5-map', 3000); await P.keyboard.press('Escape'); await sleep(800);
-  await P.evaluate(async () => { const g = window.__game, W = g.world, l = W.lakes.find((q) => q.name === 'Lake Two'); await g.player.teleport(l.cx, l.cz); }); await calm();
+  const J = (f, n, w = 1400) => P.evaluate(f).then(() => sleep(w)).then(() => jpg(n));
+  await J(() => window.__game.journal.show('pack'), '3-pack');
+  await J(() => window.__game.journal.show('journal'), '4-journal');
+  await J(() => window.__game.journal.showMap(), '5-map', 4000);
+  await J(() => { window.__game.journal.close(); window.__game.outfitter.show(); }, '5b-counter', 1800);
+  await P.evaluate(() => window.__game.outfitter.hide()); await sleep(600);
+  await P.evaluate(async () => { const g = window.__game, W = g.world, l = W.lakes.filter((q) => q && q.name === 'Moose Lake').sort((a, b) => b.cells - a.cells)[0] || W.lakes.filter((q) => q && q.name).sort((a, b) => b.cells - a.cells)[3]; let b = null; for (let a = 0; a < 500; a++) { const r = a * 3, x = l.cx + Math.cos(a) * r, z = l.cz + Math.sin(a) * r; if (W.lakeIdAt(x, z) === l.id && W.shoreAt(x, z) < -14) { b = { x, z }; break; } } b = b || { x: l.cx, z: l.cz }; await g.player.teleport(b.x, b.z); }); await calm();
   await until(() => document.querySelector('#arrive.show'), null, 15000).catch(() => log('no card')); await sleep(900); await jpg('6-lake-card');
   await sleep(9000); await jpg('7-paddling');
   await P.evaluate(() => { const g = window.__game, h = document.getElementById('hint'), c = document.getElementById('catch'), pl = document.getElementById('place'); document.getElementById('place-kicker').textContent = 'Day 1 · 10:40 am'; document.getElementById('place-name').textContent = 'Split Rock'; document.getElementById('place-sub').textContent = 'two halves of one boulder, a canoe’s width apart'; pl.classList.add('show'); if (h) { h.innerHTML = '<span class="words">Hold <kbd>Shift</kbd> to paddle harder</span>'; h.classList.add('show'); } }); await sleep(350); await jpg('8-place');

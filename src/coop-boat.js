@@ -366,6 +366,9 @@ export class CoopBoat {
   async restoreWhere(at) {
     const g = this.g, p = g.player, w = g.world;
     if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.z) || !p) return false;
+    // our own arrival beside the host first: near them it was still under way here, and the place was given up for it
+    if (this.coop.entering) await this.coop.entering.catch(() => {});
+    for (let i = 0; i < 100 && p.teleporting; i++) await new Promise((r) => setTimeout(r, 100));
     const x0 = p.x, z0 = p.z;
     try {
       if (w.tiles) await w.tiles.ensure(at.x, at.z, 60);
