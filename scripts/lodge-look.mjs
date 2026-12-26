@@ -42,7 +42,7 @@ try {
     g.renderer.setPixelRatio(1); g.renderer.setSize(960, 600, false); g.post.resize(960, 600); g.camera.aspect = 1.6; g.camera.updateProjectionMatrix();
     if (g.weather) { g.weather.set('clear'); g.weather._strikeIn = 1e9; } g.wind.override = 1.5; g.wind.speed = 1.5;
     window.__M = await import('/src/lookboard.js');
-    window.__calm = () => { g.outfitter.arrival = null; if (g.outfitter.open) g.outfitter.hide(); };
+    window.__calm = () => { g.outfitter.arrival = null; if (g.outfitter.open) g.outfitter.hide(); for (const n of ['journal', 'map', 'book']) if (g.hud && g.hud.paper === n) { if (n === 'journal' && g.journal && g.journal.close) g.journal.close(); g.hud.closePaper(n); } };
     window.__clock = (h) => { g.day.setClock(2026, 190, h); g.day.running = false; };
     // the walker set down at (a, b) in the store's frame, facing (da, db)
     window.__stand = (a, c, da, dc, n = 30) => {
@@ -126,18 +126,20 @@ try {
     }
     if (SETS.includes('walk')) {
       await clock(10.5);
-      const w = await P.evaluate(() => {
+      let w = null; // (a visitor in the doorway holds him off it, as in play: he tries again when they have gone in)
+      for (let k = 1; k < 6 && !(w && w.ok); k++) w = await P.evaluate((tries) => {
         const g = window.__game, p = g.player, L = window.__L, A = L.axes.a, B = L.axes.b, inS = () => { const dx = p.x - L.centre.x, dz = p.z - L.centre.z; return [dx * A.x + dz * A.z, dx * B.x + dz * B.z]; };
-        const s = L.stairs, way = [[-0.25, 5.2], [-0.25, 3.2], [-0.15, 1.9], [-0.15, -1.3], [0.6, -1.75]], out = { at: [], ok: true };
+        const s = L.stairs, way = [[-0.25, 5.2], [-0.25, 3.2], [-0.15, 1.9], [-0.15, -1.3], [0.6, -1.75]], out = { tries, at: [], ok: true };
+        g.advance(1 / 60, 120 * tries);
         window.__calm(); window.__stand(s.a, s.foot + 1.2, 0, -1, 10); g.camera.fov = 60; g.camera.updateProjectionMatrix();
         for (const [a, c] of way) {
           let n = 0, d = 9;
-          for (; n < 600; n++) { const [pa, pc] = inS(); d = Math.hypot(a - pa, c - pc); if (d < 0.3) break; const da = a - pa, dc = c - pc, dx = A.x * da + B.x * dc, dz = A.z * da + B.z * dc; g.chase.viewYaw = g.chase.forwardYaw = Math.atan2(-dz, dx); p.input.down.clear(); p.input.down.add('KeyW'); g.advance(1 / 60, 1); }
+          for (; n < 400; n++) { const [pa, pc] = inS(); d = Math.hypot(a - pa, c - pc); if (d < 0.3) break; const da = a - pa, dc = c - pc, dx = A.x * da + B.x * dc, dz = A.z * da + B.z * dc; g.chase.viewYaw = g.chase.forwardYaw = Math.atan2(-dz, dx); p.input.down.clear(); p.input.down.add('KeyW'); g.advance(1 / 60, 1); }
           out.at.push({ to: [a, c], frames: n, off: +d.toFixed(2) }); if (d >= 0.3) { out.ok = false; break; }
         }
         p.input.down.clear(); out.paused = !!p.input.paused; out.mode = p.mode; out.inside = L.inside(p.x, p.z); out.floor = +(p.altitude - L.floorY).toFixed(3); out.pos = inS().map((v) => +v.toFixed(2));
         g.chase.focus = null; g.chase.setMode('first'); { const dx = A.x * 0.4 - B.x, dz = A.z * 0.4 - B.z; p.heading = Math.atan2(-dz, dx); } g.chase.snap(); g.advance(1 / 60, 2); g.chase.viewYaw = p.heading; g.chase.viewPitch = -0.45; g.advance(1 / 60, 20); window.__calm(); return out;
-      });
+      }, k);
       await take(`${ep}-w1-at-counter`);
       await P.keyboard.press('e'); await P.evaluate(() => window.__game.step(1 / 60, 3));
       const open = await P.evaluate(() => ({ hot: window.__game.outfitter.hot && window.__game.outfitter.hot.key, open: !!window.__game.outfitter.open, tab: window.__game.outfitter.tab }));

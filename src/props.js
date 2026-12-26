@@ -1261,7 +1261,8 @@ function shellInside(b, rng) {
           b.face(pts, TILE.SPLIT, col, { ref: wp(w, um, ya, 0), U: AY, o: wp(w, c0, 0, n), shift: sh });
         }
         // the groove at the board's edge, a dark line up it
-        if (c0 > u0w + 1e-3) { const g0 = c0 - 0.006, g1 = c0 + 0.006, yt = reach ? topI(c0) : y1; b.face([wp(w, g0, y0, n - 0.006), wp(w, g1, y0, n - 0.006), wp(w, g1, yt, n - 0.006), wp(w, g0, yt, n - 0.006)], TILE.PLAIN, groove, { ref: wp(w, c0, y0, 0) }); }
+        if (c0 > u0w + 1e-3) { const g0 = c0 - 0.006, g1 = c0 + 0.006, yt = reach ? topI(c0) : y1; // (in the boards' own steps: with only its two ends it took the corners' shade all the way up)
+          for (let s = 0; s < steps; s++) { const ya = y0 + ((yt - y0) * s) / steps, yb = y0 + ((yt - y0) * (s + 1)) / steps; b.face([wp(w, g0, ya, n - 0.006), wp(w, g1, ya, n - 0.006), wp(w, g1, yb, n - 0.006), wp(w, g0, yb, n - 0.006)], TILE.PLAIN, groove, { ref: wp(w, c0, ya, 0) }); } }
       }
     }
     // the casings round the openings and the windows' stools and aprons
@@ -1282,7 +1283,7 @@ function shellInside(b, rng) {
   });
   // the floor: planks along the store, their ends staggered, every piece of them a quad or so a metre long, on a dark
   // subfloor (what shows in the gaps)
-  b.face([V(-ST.iW, -0.012, -ST.iD), V(ST.iW, -0.012, -ST.iD), V(ST.iW, -0.012, ST.iD), V(-ST.iW, -0.012, ST.iD)], TILE.PLAIN, C(0x2a221b), { ref: V(0, -1, 0) });
+  b.face([V(-ST.iW, -0.012, -ST.iD), V(ST.iW, -0.012, -ST.iD), V(ST.iW, -0.012, ST.iD), V(-ST.iW, -0.012, ST.iD)], TILE.PLAIN, C(0x7c5f43), { ref: V(0, -1, 0) }); // (the gaps a shade under the boards: black, they broke into dashes down the room)
   for (let a = -ST.iW; a < ST.iW - 0.02;) {
     const w = Math.min(ST.iW - a, 0.15 + rng() * 0.05), a0 = a + 0.003, a1 = a + w - 0.003;
     let c = -ST.iD - rng() * 1.6;
@@ -2022,6 +2023,7 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
     for (let j = 0; j < k; j++) { const p0 = a0 + ((a1 - a0) * j) / k, p1 = a0 + ((a1 - a0) * (j + 1)) / k; sbox(b, p0, p1, ys - 0.035, ys, s, e, TILE.WOOD, col, { grain: 'x', skip: ['-y', ...(j > 0 ? ['-x'] : []), ...(j < k - 1 ? ['+x'] : [])], shift: [rng() * 3, rng() * 3] }); }
     s = e + 0.008;
   }
+  sbox(b, a0 + 0.01, a1 - 0.01, ys - 0.034, ys - 0.012, s0, s1 - 0.01, TILE.PLAIN, C(0x857862), { skip: ['-y'] }); // the gaps' own shade, near the planks': the dark under them came through as dashes
   sbox(b, a0, a1, ys - 0.2, ys - 0.035, s1 - 0.04, s1, TILE.WOOD, frameC, { grain: 'x' });
   for (const a of [a0, a1 - 0.04]) sbox(b, a, a + 0.04, ys - 0.2, ys - 0.035, s0, s1, TILE.WOOD, frameC, { grain: 'z' });
   occ.push(sobb(a0, a1, ys - 0.2, ys, s0, s1));
