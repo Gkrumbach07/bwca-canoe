@@ -155,7 +155,7 @@ try {
   const pics = await A.evaluate(async () => {
     const g = window.__game, C = g.critters, p = g.player, v = g.fauna.view, out = [], base = C.step.bind(C); C.step = (a, dt, w) => (a.posed ? true : base(a, dt, w)); C.scanT = 1e9; C.list = [];
     const L = ['squirrel', 'chipmunk', 'jay', 'grouse', 'hare', 'fox', 'turtle', 'duck', 'heron', 'deer'];
-    L.forEach((k, i) => { const d = k === 'deer' ? 7 : k === 'fox' || k === 'heron' ? 4.5 : 2.6, s = k === 'deer' ? 1.5 : k === 'heron' ? -2.4 : k === 'fox' ? 0.2 : (i < 3 ? i - 5 : i - 2) * 0.42; const a = { id: `pose${i}`, kind: k, d: { ...C.constructor, ...{} }, x: p.x + v.x * d - v.z * s, z: p.z + v.z * d + v.x * s }; const c = C.add({ id: a.id, kind: k, x: a.x, z: a.z }); if (!c) { out.push(k); return; } c.x = a.x; c.z = a.z; c.d = { ...c.d, swim: false }; c.posed = true; c.heading = Math.atan2(-v.x, -v.z) + 0.3; c.state = 'idle'; });
+    L.forEach((k, i) => { const d = k === 'deer' ? 7 : k === 'fox' || k === 'heron' ? 4.5 : 2.6, s = k === 'deer' ? 1.5 : k === 'heron' ? -2.4 : k === 'fox' ? 0.2 : (i < 3 ? i - 5 : i - 1) * 0.42; const a = { id: `pose${i}`, kind: k, d: { ...C.constructor, ...{} }, x: p.x + v.x * d - v.z * s, z: p.z + v.z * d + v.x * s }; const c = C.add({ id: a.id, kind: k, x: a.x, z: a.z }); if (!c) { out.push(k); return; } c.x = a.x; c.z = a.z; c.d = { ...c.d, swim: false }; c.posed = true; c.heading = Math.atan2(-v.x, -v.z) + 0.3; c.state = 'idle'; });
     await new Promise((r) => setTimeout(r, 1200)); return { n: C.list.length, missing: out };
   });
   await A.evaluate(() => { const g = window.__game; g.chase.viewPitch = -0.28; }); await sleep(600);
