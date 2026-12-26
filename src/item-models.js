@@ -66,7 +66,7 @@ const FORAGE_LOOK = {
 // (a point in the rest frame; defaults per hold), and tinted: true when the def's tint colours it (a geometry per tint).
 const MODELS = {};
 // The Unity game's pack items (clay-shapes.js) are most of them: here only how a hand takes each. The rest are below.
-const UPRIGHT = 'bowl plate fillet pancakes bannock bar granola cup stove canister tube camera map toque cap lure card brooch reel book tin paper radio tincup makersplate board cartridge can butt lens foxfire pie'.split(' ');
+const UPRIGHT = 'bowl plate fillet pancakes bannock bar granola cup stove canister tube camera map toque cap lure card brooch reel book tin paper radio tincup makersplate board cartridge can butt lens foxfire chaga pie'.split(' ');
 const POINT = 'saw axe hatchet knife net spoon pan'.split(' '), BY_THE_TOP = 'headlamp secchi crate berrypail'.split(' ');
 for (const key of CLAY_KEYS) MODELS[key] = { clay: true, hold: UPRIGHT.includes(key) ? 'upright' : POINT.includes(key) ? 'point' : 'hang', up: BY_THE_TOP.includes(key) ? 'y' : 'x' };
 // the ones whose look goes by the item itself (a sack of flour is not a bag of apricots): a geometry an item
@@ -139,11 +139,11 @@ const KEY_OF_ID = {
   net: ['net'], knife: ['knife'], axe: ['axe'], axehead: ['axe', 0x3a3532], tradesilver: ['brooch', 0xb9bbbd], brassreel: ['reel', 0xb8923a],
   matchsafe: ['tube', 0xa0a4a8], toque: ['toque', 0xa8322a], luckycap: ['cap', 0x6e2630], guidemap: ['map', 0xd8c9a2],
   'wood:branch': ['branch'], 'wood:log': ['log'], pole: ['pole'], firewood: ['firewood'],
-  hatchet: ['hatchet'],
+  hatchet: ['hatchet'], chaga: ['chaga'],
   // the found and the kept things (the def's own model, where it names one, is a plain box)
   waltmatches: ['tin'], ertin: ['tin'], oldtin: ['can'], coffeecan: ['can'], woolsocks: ['socks'], guestbook: ['book'], redlens: ['lens'], foxfire: ['foxfire'],
   rye1928: ['glassbottle'], samplebottle: ['glassbottle'], leolid: ['board'], shovelblade: ['blade'], cigbutt: ['butt'], scanner: ['radio'],
-  waltpan: ['pan'], waltspoon: ['spoon'], flarecase: ['cartridge'], geneslide: ['paper'], dennycard: ['paper'], dancard: ['paper'],
+  waltpan: ['pan'], waltspoon: ['spoon'], flarecase: ['cartridge'], geneslide: ['paper'], dennycard: ['paper'], dancard: ['paper'], receipt19: ['paper'], kosirfolder: ['paper'],
   mackinaw: ['jacket'], grandspoon: ['spoon'], builderplate: ['makersplate'], springcup: ['tincup'], 'snack:wildblue': ['berrypail'],
   litter: ['trashbag'], secchi: ['secchi'], // (stream A's tasks: litter packed out, the lake monitoring program's disk)
 };
@@ -238,6 +238,12 @@ export function modelGeometry(itemId, data = null, { open = false } = {}) {
   // the size it is drawn at: a fish by its length (built a metre long), anything else as built
   const cm = data && Number.isFinite(+data.length) ? +data.length : key === 'fish' ? FISH_CM[v.species] || 40 : null;
   return { ...g, scale: key === 'fish' ? cm / 100 : 1 };
+}
+// the same thing upright and facing you, its parts told apart: for its icon (scripts/bake-icons.mjs), never in the game
+export function pictureGeometry(itemId) {
+  const l = look(itemId); if (!l || !(MODELS[l.key] || {}).clay) return null;
+  const v = variantOf(l, itemId);
+  return { key: l.key, ...v, geo: clayModel(l.key, { tint: l.tint != null ? C(l.tint) : null, def: l.def, id: itemId, data: null, ...v, icon: l.def.icon, picture: true }).geo };
 }
 export function itemMaterial() { return movingPropMaterial(); }
 // a mesh of an item at rest (stream C's uniques lying in the world): bottom at y = 0, centred, the long side along +x

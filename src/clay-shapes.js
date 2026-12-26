@@ -446,6 +446,12 @@ shape('glassbottle', 'lie', 0.29, (c, o) => {
 });
 shape('butt', 'stand', 0.07, (c) => { c.at(0, 1.2, 0, 0, 18, 90).lathe(hex(0xd99a4a), 22, 1.15, -5, 1.2, -4.8, 1.2, 0.4, 1.15, 0.5).lathe(H.white, 22, 1.16, 0.4, 1.16, 4.4, 1, 4.8).lathe(hex(0x3a3b46), 22, 1.05, 4.6, 0.9, 5.8, 0, 6).at(); });
 shape('lens', 'flat', 0.13, (c) => { c.of(CANVAS).cut(hex(0xb09a6a), 0.5, -0.6, -8, -5, -3, -8.4, 5, -7, 8.6, -2, 7, 5, 2, 8.4, -5.4, 7, -8.4, 2).of(PLAIN).at(0, 0, 0, 90).lathe(hex(0xb4321f), 40, 5.6, 0, 6, 0.4, 5.6, 1, 3, 1.6, 0, 1.8).at(); });
+// a lump of chaga: a burnt black crust, broken open on its rusty inside
+shape('chaga', 'stand', 0.12, (c) => {
+  const t = hex(0x35302e); c.loft(t, 16, 1, [0, 3.4, 3], [1.4, 5.6, 4.6], [4.4, 6.2, 5], [7, 4.4, 3.8, 2, -0.6], [8.2, 1.6, 1.6, 2, -0.8]);
+  for (let k = 0; k < 7; k++) { const a = 2.2 + k * 0.75, y = 2 + 4.4 * hash(k, 3); c.ball(k % 2 ? t : pale(t, 0.12), Math.cos(a) * 5.4, y, Math.sin(a) * 4.4, 1.7, 1.4, 1.6, 8); }
+  c.dab(hex(0xb8662a), 1.7, 1.25, 0.85, 0.5, 0.16, 9).dab(hex(0xd9924a), 1.8, 1.3, 0.42, 0.26, 0.3, 7);
+});
 shape('foxfire', 'lie', 0.15, (c) => { c.of(BARK).loft(hex(0x5c6650), 32, 1, [0, 5], [4, 4.8, 4.9, 2, 0.4], [9, 4.9, 4.75, 2, -0.2], [13, 4.65]).of(PLAIN).at(0, 13, 0).lathe(hex(0xb6e88a), 32, 4.3, 0, 4.3, 0.12, 0, 0.14).at(); for (let k = 0; k < 6; k++) { const a = PI * (0.1 + 0.15 * k); c.ball(hex(k % 2 ? 0x7ad060 : 0xa8f07a), Math.cos(a) * 5, 2 + 8.4 * ((k * 0.618) % 1), Math.sin(a) * 5, 1.5, 1, 1, 12); } });
 shape('pie', 'stand', 0.26, (c) => {
   const crust = hex(0xd9a050), h = (o) => Math.sqrt(121 - o * o); c.lathe(H.steel, 44, 9.6, 0, 11.6, 3.2, 12.6, 3.4, 12.6, 3.7, 11, 3.7).lathe(hex(0x3f3f7a), 44, 11, 3.6, 9, 4.6, 0, 5); for (const o of [-6.4, 0, 6.4]) c.box(crust, o, 5.4, 0, 2.2, 0.9, h(o) * 2, 0.3).box(pale(crust, 0.12), 0, 5.9, o, h(o) * 2, 0.9, 2.2, 0.3);
@@ -456,7 +462,9 @@ shape('berrypail', 'stand', 0.17, (c) => berries(c, 'snack:wildblue', hex(0x3f4f
 export const CLAY_KEYS = Object.keys(S);
 export function clayModel(key, o) {
   const s = S[key]; if (!s) return null;
-  const c = new Clay(); s.make(c, o, o.tint || hex(0x8a7a5a)); return c.geometry({ ...s, long: c.long || s.long });
+  const c = new Clay(); s.make(c, o, o.tint || hex(0x8a7a5a));
+  if (o.picture) return c.geometry({ sx: s.sx, sy: s.sy, centre: false, parts: true }); // upright, facing you, as it was made (its icon: scripts/bake-icons.mjs)
+  return c.geometry({ ...s, long: c.long || s.long });
 }
 
 // --- the pots ---------------------------------------------------------------------------------------------------------------

@@ -53,7 +53,7 @@ const onRing = (r, a) => { const c = Math.cos(a), s = Math.sin(a), e = 2 / r[3];
 
 export class Clay {
   constructor() {
-    this.p = []; this.n = []; this.c = []; this.uv = []; this.t = [];
+    this.p = []; this.n = []; this.c = []; this.uv = []; this.t = []; this.k = []; this.part = 0; this.same = false; // (k: which part a corner is of; paint is of the part it lies on. For the pictures' ink, scripts/bake-icons.mjs)
     this.f = []; this.m = new THREE.Matrix4(); this.cell = TILE.PLAIN; this.grain = 'y'; this.crease = 42; this.skin = null; this.sides = 16;
     this.grip = null; // where a hand takes it, if the shape says so
   }
@@ -69,7 +69,7 @@ export class Clay {
   fan(w, col, down) { for (let k = 1; k < w.length - 1; k++) if (down) this.tri(w[0], w[k + 1], w[k], col); else this.tri(w[0], w[k], w[k + 1], col); }
   // the part done: its faces turned outward (or to face `facing`), smoothed, and set down where at() says
   close({ facing = null, crease = this.crease } = {}) {
-    const F = this.f; this.f = []; if (!F.length) return this;
+    const F = this.f; this.f = []; if (!F.length) return this; if (!this.same) this.part++;
     const N = F.map(([a, b, c]) => cross(sub(b, a), sub(c, a))); // (its length: twice the area, so big faces lead)
     let turn = 0; const mid = F[0][0];
     F.forEach(([a], i) => { turn += facing ? dot(N[i], facing) : dot(N[i], sub(a, mid)); });
@@ -85,7 +85,7 @@ export class Clay {
         if (!n) { n = [0, 0, 0]; for (const j of at.get(key(p))) if (dot(U[j], u) >= lim) n = off(n, N[j], 1); }
         v.set(p[0], p[1], p[2]).applyMatrix4(this.m); this.p.push(v.x, v.y, v.z);
         v.set(n[0], n[1], n[2]).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
-        const col = f[3]; this.c.push(col.r, col.g, col.b); this.t.push(this.cell);
+        const col = f[3]; this.c.push(col.r, col.g, col.b); this.t.push(this.cell); this.k.push(this.part);
         if (f[4]) this.uv.push(f[4][k][0] / 100 / su, f[4][k][1] / 100 / sv); else this.uv.push(p[w[0]] / 100 / su, p[w[1]] / 100 / sv);
       }
     });
@@ -132,7 +132,7 @@ export class Clay {
     if (dot(n, sub(p, [q[4], q[0], q[5]])) < 0) n = n.map((x) => -x);
     return { p: off(p, n, d), n };
   }
-  paint(fn) { const keep = this.m, cell = this.cell; this.m = this.skin.at; this.cell = TILE.PLAIN; fn(); this.m = keep; this.cell = cell; return this; }
+  paint(fn) { const keep = this.m, cell = this.cell; this.m = this.skin.at; this.cell = TILE.PLAIN; this.same = true; fn(); this.same = false; this.m = keep; this.cell = cell; return this; }
   // paint on the last loft: a spot at t and angle, so far along and round
   dab(col, t, a, rt, ra, d = 0.1, sides = 7) {
     return this.paint(() => {
@@ -158,7 +158,7 @@ export class Clay {
     const st = TAU / this.sides, l = [a0]; for (let k = Math.ceil(a0 / st + 1e-3); k * st < a1 - 0.01; k++) l.push(k * st); l.push(a1);
     const q = l.map((a) => { const j = Math.floor(a / st), f = a / st - j, x = Math.cos(j * st) * (1 - f) + Math.cos((j + 1) * st) * f, z = Math.sin(j * st) * (1 - f) + Math.sin((j + 1) * st) * f; return [x * r, z * r, [Math.cos(a), 0, Math.sin(a)]]; });
     for (let k = 0; k < q.length - 1; k++) { const [a, b] = [q[k], q[k + 1]]; this.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], col, null, [a[2], b[2], b[2], a[2]]); }
-    return this.close({ facing: [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)] });
+    this.same = true; this.close({ facing: [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)] }); this.same = false; return this;
   }
 
   // --- boxes and boards: a box about its middle, its edges taken off by r; an outline (x, y pairs) cut th thick about z
@@ -200,10 +200,11 @@ export class Clay {
 
   // --- done: a geometry on the props' atlas (metres), turned by `frame` (below), its longest side `long` metres, or
   // drawn at `scale`; its foot at y = 0 and centred. { geo, grip }
-  geometry({ frame = 'stand', long = 0, scale = 1, sx = 1, sy = 1, centre = true } = {}) {
+  geometry({ frame = 'stand', long = 0, scale = 1, sx = 1, sy = 1, centre = true, parts = false } = {}) {
     const F = FRAMES[frame], m = new THREE.Matrix4().set(...F[0], 0, ...F[1], 0, ...F[2], 0, 0, 0, 0, 1), g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n);
     g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('color', f(this.c, 3));
     g.setAttribute('aPropUv', f(this.uv, 2)); g.setAttribute('aPropTile', f(this.t, 1)); g.setAttribute('aOcc', f(new Float32Array(this.t.length).fill(1), 1));
+    if (parts) g.setAttribute('aPart', f(this.k, 1));
     if (sx !== 1 || sy !== 1) m.multiply(new THREE.Matrix4().makeScale(sx, sy, sx));
     g.applyMatrix4(m); g.computeBoundingBox();
     const bb = g.boundingBox, s = bb.getSize(new THREE.Vector3()), k = long ? long / Math.max(s.x, s.y, s.z) : 0.01 * scale;
