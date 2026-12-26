@@ -152,10 +152,15 @@ try {
     await take('camp-1-site', null, { yaw: 2.6, dist: 7, height: 2.6, ahead: -2, look: 0.3, fov: 55 });
     await take('camp-2-ring', null, { yaw: 0.6, dist: 2.2, height: 1.4, ahead: -2.4, lat: 0.6, look: 0.1, fov: 50 });
   }
-  if (SETS.includes('gear')) {
-    // a tent of each kind, the tarp, packs, barrel, bucket and the rest stood in a row on the shore's water-level plane
-    const names = await P.evaluate(() => (window.__gear ? window.__gear() : null));
-    log('gear', names);
+  if (SETS.includes('folk')) { // a friend's canoe and people ashore, as actors.js draws anybody
+    log('folk', await P.evaluate(async () => {
+      await window.__pose({ where: 'water' }); const g = window.__game, p = g.player, A = g.actors, C = await import('/src/coop.js'), F = p.forward, out = [];
+      for (let i = 0; i < 2; i++) {
+        const who = A.person({ key: `look${i}`, look: C.lookOf({ s: i ? 1 : 0, k: 5 + i * 3 }), name: 'Pat' }), b = A.boat({ key: `lookb${i}`, hull: ['red', 'green'][i], crew: [who], packs: 1 }); window.__folk = (window.__folk || []).concat([b]);
+        out.push(Object.getOwnPropertyNames(Object.getPrototypeOf(b)).join(' '));
+      }
+      return out;
+    }));
   }
   bad('no page errors', errs === 0, { errs });
 } catch (e) { log('FAILED', e.stack || String(e)); code = 1; await P.screenshot({ path: path.join(OUT, 'failed.jpg'), type: 'jpeg' }).catch(() => {}); }
