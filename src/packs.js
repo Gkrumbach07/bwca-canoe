@@ -554,7 +554,7 @@ export class Packs {
   paddleSpot() {
     const p = this.player, pads = this.units({ all: true }).filter((u) => u.kind === 'long' && u.def.long === 'paddle');
     if (pads.some((u) => u.obj.where === 'canoe' || u.obj.where === 'hands')) return null;
-    const out = pads.filter((u) => u.obj.where === 'ground' && u.obj.at).map((u) => ({ x: u.obj.at.x, z: u.obj.at.z, name: 'Your paddle' }));
+    const out = pads.filter((u) => (u.obj.where === 'ground' || u.obj.where === 'air') && u.obj.at).map((u) => ({ x: u.obj.at.x, z: u.obj.at.z, name: 'Your paddle' }));
     const tent = pads.some((u) => u.obj.where === 'tent') && this.inv.camp && this.inv.camp.camp;
     if (tent) out.push({ x: tent.x, z: tent.z, name: 'Your paddle, in the tent' });
     const share = window.__game && window.__game.coopShare;

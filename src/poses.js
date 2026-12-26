@@ -840,6 +840,7 @@ export function makeGait(body) {
     const g = locomote(dt, false);
     standingBody(dt, g, false, fz);
     if (fz) rodArms(body, fz); else { swingArms(g); if (body.life && !body.handsBusy) lifeArms(body, body.life); }
+    if (state.arms && !fz && state.arms.w > 0) { body.throwHand = state.arms.hand; workArms(body, state.arms.kind, state.arms.t, state.arms.w); } // (throw.js: your own arm)
   }
 
   // the canoe overhead: the same feet under a heavier, shorter gait; the yoke's pads on the shoulders, the bow up a little
@@ -1205,6 +1206,16 @@ export function workArms(me, kind, t, w = 1) {
       case 'photo':
         _wt.set(hd.x + 0.15, hd.y - 0.03, hd.z + sg * 0.07); axis = V(0, 1, 0);
         pole = V(sh.x - 0.05, sh.y - 0.35, sh.z + sg * 0.3);
+        break;
+      case 'throw': { // throw.js: t 0..1 the arm drawn back, 1..2 the throw and its follow-through; me.throwHand 1 the left's
+        if ((k === 'L') !== (me.throwHand === 1)) { k2 = 0; break; }
+        const u = Math.min(1, t), f = smooth(1, 1.35, t);
+        _wt.set(sh.x - 0.3 * u + 0.78 * f, sh.y - 0.1 + 0.32 * u - 0.36 * f * f, sh.z + sg * (0.26 - 0.2 * f)); k2 = w * smooth(0, 0.35, u); axis = V(0, 1, 0);
+        pole = V(sh.x - 0.2, sh.y - 0.05, sh.z + sg * 0.6);
+        break;
+      }
+      case 'harp': // both hands at the mouth
+        _wt.set(hd.x + 0.12, hd.y - 0.05, hd.z + sg * 0.045 + 0.015 * Math.sin(t * 3)); axis = V(0, 1, 0); pole = V(sh.x + 0.05, sh.y - 0.4, sh.z + sg * 0.3);
         break;
       case 'push': // r2 2: both hands forward and down on a gunwale, shoving (a party's stern pushing the canoe off)
         _wt.set(sh.x + 0.5 + 0.05 * Math.sin(t * 2.4), sh.y - 0.52, sh.z - sg * 0.06); palm = V(1, 0, 0);

@@ -4,9 +4,9 @@
 import { TINY, smooth, env, grains } from './audio-kit.js';
 
 // noise through a filter into a fresh gain: [gain, filter]
-function nz(v, kind, type, f, Q = 0.7) { const b = v.filter(type, f, Q), g = v.gain(0); v.noise(kind, b); b.connect(g); g.connect(v.input); return [g, b]; }
+export function nz(v, kind, type, f, Q = 0.7) { const b = v.filter(type, f, Q), g = v.gain(0); v.noise(kind, b); b.connect(g); g.connect(v.input); return [g, b]; }
 // an oscillator into a fresh gain: [osc, gain]
-function tone(v, type, f, t0, t1) { const o = v.osc(type, f, t0, t1), g = v.gain(0); o.connect(g); g.connect(v.input); return [o, g]; }
+export function tone(v, type, f, t0, t1) { const o = v.osc(type, f, t0, t1), g = v.gain(0); o.connect(g); g.connect(v.input); return [o, g]; }
 // far sounds are mostly room and echo
 function sends(au, pos, wet, echo) { const d = au.distTo(pos); return { wet: wet + 0.25 * smooth(60, 900, d), echo: echo * au.S.open * smooth(40, 400, d) }; }
 const where = (pos) => pos || {};

@@ -140,7 +140,10 @@ try {
     let t = null; for (let i = 0; i < 40 && !t; i++) { t = p.nearestTrail(p.x, p.z, 200); if (!t) await new Promise((r) => setTimeout(r, 200)); }
     if (!t) return { none: true, at: [p.x, p.z], mode: p.mode };
     const E = [t.trail.pts[0], t.trail.pts[t.trail.pts.length - 1]].sort((q, r) => Math.hypot(q[0] - p.x, q[1] - p.z) - Math.hypot(r[0] - p.x, r[1] - p.z))[0], best = { x: E[0], z: E[1] };
-    const ok = p.standAt({ x: best.x, z: best.z, heading: 0, drop: { x: best.x + 1.2, z: best.z, heading: 0 } }); g.packs.cameBy = 'paddle';
+    let ok = false; // (the trail's end is on the waterline: the first ground near it that takes you and the canoe)
+    for (let r = 0; r < 14 && !ok; r += 0.7) for (let q = 0; q < 12 && !ok; q++) { const x = best.x + Math.cos(q * 0.52) * r, z = best.z + Math.sin(q * 0.52) * r; for (let k = 0; k < 6 && !ok; k++) ok = p.standAt({ x, z, heading: 0, drop: { x: x + 1.2 * Math.cos(k), z: z + 1.2 * Math.sin(k), heading: 0 } }); }
+    if (!ok) return { ok, at: [p.x, p.z], best };
+    g.packs.cameBy = 'paddle';
     const h = g.packs.hullAction(), v = h && [h.e, h.q].find((a) => a && a.verb === 'Load up for the carry');
     return { ok, verbs: h && [h.e && h.e.verb, h.q && h.q.verb], held: v && v.held, plan: g.packs.loadUpPlan().map((q) => [q.u.id, q.to]) };
   });
@@ -150,7 +153,7 @@ try {
   await A.keyboard.up('KeyE'); await A.screenshot({ path: path.join(OUT, 'carry.png') });
   result('3 one held key loads you up and the canoe goes overhead; paddle and rod stay tied in', landed.held && up.mode === 'carry' && up.things.some((t) => t[1] === 'back') && up.things.filter((t) => t[1] === 'canoe').every((t) => /ash|paddle|rod|stringer|bent|carbon/.test(t[0])) && up.things.length >= landed.plan.length, { landed, up });
   // 4 set down after a carry with things lying by: Load the canoe
-  await A.evaluate(() => { const g = window.__game, p = g.player, x = p.x, z = p.z; g.packs.cameBy = 'carry'; p.standAt({ x, z, heading: 0, drop: { x: x + 1.2, z, heading: 0 } }); for (const c of g.inventory.containers) if (['back', 'chest', 'hands'].includes(c.where)) g.inventory.setDown(c.id, { x: x + 0.5, z: z + 1.5 }, { force: true }); g.packs.cameBy = 'carry'; });
+  await A.evaluate(() => { const g = window.__game, p = g.player, x = p.x, z = p.z; g.packs.cameBy = 'carry'; for (let k = 0, ok = false; k < 12 && !ok; k++) ok = p.standAt({ x, z, heading: 0, drop: { x: x + 1.2 * Math.cos(k), z: z + 1.2 * Math.sin(k), heading: 0 } }); for (const c of g.inventory.containers) if (['back', 'chest', 'hands'].includes(c.where)) g.inventory.setDown(c.id, { x: x + 0.5, z: z + 1.5 }, { force: true }); g.packs.cameBy = 'carry'; });
   await sleep(300); await A.keyboard.down('KeyE');
   const back = await A.evaluate(async () => { const g = window.__game, p = g.player; g.packs.cameBy = 'carry'; const h = g.packs.hullAction(), v = h && [h.e, h.q].find((a) => a && a.verb === 'Load the canoe'), n = g.packs.lyingBy(p.carry.drop).length; if (!v) return { verbs: h && [h.e && h.e.verb, h.q && h.q.verb], n }; v.run({ key: 'KeyE' }); await new Promise((r) => setTimeout(r, 600 + n * 1300)); return { verb: v.verb, n, still: g.packs.lyingBy(p.carry.drop).length, inCanoe: g.inventory.containers.filter((c) => c.where === 'canoe').length }; });
   await A.keyboard.up('KeyE');

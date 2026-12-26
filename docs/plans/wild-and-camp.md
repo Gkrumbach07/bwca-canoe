@@ -5,6 +5,31 @@ sorta dead", "some hunting mechnics would be ideal. being able to buy hunting we
 stick, makeshift bow", and "when you are at camp u can do fun little things to pass the time". So survival things to do come
 into the main game after all; they are things you may do, not new meters that punish you.
 
+## The rule (the owner, 2026-12-26)
+
+"make this a sandbox not a limited restricted game." You can do a thing first, and the world answers after. Nothing is a
+mode of its own (fishing is the only one): it is the hand, the right mouse button and the left. No carving beyond a point on
+a stick.
+
+## Built (throw.js, critters.js; rig scripts/coop/sandbox.mjs)
+
+- **Throwing:** right mouse (or R) held draws the arm back, let go throws whatever is in the hand: a stick, a log, a sleeping
+  bag, a pack, a paddle. A body flies: weight sets the speed; it bounces, rolls, floats ashore or sinks. In more than about
+  1.4 m of water a sinking thing is lost.
+- **Stones** lie on every shore, picked up with E, up to six in a hand. Thrown flat and fast they skip, and the skips are counted.
+- **Hatchet, knife, sharpened stick** stick in trunks and in the ground when they arrive edge first; pulled out with E.
+- **Left mouse uses what is held:** a stick is sharpened with a blade you have, game is dressed, the harmonica ($9) plays,
+  its note by how high you look.
+- **Friends** see every throw, are hit by it and are told who threw it, and hear the harmonica.
+- **Animals:** squirrel, chipmunk, Canada jay, hare (white in winter), grouse, deer, fox, heron, turtle, mallards. They
+  notice distance, how fast you move and what lands near them. Anything thrown does damage by its energy; a blade more. The
+  loons, beaver, moose, gulls, eagle and raven can be hit too.
+- **The law:** nothing is refused. Killed out of season or protected, it costs a fine, once, if somebody outside your party
+  sees it happen, sees you carrying it, or you bring it into an outfitter's.
+
+Everything below is the first plan; what is not in the list above is still to come, under the rule above (so no licence is
+ever needed to try).
+
 ## What lives here now
 
 Loons, a beaver with its lodge, a moose (rare), an eagle, gulls, a raven, fish rising, dragonflies, biting insects, and a

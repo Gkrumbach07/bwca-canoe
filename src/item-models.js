@@ -616,6 +616,15 @@ function wood(b, kind) {
   for (const [z, y] of [[-0.06, 0.05], [0.06, 0.05], [0, 0.13]]) b.cyl(V(-0.22, y, z), V(0.22, y, z), 0.05, 0.05, 7, TILE.BARK, C(0x6a5644), { cap0: true, cap1: true, capCol: C(0xcdb48a), arc: [Math.PI * 0.1, Math.PI * 1.3], flatTile: TILE.SPLIT, flatCol: C(0xc6a77c) });
   return b;
 }
+// throw.js: a flat stone off the shore, a sharpened stick, a harmonica; critters.js: small game, held by the feet
+model('stone', { hold: 'upright', build: (b) => soft(b, 0.11, 0.032, 0.085, (t) => Math.sqrt(Math.max(0.02, 1 - (2 * t - 1) ** 2)), () => C(0x77787a), { tile: TILE.PLAIN, sides: 8, n: 7 }) || b });
+model('spear', { hold: 'point', grip: [-0.12, 0.02, 0], build: (b) => {
+  b.tube([V(-0.62, 0.02, 0), V(-0.1, 0.021, 0.008), V(0.46, 0.02, 0)], (t) => 0.018 * (1 - 0.15 * t), 7, TILE.BARK, C(0x6b5d50), { cap0: true, capCol: C(0xcdb48a) });
+  b.tube([V(0.46, 0.02, 0), V(0.55, 0.02, 0), V(0.64, 0.02, 0)], (t) => 0.0155 * (1 - 0.93 * t), 7, TILE.WOOD, C(0xd9c59a), { cap1: true });
+  return b;
+} });
+model('harmonica', { hold: 'upright', build: (b) => { flatBox(b, 0, 0.012, 0, 0.05, 0.005, 0.0135, TILE.WOOD, C(0x5a3420)); for (const y of [0.0195, 0.0045]) flatBox(b, 0, y, 0, 0.053, 0.0035, 0.013, TILE.PLAIN, C(0xb8bcc0)); return b; } });
+model('game', { hold: 'hang', tinted: true, build: (b, o) => { const c = o.tint || C(0x8a7458); soft(b, 0.3, 0.09, 0.12, (t) => (t < 0.7 ? Math.sin(Math.PI * Math.min(1, t / 0.75 + 0.08)) : 0.42), () => c, { tile: TILE.CANVAS, sides: 9 }); for (const z of [-0.03, 0.03]) b.tube([V(0.12, 0.03, z), V(0.2, 0.03, z * 0.8)], 0.009, 5, TILE.CANVAS, c, { cap1: true }); return b; } });
 model('branch', { build: (b) => wood(b, 'branch'), hold: 'point', grip: [-0.25, 0.02, 0] });
 model('log', { build: (b) => wood(b, 'log'), hold: 'upright' });
 model('pole', { build: (b) => wood(b, 'pole'), hold: 'point', grip: [-0.6, 0.03, 0] });

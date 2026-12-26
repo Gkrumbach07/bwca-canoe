@@ -444,7 +444,8 @@ export class ChaseCamera {
     });
     let dragging = false, lx = 0, ly = 0;
     dom.addEventListener('pointerdown', (e) => {
-      if (this.mouseLook) { lock(); dragging = true; return; }
+      if (this.mouseLook) { lock(); dragging = e.button !== 2; return; }
+      if (e.button === 2) return; // (throw.js: the right button is the arm)
       if (this.orbitLocked) return;
       dragging = true; lx = e.clientX; ly = e.clientY;
       try { dom.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic pointer has no capture */ }

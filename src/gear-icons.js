@@ -209,5 +209,7 @@ addIcons({
   packdry: [100, 108, drawPackDry], pancakes: [60, 104, drawPancakes], chili: [80, 92, drawChili], bannock: [60, 104, drawBannock],
   sausage: [100, 56, drawSausage], granola: [90, 70, drawGranola], apricots: [80, 80, drawApricots], tortilla: [90, 80, drawTortilla],
   axehead: [50, 150, drawAxe], hatchet: [44, 100, drawHatchet], tradesilver: [80, 80, drawTradeSilver], brassreel: [90, 82, drawBrassReel], matchsafe: [60, 90, drawMatchSafe],
+  stone: [80, 60, (c) => { ell(c, 40, 32, 32, 18, 0.1); fill(c, '#83868a'); stroke(c, 1.8); line(c, [22, 24, 46, 20], 1.4, '#a9acb0'); }],
+  harmonica: [100, 46, (c) => { rr(c, 6, 8, 88, 30, 6); fill(c, PAL.silver); stroke(c, 1.8); for (let i = 0; i < 10; i++) { rr(c, 13 + i * 7.6, 18, 5, 10, 1); fill(c, '#3a2a20'); } }],
   toque: [90, 80, drawToque], luckycap: [100, 70, drawLuckyCap], guidemap: [100, 102, drawGuideMap],
 });

@@ -57,7 +57,7 @@ const c3 = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 const r1 = (v) => Math.round(v * 10) / 10;
 const fin = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const ARMS = new Set(['saw', 'douse', 'pitch', 'hang', 'work', 'eat', 'drink', 'photo']);
+const ARMS = new Set(['saw', 'douse', 'pitch', 'hang', 'work', 'eat', 'drink', 'photo', 'throw', 'harp']);
 // hold.js's job under way, as the arms show it
 const jobArms = (id) => {
   const s = String(id || '');
@@ -148,6 +148,7 @@ export class CoopAnim {
       const job = g.hold && g.hold.active, kind = job ? jobArms(job.id) : null;
       if (ph && ph.raised) a.ar = ['photo', 0];
       else if (now - this.eatAt < EAT_S * 1000) a.ar = [this.eatKind, r2((now - this.eatAt) / 1000)];
+      else if (g.canoe && g.canoe.state.arms) a.ar = [g.canoe.state.arms.kind, r2(g.canoe.state.arms.t)];
       else if (kind) a.ar = [kind, r2(job.t || 0)];
     }
     for (const k in a) { m.an = a; this.sent++; return; }

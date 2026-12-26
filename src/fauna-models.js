@@ -13,7 +13,7 @@ const X = V3(1, 0, 0), Y = V3(0, 1, 0), Z = V3(0, 0, 1);
 const SIDE = V3(0, 0, -1); // for a loft along +x: the ring's angle pi/2 is up, 0 is -z, pi is +z
 
 // rings along +x from a table of [x, y, half width, half height]; paint(th, p, row) -> [colour, kind, u, v]
-function body(s, rows, n, paint, opts = { capStart: true, capEnd: true }) {
+export function body(s, rows, n, paint, opts = { capStart: true, capEnd: true }) {
   const rings = rows.map((r, i) => s.ring(V3(r[0], r[1], r[4] || 0), X, SIDE, n, r[2], r[3], (th, p) => paint(th, p, i, r)));
   return s.loft(rings, opts);
 }
@@ -40,7 +40,7 @@ function wing(rows, { top, under, tipTop = null, tipFrom = Infinity, fingers = 0
   return s;
 }
 
-const done = (s, opts) => s.build(opts);
+export const done = (s, opts) => s.build(opts);
 
 // ---------------------------------------------------------------------------------------------------------
 // The common loon in breeding plumage: black head with a green sheen, a dagger bill, the white necklace of
@@ -197,7 +197,7 @@ export function mooseModels() {
 // Birds of the open sky, one builder: a body lofted from tail to bill, a tail fan, two wings (separate, so they
 // flap and fold; a folded wing is the same wing turned back along the flank and shortened) and the legs they stand on.
 
-function bird({ rows, colourAt, bill, billColour, tail, tailColour, wingRows, wingOpts, legs = null, s = 1 }) {
+export function bird({ rows, colourAt, bill, billColour, tail, tailColour, wingRows, wingOpts, legs = null, s = 1 }) {
   const b = new Shape();
   body(b, rows.map((r) => [r[0] * s, r[1] * s, r[2] * s, r[3] * s]), 12, (th, p) => [colourAt(p.x / s, Math.sin(th))]);
   body(b, bill.rows.map((r) => [r[0] * s, r[1] * s, r[2] * s, r[3] * s]), 8, () => [billColour], { capStart: true, tipEnd: bill.tip.clone().multiplyScalar(s) });
