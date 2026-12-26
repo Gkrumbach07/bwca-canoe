@@ -71,8 +71,8 @@ try {
     await P.evaluate(async (n) => { // the ground under it as fine as it will get, the store built again over it
       const g = window.__game; for (let i = 0; i < 25; i++) { g.advance(1 / 60, 6); await new Promise((r) => setTimeout(r, 120)); } window.__L = g.props.storeLayout(n); window.__clock(10.5); window.__stand(0, 9, 0, -1, 60); window.__calm(); await new Promise((r) => setTimeout(r, 1500)); window.__L = g.props.storeLayout(n);
       // (the ground under it comes in finer by steps and the store is built again on each: until neither has more to do)
-      let still = 0; for (let i = 0; i < 160 && still < 8; i++) { g.advance(1 / 60, 4); await new Promise((r) => setTimeout(r, 80)); const D = g.tiles.detail, q = g.props.storeLayout(n), busy = g.props.outfittersPending() + (D && D.settled(q.centre.x, q.centre.z, g.player.x, g.player.z) ? 0 : 1); still = busy || q !== window.__L ? 0 : still + 1; window.__L = q; }
-      window.__settled = still >= 8;
+      let still = 0; for (let i = 0; i < 220 && still < 25; i++) { g.advance(1 / 60, 4); await new Promise((r) => setTimeout(r, 80)); const D = g.tiles.detail, q = g.props.storeLayout(n), busy = D && !D.settled(q.centre.x, q.centre.z, g.player.x, g.player.z); still = busy || q !== window.__L ? 0 : still + 1; window.__L = q; }
+      window.__settled = still >= 25;
     }, ep);
     const L = await P.evaluate((n) => {
       const g = window.__game, L = window.__L, num = (v) => (typeof v === 'number' ? +v.toFixed(3) : Array.isArray(v) ? v.map(num) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, q]) => typeof q !== 'function').map(([k, q]) => [k, num(q)])) : v);
