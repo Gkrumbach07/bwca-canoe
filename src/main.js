@@ -73,6 +73,7 @@ import { Sign } from './sign.js'; // tracks, droppings, blood
 import { Smoking } from './smoke.js'; // the smoking rack
 import { FieldBook } from './fieldbook.js'; // the field notes in the book
 import { Critters } from './critters.js'; // the small animals, hits, fines
+import { Pastimes } from './pastimes.js'; // things to do at camp
 import { squirrel as squirrelVoice } from './audio-voices.js';
 import { CoopMaps } from './coop-maps.js'; // co-op: shared map sheets and waypoints
 import { CoopAnim } from './coop-anim.js'; // co-op phase 3, stream B: a friend's figure does what they are doing
@@ -1798,13 +1799,16 @@ async function main() {
     const throwing = (window.__game.throwing = new Throwing({ scene, camera, world, tiles, player, inventory, canoe, input, audio, ripples, hud, pointer, renderer, invView, chase, photo, fishing, coop, energy })); // throw.js: whatever is in your hand
     const bow = (window.__game.bow = new Archery(throwing)); // bow.js: a bow in the hand, drawn with the same button
     const critters = (window.__game.critters = new Critters({ scene, world, tiles, player, fauna, loons, audio, hud, day, inventory, pointer, coop, people: npcs, outfitter, profile, throwing, squirrel: squirrelVoice }));
+    const pastimes = (window.__game.pastimes = new Pastimes({ scene, world, tiles, player, inventory, input, canoe, audio, hud, day, pointer, coop, camera, chase, stars, fauna, fishing, critters, throwing, chores: camp.chores, trip })); // pastimes.js: things to do at camp
+    const once = (what, f) => { try { f(); } catch (e) { if (!pastimes[what]) { pastimes[what] = true; console.warn('pastimes', e); } } };
+    { const upd = actors.update.bind(actors); actors.update = (dt, ...a) => { upd(dt, ...a); once('w4', () => pastimes.friendsLie()); }; }
     const sign = (window.__game.sign = new Sign({ scene, player, world, tiles, critters, throwing, fauna, day, coop, pointer }));
     const smoke = (window.__game.smoke = new Smoking({ scene, player, inventory, camp: window.__game.camp, throwing, critters, pointer, coop, share: window.__game.coopShare, hud }));
     const fieldbook = (window.__game.fieldbook = new FieldBook({ camera, player, world, day, critters, sign, journal, pointer }));
     const hunt = [['sign', sign], ['smoke', smoke], ['fieldbook', fieldbook]];
-    const poseThrow = canoe.update.bind(canoe); canoe.update = (dt) => { try { throwing.before(dt, title.state !== 'game'); } catch (e) { if (!throwing.warned) { throwing.warned = true; console.warn('throw', e); } } poseThrow(dt); try { bow.posed(); } catch (e) { if (!bow.warned) { bow.warned = true; console.warn('bow', e); } } };
+    const poseThrow = canoe.update.bind(canoe); canoe.update = (dt) => { try { throwing.before(dt, title.state !== 'game'); } catch (e) { if (!throwing.warned) { throwing.warned = true; console.warn('throw', e); } } once('w1', () => pastimes.before(dt, title.state !== 'game')); poseThrow(dt); once('w2', () => pastimes.posed()); try { bow.posed(); } catch (e) { if (!bow.warned) { bow.warned = true; console.warn('bow', e); } } };
     const updW = pointer.update.bind(pointer);
-    pointer.update = (dt, shell) => { updW(dt, shell); try { ways.update(shell); } catch (e) { if (!ways.warned) { ways.warned = true; console.warn('coop-maps', e); } } try { throwing.after(dt, shell); critters.update(dt, shell); } catch (e) { if (!critters.warned) { critters.warned = true; console.warn('critters', e); } } for (const [k, o] of hunt) try { o.update(dt, shell); } catch (e) { if (!o.warned) { o.warned = true; console.warn(k, e); } } try { things.update(shell); } catch (e) { if (!things.warned) { things.warned = true; console.warn('my-things', e); } } };
+    pointer.update = (dt, shell) => { updW(dt, shell); try { ways.update(shell); } catch (e) { if (!ways.warned) { ways.warned = true; console.warn('coop-maps', e); } } try { throwing.after(dt, shell); critters.update(dt, shell); once('w3', () => pastimes.update(dt, shell)); } catch (e) { if (!critters.warned) { critters.warned = true; console.warn('critters', e); } } for (const [k, o] of hunt) try { o.update(dt, shell); } catch (e) { if (!o.warned) { o.warned = true; console.warn(k, e); } } try { things.update(shell); } catch (e) { if (!things.warned) { things.warned = true; console.warn('my-things', e); } } };
   }
 
   // ==== loop tasks (2026-11-08): the late season ====

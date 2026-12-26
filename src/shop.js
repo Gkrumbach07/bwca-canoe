@@ -140,6 +140,10 @@ export const CATALOG = [
   { id: 'arrow', name: 'Half a dozen arrows', shelf: 'gear', price: 12, kg: 0.18, qty: 6, words: 'Cedar shafts, steel heads, one orange feather each so you find them again.' },
   { id: 'cord', name: 'Hank of cord', shelf: 'gear', price: 3, kg: 0.05, words: 'Ten feet of braided nylon. You will want it for something.' },
   { id: 'harmonica', name: 'Harmonica', shelf: 'tackle', price: 9, kg: 0.1, words: 'Key of C. Sounds better across a lake than it ever will in here.' },
+  // pastimes.js: for the evenings
+  { id: 'hammock', name: 'Hammock', shelf: 'tackle', price: 28, kg: 0.7, words: 'Striped cotton. Two trees and nowhere to be.' },
+  { id: 'nightline', name: 'Night line', shelf: 'tackle', price: 5, kg: 0.2, words: 'Cord, a hook and a float. My grandfather checked his before coffee.' },
+  { id: 'cards', name: 'Deck of cards', shelf: 'tackle', price: 4, kg: 0.1, words: 'A cribbage board in the lid. The jack of clubs has been to Knife Lake and back.' },
   // --- the lure wall ---------------------------------------------------------------------------------------------
   { id: 'lure:jig', name: 'Jig & twister tail', shelf: 'lure', price: 3, kg: 0.01, words: 'A lead head and a curly tail. Hop it along the bottom for walleye.' },
   { id: 'lure:mepps', name: 'Mepps spinner', shelf: 'lure', price: 6, kg: 0.01, words: 'The blade throws the light. Cast it along the weed edge and the bass come up for it.' },

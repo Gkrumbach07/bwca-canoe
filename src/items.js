@@ -409,7 +409,7 @@ defineItem({ id: 'clothes', name: 'Clothes bag', kind: 'gear', w: 2, h: 2, kg: 2
 // in a pack and stand on the grate (or over the stove), holding the raw things and the water a recipe wants (recipes.js).
 // pot.litres: the water it holds; pot.scale: its look on the grate (cook.js). A save from before has the cook pot as a
 // plain entry; cook.js makes it a container when it finds one.
-const POT_TAKES = ['meal', 'fish', 'food', 'water'];
+const POT_TAKES = ['meal', 'fish', 'food', 'water', 'forage'];
 defineItem({ id: 'potsmall', name: 'Small pot', short: 'Small pot', kind: 'container', w: 2, h: 1, kg: 0.35, price: 14, nest: true, hand: true, pot: { litres: 1, scale: 0.78 }, icon: 'pot', container: { cols: 2, rows: 1, accepts: POT_TAKES }, identity: 'Titanium pot · 1 L, one meal' });
 defineItem({ id: 'pot', name: 'Cook pot', kind: 'container', w: 2, h: 2, kg: 1.2, price: 18, nest: true, hand: true, pot: { litres: 2, scale: 1 }, icon: 'pot', container: { cols: 2, rows: 2, accepts: POT_TAKES }, identity: 'Blackened pot and lid · 2 L' });
 defineItem({ id: 'potbig', name: 'Big camp pot', short: 'Big pot', kind: 'container', w: 3, h: 2, kg: 1.7, price: 24, nest: true, hand: true, pot: { litres: 4, scale: 1.3 }, icon: 'pot', container: { cols: 3, rows: 3, accepts: POT_TAKES }, identity: 'Aluminium group pot · 4 L, a whole fish' });

@@ -13,6 +13,7 @@ import { windHeight } from './waves.js';
 import { TAU, clamp01, smooth, bump, noiseBuffer, roomBuffer, setPos, Voice, songSeason, greenFrogSeason, env } from './audio-kit.js';
 import { Beds } from './audio-beds.js';
 import * as V from './audio-voices.js';
+import * as W from './audio-wild.js';
 import { burnLook } from './burns.js';
 
 const MASTER = 0.9;            // master gain at full volume, after the compressor
@@ -40,6 +41,8 @@ const EMIT = {
   'scrape': [60, V.scrape], // the wetlands round: the hull on the stones of a low creek, hauled over a beaver dam
   'thunder': [20000, V.thunder],
   'tent-zip': [60, tentZip],
+  // the animals of wild.js
+  'frog': [90, V.greenFrog], 'owl': [900, (au, p) => V.owl(au, p, au.rand() < 0.4)], 'drum': [420, W.drum], 'chickadee': [110, W.chickadee], 'warbler': [130, W.warbler], 'osprey': [600, W.osprey], 'peep': [60, W.peep], 'wolf': [6000, W.howl],
 };
 
 // A tent's door zipped shut (camp.js, when the tent is up): the teeth as a run of clicks through a narrow band that
