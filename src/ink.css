@@ -74,3 +74,8 @@ html:root { /* (html: over index.html's own, wherever the build puts the sheet) 
 #settings-card h1, #controls-card h1 { font-size: 42px; }
 #readout .name { font: 700 30px/1.05 var(--poster); letter-spacing: .07em; text-transform: uppercase; }
 #shell:has(#save-line:not([hidden])) #title-sub { display: none; } /* a season's own line stands there: the blurb is for a first look */
+
+/* the book's tabs run along its top edge: with a fourth (Field) the clock bar in the middle stood on it, so it keeps right */
+body:has(#journal.show) #strip { left: auto !important; right: 56px !important; transform: none !important; }
+#journal .book-tabs { gap: 4px; }
+#journal .book-tab { padding-left: 15px; padding-right: 15px; }
