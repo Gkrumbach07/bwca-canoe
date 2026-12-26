@@ -26,7 +26,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME || undefine
 const P = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
 let errs = 0, code = 0;
 P.on('pageerror', (e) => { errs++; log('pageerror', (e.stack || e.message).slice(0, 500)); });
-P.on('console', (m) => { if (m.type() === 'error') log('console', m.text().slice(0, 240)); });
+P.on('console', (m) => { if (m.type() === 'error' || m.text().startsWith('held at')) log('console', m.text().slice(0, 240)); });
 const until = async (fn, a, ms = 120000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await P.evaluate(fn, a).catch(() => false)) return; await sleep(400); } throw new Error('timed out: ' + fn); };
 const check = (name, pass, more) => { log(pass ? 'PASS' : 'FAIL', name, more); if (!pass) code = 1; };
 const layouts = {};
@@ -70,16 +70,19 @@ try {
     }, ep);
     await P.evaluate(async (n) => { // the ground under it as fine as it will get, the store built again over it
       const g = window.__game; for (let i = 0; i < 25; i++) { g.advance(1 / 60, 6); await new Promise((r) => setTimeout(r, 120)); } window.__L = g.props.storeLayout(n); window.__clock(10.5); window.__stand(0, 9, 0, -1, 60); window.__calm(); await new Promise((r) => setTimeout(r, 1500)); window.__L = g.props.storeLayout(n);
+      // (the ground under it comes in finer by steps and the store is built again on each: until neither has more to do)
+      let still = 0; for (let i = 0; i < 160 && still < 8; i++) { g.advance(1 / 60, 4); await new Promise((r) => setTimeout(r, 80)); const D = g.tiles.detail, q = g.props.storeLayout(n), busy = g.props.outfittersPending() + (D && D.settled(q.centre.x, q.centre.z, g.player.x, g.player.z) ? 0 : 1); still = busy || q !== window.__L ? 0 : still + 1; window.__L = q; }
+      window.__settled = still >= 8;
     }, ep);
     const L = await P.evaluate((n) => {
       const g = window.__game, L = window.__L, num = (v) => (typeof v === 'number' ? +v.toFixed(3) : Array.isArray(v) ? v.map(num) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, q]) => typeof q !== 'function').map(([k, q]) => [k, num(q)])) : v);
       const { mesh, glass, glow, boardCanvas, boardTex, site, ...rest } = L, obs = [], seen = new Set();
       for (const e of g.tiles.tiles.values()) for (const o of e.obstacles || []) if (!seen.has(o) && Math.hypot(o.x - L.centre.x, o.z - L.centre.z) < 16) { seen.add(o); if (!o.tree) obs.push(num(o)); }
       const r = g.renderer.info.render; g.step(1 / 60, 1);
-      return { layout: num(rest), obs: obs.map((o) => JSON.stringify(o)).sort(), tris: mesh.geometry.attributes.position.count / 3, meshes: mesh.parent.children.length, look: L.look, draws: r.calls, all: r.triangles };
+      return { settled: window.__settled, layout: num(rest), obs: obs.map((o) => JSON.stringify(o)).sort(), tris: mesh.geometry.attributes.position.count / 3, meshes: mesh.parent.children.length, look: L.look, draws: r.calls, all: r.triangles };
     }, ep);
     layouts[ep] = { layout: L.layout, obs: L.obs };
-    log('store', ep, L.layout.name, L.look, { tris: L.tris, meshes: L.meshes, obstacles: L.obs.length, stairs: L.layout.stairs });
+    log('store', ep, L.layout.name, L.look, { settled: L.settled, tris: L.tris, meshes: L.meshes, obstacles: L.obs.length, stairs: L.layout.stairs });
     if (SAME) {
       const was = JSON.parse(readFileSync(path.resolve(SAME), 'utf8'))[ep], a = JSON.stringify(was && was.layout), c = JSON.stringify(L.layout), gone = was ? was.obs.filter((o) => !L.obs.includes(o)) : ['no store'], come = was ? L.obs.filter((o) => !was.obs.includes(o)) : [];
       check(`${ep}: the layout and every obstacle where they were`, a === c && !gone.length && !come.length, { layout: a === c, gone: gone.slice(0, 3), come: come.slice(0, 3) });
@@ -116,6 +119,8 @@ try {
     }
     if (SETS.includes('creep')) { // from the door and from the yard, at the size it is played, the eye creeping 3 mm a frame: what flickers
       await P.evaluate(() => { const g = window.__game; g.renderer.setSize(1280, 800, false); g.post.resize(1280, 800); g.camera.aspect = 1.6; g.camera.updateProjectionMatrix(); });
+      const people = (n) => P.evaluate((q) => { for (const b of window.__game.npcs.bodies) b.group.traverse((o) => o.layers.set(q)); }, n);
+      await people(31); // (they move of themselves)
       for (const [when, h] of [['day', 10.5], ['dusk', 20.9]]) {
         await P.evaluate(() => window.__stand(-2.2, 2.6, 0, -1)); await clock(h);
         for (const [n, c] of [['8m', 4.3], ['12m', 8.2]]) for (const [way, d] of [['side', [0.003, 0, 0]], ['in', [0, 0, -0.012]]]) {
@@ -124,13 +129,16 @@ try {
             // the part of the picture the room fills, seen in at the door
             const x0 = c0 > 5 ? 560 : 330, x1 = c0 > 5 ? 720 : 950, y0 = c0 > 5 ? 330 : 90, y1 = c0 > 5 ? 520 : 700;
             for (let i = 0; i < 16; i++) { window.__from([-0.25, 1.65, c0].map((v, k) => v + d0[k] * i), [-0.25, 1.45, -3.86].map((v, k) => v + d0[k] * i), 60); g.step(1 / 600, 1); if (i < 2) continue; x.drawImage(g.renderer.domElement, 0, 0); const q = x.getImageData(x0, y0, x1 - x0, y1 - y0).data, s = new Float32Array(q.length / 4); for (let k = 0; k < s.length; k++) s[k] = 0.3 * q[k * 4] + 0.59 * q[k * 4 + 1] + 0.11 * q[k * 4 + 2]; F.push(s); }
-            let back = 0, jump = 0, m = F[0].length; for (let i = 1; i < F.length - 1; i++) for (let k = 0; k < m; k++) { const a = F[i][k] - F[i - 1][k], q = F[i + 1][k] - F[i][k]; if (a * q < 0) { const e = Math.min(Math.abs(a), Math.abs(q)); if (e > 6) back++; if (e > 20) jump++; } }
-            return { backPpm: Math.round(back / m / (F.length - 2) * 1e6), jumpPpm: Math.round(jump / m / (F.length - 2) * 1e6) };
+            const heat = new Uint8Array(F[0].length); let back = 0, jump = 0, m = F[0].length; for (let i = 1; i < F.length - 1; i++) for (let k = 0; k < m; k++) { const a = F[i][k] - F[i - 1][k], q = F[i + 1][k] - F[i][k]; if (a * q < 0) { const e = Math.min(Math.abs(a), Math.abs(q)); if (e > 6) { back++; heat[k] += 20; } if (e > 20) jump++; } }
+            { const w = x1 - x0, h = y1 - y0, im = x.getImageData(x0, y0, w, h); for (let k = 0; k < m; k++) { const l = F[F.length - 1][k] * 0.5; im.data[k * 4] = Math.min(255, l + heat[k] * 5); im.data[k * 4 + 1] = im.data[k * 4 + 2] = heat[k] ? 0 : l; } cv.width = w; cv.height = h; x.putImageData(im, 0, 0); }
+            return { heat: cv.toDataURL('image/png'), backPpm: Math.round(back / m / (F.length - 2) * 1e6), jumpPpm: Math.round(jump / m / (F.length - 2) * 1e6) };
           }, [c, d]);
+          writeFileSync(path.join(OUT, `${ep}-h-${when}-${n}-${way}.png`), Buffer.from(r.heat.split(',')[1], 'base64')); delete r.heat; // where it flickers, in red
           log('creep', ep, when, n, way, r);
           if (way === 'side') await take(`${ep}-c-${when}-${n}`);
         }
       }
+      await people(0);
       await P.evaluate(() => { const g = window.__game; g.renderer.setSize(960, 600, false); g.post.resize(960, 600); });
     }
     if (SETS.includes('dusk')) {
@@ -146,24 +154,25 @@ try {
     if (SETS.includes('walk')) {
       await clock(10.5);
       let w = null; // (a visitor in the doorway holds him off it, as in play: he tries again when they have gone in)
-      for (let k = 1; k < 6 && !(w && w.ok); k++) w = await P.evaluate((tries) => {
+      for (let k = 1; k < 5 && !(w && w.ok); k++) w = await P.evaluate((tries) => {
         const g = window.__game, p = g.player, L = window.__L, A = L.axes.a, B = L.axes.b, inS = () => { const dx = p.x - L.centre.x, dz = p.z - L.centre.z; return [dx * A.x + dz * A.z, dx * B.x + dz * B.z]; };
         const s = L.stairs, way = [[-0.25, 5.2], [-0.25, 3.2], [-0.15, 1.9], [-0.15, -1.3], [0.6, -1.75]], out = { tries, at: [], ok: true };
         g.advance(1 / 60, 120 * tries);
+        const N = g.npcs; if (tries === 4) { out.peopleOff = true; N.holdOff = () => {}; } // the building alone
         window.__calm(); window.__stand(s.a, s.foot + 1.2, 0, -1, 10); window.__calm(); g.advance(1 / 60, 2); g.camera.fov = 60; g.camera.updateProjectionMatrix();
         for (const [a, c] of way) {
           let n = 0, d = 9;
           for (; n < 400; n++) { const [pa, pc] = inS(); d = Math.hypot(a - pa, c - pc); if (d < 0.3) break; const da = a - pa, dc = c - pc, dx = A.x * da + B.x * dc, dz = A.z * da + B.z * dc; g.chase.viewYaw = g.chase.forwardYaw = Math.atan2(-dz, dx); p.input.down.clear(); p.input.down.add('KeyW'); g.advance(1 / 60, 1); }
-          out.at.push({ to: [a, c], frames: n, off: +d.toFixed(2) }); if (d >= 0.3) { out.ok = false; break; }
+          out.at.push({ to: [a, c], frames: n, off: +d.toFixed(2) }); if (d >= 0.3) { out.ok = false; console.info(`held at ${inS().map((v) => v.toFixed(2))}, people near: ` + JSON.stringify(N.bodies.filter((b) => b.who).map((b) => { const q = b.group.getWorldPosition(new g.THREE.Vector3()), dx = q.x - L.centre.x, dz = q.z - L.centre.z; return [+(dx * A.x + dz * A.z).toFixed(2), +(dx * B.x + dz * B.z).toFixed(2)]; }).filter(([a, c]) => Math.hypot(a - inS()[0], c - inS()[1]) < 1.5))); break; }
         }
         p.input.down.clear(); { const o = g.outfitter; out.paused = p.input.paused ? { open: o.open, shelf: !!o.shelfOpen, evac: !!o.evac, veil: !!(o.veil && o.veil.active), bunk: !!o.bunking, docking: !!o.docking, paper: g.hud.paper } : false; } out.mode = p.mode; out.inside = L.inside(p.x, p.z); out.floor = +(p.altitude - L.floorY).toFixed(3); out.pos = inS().map((v) => +v.toFixed(2));
         g.chase.focus = null; g.chase.setMode('first'); { const dx = A.x * 0.4 - B.x, dz = A.z * 0.4 - B.z; p.heading = Math.atan2(-dz, dx); } g.chase.snap(); g.advance(1 / 60, 2); g.chase.viewYaw = p.heading; g.chase.viewPitch = -0.45; g.advance(1 / 60, 20); window.__calm(); return out;
       }, k);
       await take(`${ep}-w1-at-counter`);
-      await P.keyboard.press('e'); await P.evaluate(() => window.__game.step(1 / 60, 3));
+      await P.evaluate(() => { const g = window.__game; g.npcs.claimsE = false; }); await P.keyboard.press('e'); await P.evaluate(() => window.__game.step(1 / 60, 3));
       const open = await P.evaluate(() => ({ hot: window.__game.outfitter.hot && window.__game.outfitter.hot.key, open: !!window.__game.outfitter.open, tab: window.__game.outfitter.tab }));
       check(`${ep}: walked in at the door to the counter, and E opens it`, w.ok && w.inside && open.open, { ...w, ...open });
-      await sleep(400); await P.screenshot({ path: path.join(OUT, `${ep}-w2-open.jpg`), type: 'jpeg', quality: 80 });
+      await P.evaluate(() => { delete window.__game.npcs.holdOff; }); await sleep(400); await P.screenshot({ path: path.join(OUT, `${ep}-w2-open.jpg`), type: 'jpeg', quality: 80 });
       await P.evaluate(() => { const g = window.__game; window.__calm(); g.player.input.once.clear(); g.player.input.down.clear(); g.player.input.paused = false; g.step(1 / 60, 3); window.__calm(); });
     }
   }
