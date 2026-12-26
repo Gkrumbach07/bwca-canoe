@@ -28,6 +28,7 @@
 // drawn step, a little proud of it, as tall as the step; small trees on their ledge and a ragged line of pines
 // and spruce along their top; scree at their foot, a few big blocks against the wall and many small ones
 // thinning out away from it.
+import { REGION, SMALL_REGION } from './scale.js'; // the small map
 import { mulberry32, fbm, hash2, clamp, smoothstep } from './rng.js';
 import { calmAt, rockAt, meadowAt } from './fields.js';
 import { burnLook, KIND as BURN } from './burns.js';
@@ -37,10 +38,10 @@ import { nearRamp } from './ramps.js'; // round ramps
 import { thinKeep } from './views.js'; // round world: the campsites' and portage landings' views to the water
 import { KIND, KIND_LAND, FOREST, SWAMP_SPECIES, ROCK, STYLE_FAMILY, STYLE_ROCKS, UNIT_TAG, cliffStrength } from './land.js'; // d2 land
 
-export const REGION = 640;      // metres: instances are binned into regions for LOD switching and culling
+// instances are binned into regions for LOD switching and culling: 640 m a side, a third of it on the small map (scale.js)
+export { REGION, SMALL_REGION } from './scale.js';
 // The understory, the deadfall and the scree are small and many: they are binned in finer regions so they can
 // be drawn only near the camera without dragging a whole 640 m region of them along.
-export const SMALL_REGION = 320;
 const SMALL = new Set([10, 11, 12, 13, 14, 15, 20, 22, 24]);
 // index order matches vegetation.js SPECIES (the bluff pass appended 17 on: the indices before are unchanged)
 // (the burns pass appended the regrowth, 22; d2 land the black ash, 23: the hardwood swamp's tree, a guest in the birch's bins;

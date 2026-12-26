@@ -1,3 +1,4 @@
+import { SMALL } from './scale.js'; // the small map
 import { rockUniforms } from './rock-paint.js';
 import { QH, QS } from './scale.js'; // the small map
 import * as THREE from 'three';
@@ -1312,7 +1313,7 @@ export class WaterSystem {
       const d = Math.hypot(Math.max(0, Math.abs(_camPos.x - l.cx) - half), Math.max(0, Math.abs(_camPos.z - l.cz) - half));
       saved.push(m, m.geometry, m.count);
       if (d > REFLECTION.reach) { m.visible = false; continue; }
-      m.geometry = d > REFLECTION.full ? l.low : l.full;
+      m.geometry = SMALL || d > REFLECTION.full ? l.low : l.full; // (the small map's lakes are narrow, the woods all round you: at a quarter of the pixels the far twin does)
       if (l.total) m.count = l.total;
     }
     const bg = scene.background, auto = scene.matrixWorldAutoUpdate;

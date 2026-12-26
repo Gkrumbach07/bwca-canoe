@@ -4,8 +4,10 @@
 // is worked out in the stored numbers (a bed's depth by its distance off the shore) stays in them. Every position from a table
 // goes through sx (or scaleDeep) once, as it is read. A season is of one map for good: save.js says which before any of
 // this is read (season-map.js). The tile workers are told in their init (setScale).
-export let SMALL = false, HS = 1, VS = 1, QH = 0.1, QS = 0.1, KM = 1000, CELL_M2 = 100;
-export function setScale(small) { SMALL = !!small; HS = SMALL ? 1 / 3 : 1; VS = SMALL ? 0.6 : 1; QH = 0.1 * VS; QS = 0.1 * HS; KM = 1000 * HS; CELL_M2 = 100 * HS * HS; }
+export let SMALL = false, HS = 1, VS = 1, QH = 0.1, QS = 0.1, KM = 1000, CELL_M2 = 100, REGION = 640, SMALL_REGION = 320;
+export function setScale(small) { SMALL = !!small; HS = SMALL ? 1 / 3 : 1; VS = SMALL ? 0.6 : 1; QH = 0.1 * VS; QS = 0.1 * HS; KM = 1000 * HS; CELL_M2 = 100 * HS * HS; REGION = 640 * HS; SMALL_REGION = 320 * HS; }
+// REGION, SMALL_REGION: the squares the woods are binned in (placement.js), four and eight to a tile on either map: a bin near
+// you is drawn in full, so at 640 m on the small map nearly every tree round you was
 export const sx = (v) => v * HS;
 // KM: the map's metres in a real kilometre. A way or a place far off is told in real miles (the maps, the notices, the drives, the
 // distance paddled); what is near you in the feet you would walk. CELL_M2: a cell of water, in the map's square metres

@@ -1,3 +1,4 @@
+import { SMALL } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { GeoBuilder, CardBuilder, vary } from './geobuilder.js';
 import { mulberry32, hash2, smoothstep } from './rng.js';
@@ -1423,20 +1424,20 @@ function groupMeshes(m) {
 // nearest edge, so the region underfoot always does), and all together with one variant beyond. Shadows only
 // from regions within SHADOW_REACH (for the meshes that carry a region and cast at all).
 export function updateVegetationLOD(meshes, camPos) {
-  const s = LOD_SCALE.value;
+  const s = LOD_SCALE.value, sl = SMALL ? s * 0.4 : s, sc = SMALL ? s * 0.6 : s; // (the small map: lakes a third as wide, three times the woods within reach of the eye)
   CARD.uEye.value.copy(camPos); // where the shadow pass measures the cards' distance from
   for (const m of meshes) {
     const l = m.userData.lod;
     if (!m.matrixWorldAutoUpdate && !l.placed && m.parent) { m.parent.updateWorldMatrix(true, false); m.matrixWorld.multiplyMatrices(m.parent.matrixWorld, m.matrix); l.placed = true; }
     const d = Math.hypot(l.cx - camPos.x, l.cz - camPos.z);
-    m.visible = d < l.cull * s;
-    let want = d > l.lod * s ? l.low : l.full;
+    m.visible = d < l.cull * (l.cull === CULL_DISTANCE ? sc : s);
+    let want = d > l.lod * sl ? l.low : l.full;
     if (l.half) {
       const de = Math.hypot(Math.max(0, Math.abs(camPos.x - l.cx) - l.half), Math.max(0, Math.abs(camPos.z - l.cz) - l.half));
       m.castShadow = l.shadow && de < SHADOW_REACH;
       const G = l.groups;
       if (G) {
-        const near = m.visible && de < NEAR_GROUPS * s;
+        const near = m.visible && de < NEAR_GROUPS * sl;
         if (near && !G.meshes && m.parent) G.meshes = groupMeshes(m);
         if (G.meshes) for (const k of G.meshes) { k.visible = near; k.castShadow = m.castShadow; }
         m.count = near && G.meshes ? G.counts[0] : l.total;

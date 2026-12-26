@@ -26,6 +26,7 @@ const NEIGHBOURHOOD = 2;      // tiles each side of the player's tile
 const FAR_NEIGHBOURHOOD = 1;  // far tiles each side
 const MAX_LOADED = 36;        // fine tiles kept before the least recently wanted are dropped
 const DRAW_DISTANCE = 4600;   // metres to a tile centre; past the fog's far distance plus the tile radius
+const COARSE_FROM = 1400;    // metres to a tile's centre (the small map)
 const FAR_DRAW_DISTANCE = 12000; // far chunks are cheap (2k triangles): keep distant shores around for a clearer sky
 // A built tile is installed in stages (installSteps: the ground and the terrain, then the forest and the lake plants,
 // then the props a trail, a yard or a campsite at a time, then the rest), as many a frame as fit in INSTALL_BUDGET
@@ -746,11 +747,18 @@ export class TileManager {
     this.thicket.update(camPos);
     // round A-C: at a short tree detail distance (Low's 0.5) the far field ends sooner too, past the haze's thick part
     // (8.4 km, not 12): the far chunks are two draw calls each, and Low drew some thirty of them
-    const farReach = FAR_DRAW_DISTANCE * Math.min(1, 0.4 + 0.6 * LOD_SCALE.value);
+    const farReach = FAR_DRAW_DISTANCE * (SMALL ? 0.42 : 1) * // (the small map's haze closes at the same 3 km, over nine times the land)
+      Math.min(1, 0.4 + 0.6 * LOD_SCALE.value);
     for (const [key, g] of this.farChunks) {
       const fine = this.tiles.get(key);
-      if (fine && fine.state === 'ready') { g.visible = false; continue; }
       const d = Math.hypot(g.userData.cx - px, g.userData.cz - pz);
+      if (fine && fine.state === 'ready') {
+        // the small map: nine times the tiles in sight, so past COARSE_FROM a tile's woods stand on the far chunk's ground
+        // (a tenth on before it changes back, so a canoe on the line does not flick it)
+        const coarse = SMALL && !!fine.land && fine.group.visible && d > COARSE_FROM * (fine.coarse ? 0.9 : 1);
+        if (fine.land && fine.coarse !== coarse) { fine.coarse = coarse; for (const m of fine.land) m.visible = !coarse; }
+        g.visible = coarse; continue;
+      }
       g.visible = d < farReach;
     }
   }
@@ -861,6 +869,7 @@ export class TileManager {
     group.updateMatrix();
     for (const m of terrainParts(r.terrain, this.terrainMaterial)) group.add(m); // round A-C: in quarters, culled one by one
     if (r.water) group.add(this.water.makeFarMesh(r.water));
+    e.land = group.children.slice(); // the ground and the lakes, put away for the far chunk's a way off on the small map (update)
     this.scene.add(group);
     freeze(group);
     const fc = this.farChunks.get(e.key);
