@@ -1745,7 +1745,7 @@ function overhead(b, rng, occ) {
   void rng;
 }
 // the frame of the big map of the country, up on the back wall over the permits (the map itself: signsGeometry)
-const COUNTRY = { a0: -0.42, a1: 1.12, y0: 2.66, y1: 3.56 };
+const COUNTRY = { a0: 0.2, a1: 1.52, y0: 2.66, y1: 3.42 }; // (beside the king posts, as you see it from the door)
 function countryFrame(b) {
   const M = COUNTRY, c = -ST.iD, w = C(BEAM), t = 0.06;
   for (const [a0, a1, y0, y1] of [[M.a0 - t, M.a0, M.y0 - t, M.y1 + t], [M.a1, M.a1 + t, M.y0 - t, M.y1 + t], [M.a0, M.a1, M.y1, M.y1 + t], [M.a0, M.a1, M.y0 - t, M.y0]]) sbox(b, a0, a1, y0, y1, c, c + 0.04, TILE.WOOD, w, { grain: a1 - a0 > 0.1 ? 'x' : 'y' });
