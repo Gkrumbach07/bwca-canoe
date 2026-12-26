@@ -180,10 +180,10 @@ export class Critters {
   flee(a, fx, fz, tell = true) {
     if (a.d.air) return;
     if (MINDS[a.kind] && !(a.kind === 'merganser' && tell === 'fly')) { a.spook = { x: fx, z: fz }; a.told = tell; return; }
-    if (a.state === 'flee' || a.state === 'climb' || a.state === 'fly' || a.state === 'under') return;
+    if (a.state === 'flee' || a.state === 'climb' || a.state === 'fly' || a.state === 'under' || a.state === 'plop') return;
     const g = Math.hypot(a.x - fx, a.z - fz) || 1; a.dx = (a.x - fx) / g; a.dz = (a.z - fz) / g; a.t = 0; a.head = 0; a.fold = 1; a.pitch = a.sink = undefined; if (tell) { this.threat = { x: fx, z: fz }; this.scared(a); }
     if (a.d.fly) { a.state = 'fly'; a.vy = a.d.swim ? 1.4 : 2.6; a.heading = headingOf(a.dx, a.dz); if (a.kind === 'grouse') this.whirr(a); if (a.d.swim) this.fauna.splash(a.x, a.z, 0.5, 6); return; }
-    a.state = 'flee'; a.tree = null;
+    a.state = a.d.plop ? 'plop' : 'flee'; a.tree = null; // (a turtle has one way out: off the log)
     if (a.d.tree) { let best = 14; for (const t of this.tiles.treesNear(a.x, a.z, 10)) if (!t.shape && !t.box && t.r > 0.09 && t.r < 0.6) { const q = Math.hypot(t.x - a.x, t.z - a.z); if (q < best) { best = q; a.tree = t; } } }
   }
   noise(x, z, r) { for (const a of this.list) if (Math.hypot(a.x - x, a.z - z) < r) this.flee(a, x + (Math.random() - 0.5), z + (Math.random() - 0.5)); }

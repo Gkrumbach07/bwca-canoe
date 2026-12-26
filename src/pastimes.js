@@ -178,7 +178,7 @@ export class Pastimes {
     // off a rock, head first: in the air over water deep enough, moving
     const ft = p.foot, w = this.world, over = p.mode === 'walk' && ft && ft.air && !p.act && w.shoreAt(p.x, p.z) < 1.2; let deep = 0;
     if (over) { const f = 1.1; deep = w.levelAt(p.x, p.z, 3) - this.tiles.groundAt(p.x + cos(p.heading) * f, p.z - sin(p.heading) * f); }
-    if (over && deep > 0.75 && ft.vy < 2.2 && ft.peak - w.levelAt(p.x, p.z, 3) > 0.7) { this.dive = min(1, this.dive + dt * 2.6); this.high = ft.peak - w.levelAt(p.x, p.z, 3); } else if (p.mode === 'swim' && this.dive > 0) { // in: the splash, and the glide
+    if (over && deep > (this.high ? 0.45 : 0.75) && ft.vy < 2.2 && ft.peak - w.levelAt(p.x, p.z, 3) > 0.7) { this.dive = min(1, this.dive + dt * 2.6); this.high = ft.peak - w.levelAt(p.x, p.z, 3); } else if (p.mode === 'swim' && this.dive > 0) { // in: the splash, and the glide
       if (this.high) { const k = min(2.2, 0.6 + this.high * 0.5); this.fauna.splash(p.x, p.z, 0.8 * k, 16); this.fauna.ring(p.x, p.z, 0.4, 3 * k, 3); this.fauna.emit('splash', p.x, p.level, p.z, 0.8 * k); this.dives = (this.dives || 0) + 1; this.glide = 1.1; this.high = 0; }
       this.dive = max(0, this.dive - dt * 1.4);
     } else { this.dive = max(0, this.dive - dt * 5); this.high = 0; }
