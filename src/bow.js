@@ -79,7 +79,8 @@ export class Archery {
   // --- the frame, before the pose (throw.js before) -----------------------------------------------------------------------
   before(dt, ok, button) {
     const T = this.T, p = T.player, st = T.canoe.state, id = ok ? this.held() : null, B = BOWS[id || this.id];
-    if (id) this.id = id;
+    if (id) this.id = id; else if (!B) { this.w = 0; this.pull = 0; p.bowUp = false; return; } // (no bow yet: a first frame's clock can run backwards, which raised one)
+    dt = Math.max(0, dt);
     const want = !!id && button && this.after <= 0; this.t += dt;
     if (want && this.w === 0) { const n = this.nockable(); this.arrow = n ? n.e.id : null; this.full = 0; this.pick(); this.creak(); }
     if (want) { this.w = Math.min(1, this.w + dt / RAISE); if (this.w > 0.6) this.pull = Math.min(1, this.pull + dt / B.t); if (this.pull >= 1) this.full += dt; } else {
