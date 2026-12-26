@@ -1,4 +1,7 @@
 // Co-op: what an open inventory costs with a friend about (redraws a second, on both screens). Run as scripts/coop/share.mjs.
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
@@ -96,20 +99,34 @@ try {
   await until(B, () => window.__game.coop.role === 'guest' && window.__game.title.state === 'game' && !window.__game.player.teleporting, null, 120000);
   await until(A, () => window.__game.coop.remotes.size === 1);
   await until(B, () => window.__game.coop.remotes.size === 1);
+  const ids = { host: await A.evaluate(() => window.__game.coop.id), guest: await B.evaluate(() => window.__game.coop.id) };
+  log('joined', ids);
+  await until(B, (s) => { const c = window.__game.camp.nearestSite(s.x, s.z, 80, true); return !!(c && c.layout); }, site, 60000);
+  const gOk = await B.evaluate((L) => {
+    const g = window.__game, p = g.player, F = L.fire;
+    if (g.outfitter.open) g.outfitter.hide();
+    const ok = p.standAt({ x: F.x - 1.6, z: F.z + 0.8, heading: Math.PI / 2, drop: { x: F.x - 3, z: F.z - 4, heading: 0 } }) || p.standAt({ x: F.x - 1.6, z: F.z + 0.8, heading: Math.PI / 2, drop: { x: F.x - 1, z: F.z + 3, heading: 0 } });
+    g.chase.snap && g.chase.snap();
+    return { ok, mode: p.mode, x: p.x, z: p.z };
+  }, L);
+  log('[guest] at the ring', gOk);
+  await sleep(2500);
+  const pubs = await Promise.all([A.evaluate(() => window.__game.coopShare.stats()), B.evaluate(() => window.__game.coopShare.stats())]);
+  log('pubs', JSON.stringify(pubs.map((s) => ({ out: s.pubOut, in: s.pubIn, friends: s.friends }))));
 
   // --- the measure: the book open on the pack on both screens, a pack each set down, then what each second costs
   const instrument = (p) => p.evaluate(async () => {
     const g = window.__game, L = (window.__lag = { builds: 0, renderMs: 0, long: 0, longMs: 0, maxGap: 0, diffs: {}, moves: [] });
     const s = g.coopShare, send = g.coop.send.bind(g.coop); let last = null;
-    g.coop.send = (m) => { if (m.t === 'pub') { if (last) for (const k of Object.keys(m)) if (JSON.stringify(m[k]) !== JSON.stringify(last[k])) L.diffs[k] = (L.diffs[k] || 0) + 1; last = JSON.parse(JSON.stringify(m)); } return send(m); };
+    g.coop.send = (m) => { if (m.t === 'pub') { if (last) for (const k of Object.keys(m)) if (JSON.stringify(m[k]) !== JSON.stringify(last[k])) { L.diffs[k] = (L.diffs[k] || 0) + 1; if (k === 'c') L.last = m.c.filter((q, i) => JSON.stringify(q) !== JSON.stringify(last.c[i])).slice(0, 2).map((q) => `${q.item}:${JSON.stringify(q.grid.map((e) => e.data)).slice(0, 160)}`); } last = JSON.parse(JSON.stringify(m)); } return send(m); };
     new MutationObserver((ms) => { if (ms.some((m) => [...m.addedNodes].some((n) => n.classList && n.classList.contains('mn-body')))) L.builds++; }).observe(document.body, { childList: true, subtree: true });
     void s;
   });
-  const snap = (p) => p.evaluate(() => { const L = window.__lag, n = window.__game.coopShare.n; return { builds: L.builds, pubOut: n.pubOut, pubIn: n.pubIn, diffs: { ...L.diffs } }; });
+  const snap = (p) => p.evaluate(() => { const L = window.__lag, n = window.__game.coopShare.n; return { builds: L.builds, pubOut: n.pubOut, pubIn: n.pubIn, diffs: { ...L.diffs }, last: L.last }; });
   const during = async (name, act, ms = 5000) => {
     const a = [await snap(A), await snap(B)]; await act(); await sleep(ms);
     const b = [await snap(A), await snap(B)];
-    log(name, JSON.stringify(['host', 'guest'].map((w, i) => ({ w, builds: b[i].builds - a[i].builds, pubOut: b[i].pubOut - a[i].pubOut, pubIn: b[i].pubIn - a[i].pubIn, diffs: b[i].diffs }))));
+    log(name, JSON.stringify(['host', 'guest'].map((w, i) => ({ w, builds: b[i].builds - a[i].builds, pubOut: b[i].pubOut - a[i].pubOut, pubIn: b[i].pubIn - a[i].pubIn, diffs: b[i].diffs, last: b[i].last }))));
     return b.map((q, i) => q.builds - a[i].builds);
   };
   await instrument(A); await instrument(B);
@@ -120,8 +137,16 @@ try {
   await A.screenshot({ path: path.join(OUT, 'book.png') });
   const quiet = await during('quiet, both books open', async () => {});
   // a wet stick drying, a fire burning, a pot on: what a camp has in the evening
-  const lit = await A.evaluate((L) => { const g = window.__game, inv = g.inventory, c = g.camp.nearestSite(L.fire.x, L.fire.z, 80, true); let how = null; try { const b = inv.containers.find((q) => q.item === 'firefuel') || (g.chores || g.camp.chores).fuelBin?.(c); how = !!b; } catch (e) { how = e.message; } const w = inv.cont(window.__pack); const r = inv.put(w, 'stick', { qty: 1, data: { wet: 5 } }); return { how, r: !!r, ids: w.grid.map((e) => e.id).slice(0, 20) }; }, L);
-  log('wet stick', JSON.stringify(lit));
+  const lit = await A.evaluate((L) => {
+    const g = window.__game, inv = g.inventory, ch = g.chores || g.camp.chores, site = g.camp.registry.site(L.key), w = inv.cont(window.__pack);
+    const b = ch.fuelBin(L.key, site); ch.grate(L.key, site);
+    for (let i = 0; i < 6; i++) inv.put(b, 'wood:branch', { quiet: true });
+    b.at.armed = true; inv.emit('items');
+    const r = inv.setDown ? inv.put(w, 'wood:branch', { qty: 1, data: { wet: 5 } }) : null;
+    return { wet: !!r, armed: true };
+  }, L);
+  log('a fire and a wet branch', JSON.stringify(lit));
+  await sleep(3000);
   const drying = await during('a wet stick drying in the host’s pack on the ground', async () => {});
   // the guest moves a thing about its own pack while the host looks
   const mv = await B.evaluate(async () => {

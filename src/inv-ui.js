@@ -956,15 +956,16 @@ function listen() {
   if (n && listeningNear !== n && typeof n.onChange === 'function') { listeningNear = n; n.onChange(() => soon(false)); }
 }
 // the open screens redrawn after this event: all of it (the inventory changed), or only if what they show changed
-let pendForce = false;
+let pendForce = false, pressed = false; // (pressed: a thing under the mouse button, not yet dragged: its element stays put)
 function soon(force = true) {
-  if (drag) { dirty = true; return; }
+  if (drag || pressed) { dirty = true; return; }
   pendForce = pendForce || force;
   if (pend) return;
   pend = true;
   setTimeout(() => { pend = false; const f = pendForce; pendForce = false; for (const s of SCREENS) if (s.open) s.render(f); }, 0);
 }
 export function refresh() { version++; soon(); }
+export function refreshIfChanged() { soon(false); } // co-op: a friend's things came in (coop-share.js); redrawn only if what is shown changed
 
 export function grid(el, container, opts = {}) {
   const old = GRIDS.get(el); if (old) old.destroy();
@@ -987,6 +988,7 @@ class Grid {
     el.textContent = '';
     for (const r of this.c.boards || []) { const bd = mk('div', 'ig-board'); bd.style.top = `${r * CELL - 7}px`; el.appendChild(bd); }
     for (const e of this.c.grid || []) el.appendChild(this.itemEl(e));
+    if (!this.opts.bin && !this.opts.shelf && ctx.coopTabs && ctx.coopTabs.coming) for (const e of ctx.coopTabs.coming(this.c.id)) el.appendChild(this.itemEl(e)); // co-op: taken from a friend's, on its way
   }
   itemEl(e) {
     const d = itemDef(e.id), [w, h] = dims(d, e.rot), [uw, uh] = dims(d, 0), shelf = !!this.opts.shelf, bin = this.opts.bin;
@@ -1093,6 +1095,7 @@ function pressThing(t, el, ev, onClick = null) {
   follow(st, onClick);
 }
 function follow(st, onClick) {
+  pressed = true;
   const move = (m) => {
     if (!st.started && Math.hypot(m.clientX - st.x0, m.clientY - st.y0) > 5) begin(st);
     if (st.started) over(st, m.clientX, m.clientY);
@@ -1100,11 +1103,13 @@ function follow(st, onClick) {
   const up = (u) => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
+    pressed = false;
     if (st.started) end(st, u.clientX, u.clientY);
-    else if (onClick) onClick();
+    else { if (onClick) onClick(); if (dirty) { dirty = false; soon(false); } }
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', () => { pressed = false; }, { once: true });
 }
 // fb5 B (rule 1): R is taught on the first few drags of a thing that turns, then it's learned
 const R_HINTS = 3, R_KEY = 'bwca-canoe:fb5-rturn';
@@ -2119,7 +2124,7 @@ export class MineSide {
       p ? p.mode : '', onFoot() ? 1 : 0, typeof inv.nearCanoe === 'function' && inv.nearCanoe() ? 1 : 0, typeof inv.nearTent === 'function' && inv.nearTent() ? 1 : 0, this.pieces.map((q) => q.uid).join(), lo, this.pendLit || '', st, ctx.coopTabs ? ctx.coopTabs.sig() : ''].join('|');
   }
   render(force) {
-    if (drag) { dirty = true; return; }
+    if (drag || pressed) { dirty = true; return; }
     const sig = this.sigNow(); if (!force && sig === this.sig) return;
     this.sig = sig;
     const T = this.tabs(), left = this.pane ? T.yours : [...T.yours, ...T.around];
@@ -2379,7 +2384,7 @@ export class PackSide {
   }
   render(force) {
     if (!this.open) return;
-    if (drag) { dirty = true; return; }
+    if (drag || pressed) { dirty = true; return; }
     const w = this.headWords(), sig = [w.kicker, w.h2, w.sub, w.money].join('|');
     if (this.fresh) {
       this.fresh = false;
@@ -2459,7 +2464,7 @@ export class ShelfScreen {
   update() { if (!this.open) return; tickHold(this); tickTimers(); this.render(false); }
   render(force) {
     if (!this.open) return;
-    if (drag) { dirty = true; return; }
+    if (drag || pressed) { dirty = true; return; }
     const inv = model(), all = inv.reachable(ctx.player) || [], money = this.money(), s = this.spec, r = this.receipt;
     const sig = [version, all.map((c) => `${c.id}:${c.where}`).join(), money, r ? r.words : '', this.bought ? this.bought.id : ''].join('|');
     if (this.fresh) {

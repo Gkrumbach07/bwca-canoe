@@ -42,7 +42,7 @@ import { onboarding } from './onboarding.js'; // r3 replay: no canoe before the 
 import { tentPose } from './props.js';
 import { tentOf } from './tent.js';
 import { REACH, HULL_REACH } from './inventory.js';
-import { attach as uiAttach, refresh as uiRefresh, note as uiNote } from './inv-ui.js';
+import { attach as uiAttach, refresh as uiRefresh, refreshIfChanged as uiIfChanged, note as uiNote } from './inv-ui.js';
 import { tentFoot, hullFoot, overlap } from './footprints.js';
 import { hold } from './hold.js';
 import { LOWER, BARRELS as BARREL_H } from './hang.js';
@@ -64,6 +64,10 @@ const pfx = (peer) => `p${peer}:`;
 const unpfx = (s) => String(s).replace(/^p[^:]*:/, '');
 const pickAt = (at) => { if (!at) return null; const o = {}; for (const k of AT_KEYS) if (at[k] !== undefined) o[k] = at[k]; return o; };
 
+// What counts as a change (2026-12-25, "inventory lags like crazy" in co-op): wet wood dries and a fire's hours run in the
+// rain a hair at a time, four times a second; each was a whole pub, and each pub redrew every friend's open book. Such
+// numbers count a step at a time: wet by the quarter hour, a fire's end by the hundredth, the rest of a thing's data by the hundredth.
+const coarse = (k, v) => (typeof v !== 'number' || Number.isInteger(v) ? v : k === 'wet' ? Math.ceil(v * 4) / 4 : k === 'v' ? Math.round(v * 20) / 20 : Math.round(v * 100) / 100);
 const HULL_HALF = 2.3, HULL_R = 0.42, WALKER_R = 0.32; // m: a hull as a capsule along its heading; the walker a circle
 const APART = { most: 2.5, brake: 6 };                  // m/s the overlap is taken out at most; 1/s the speed into it lost
 // a hull as a segment: heading h has the bow at (cos h, -sin h)
@@ -176,7 +180,7 @@ export class CoopShare {
       g.chores.friendPiles = () => this.groundOf((c) => c.item === 'pile'); // (their woodpiles drawn as ours: chores.drawPiles)
     }
     if (g.camp) g.camp.others = () => this.others(); // (tent, tarp and hang: a friend's footprints, refused like our own)
-    uiAttach({ coopTabs: { tabs: () => this.tabs(), sig: () => this.tabSig() } });
+    uiAttach({ coopTabs: { tabs: () => this.tabs(), sig: () => this.tabSig(), coming: (cId) => this.coming(cId) } });
     this.hookNearby();
   }
   get g() { return this.coop.g; }
@@ -216,7 +220,7 @@ export class CoopShare {
     this.pubT = now;
     const body = this.pubNow();
     if (!body) return;
-    const s = JSON.stringify(body);
+    const s = JSON.stringify(body, coarse);
     if (s !== this.lastPub || this.force) {
       if (this.coop.send({ t: 'pub', ...body })) { this.lastPub = s; this.force = false; this.n.pubOut++; }
     }
@@ -255,12 +259,12 @@ export class CoopShare {
     f.pub = m;
     const containers = (m.c || []).filter((c) => c && itemDef(c.item)).map((c) => ({ ...c, id: P + c.id, in: c.in ? P + c.in : null, grid: (c.grid || []).filter((e) => e && itemDef(e.id)).map((e) => ({ ...e, uid: P + e.uid })) }));
     const long = (m.l || []).filter((l) => l && itemDef(l.id)).map((l) => ({ ...l, uid: P + l.uid }));
+    for (const c of containers) c.sig = JSON.stringify([c.item, c.where, c.in, c.grid], coarse); // (what its tab shows: tabSig)
     f.mirror.set(containers, long);
     this.applyTarps(f);
     this.applyFires(f);
     f.tentWant = m.tent || null;
-    this.ver++;
-    uiRefresh();
+    uiIfChanged(); // (only if something within reach is changed: a friend's things elsewhere, or drying, leave the open book be)
   }
   gotTook(m) {
     if (!m.from || m.from === this.coop.id) return;
@@ -546,7 +550,13 @@ export class CoopShare {
   }
   tabSig() {
     if (!this.coop.live || !this.friends.size) return '';
-    return `${this.ver}:${this.reachable().map(({ c }) => c.id).join(',')}:${[...this.pending.keys()].join(',')}`;
+    return `${this.ver}:${this.reachable().map(({ c }) => `${c.id}${c.sig || ''}`).join(',')}:${[...this.pending.keys()].join(',')}`;
+  }
+  // what is on its way into our container cId from a friend's: shown where it was dropped until the answer lands it
+  coming(cId) {
+    const out = [];
+    for (const q of this.pending.values()) if (q.op === 'take' && q.toCId === cId && q.x != null) out.push({ uid: `pend:${q.rid}`, id: q.itemId, qty: q.qty, x: q.x, y: q.y, rot: q.rot ? 1 : 0, fixed: true });
+    return out;
   }
   // a friend's container as a bin (inv-ui.js binContainer): its things at their cells, what we are taking out hidden,
   // what we are putting in shown; take and drop are requests to its owner
