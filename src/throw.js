@@ -21,7 +21,7 @@ defineItem({ id: 'stick:sharp', name: 'Sharpened stick', short: 'Spear', kind: '
 defineItem({ id: 'harmonica', name: 'Harmonica', short: 'Harmonica', kind: 'tool', w: 1, h: 1, kg: 0.1, price: 9, icon: 'harmonica', model: 'harmonica', identity: 'Ten holes, key of C' });
 
 const G = 9.81, STEP = 1 / 120, WIND = 0.75;         // s to a full draw of the arm
-const SHARP = /^(knife|hatchet|axe|axehead|stick:sharp)$/, SPEAR = /^stick:sharp$/;
+const SHARP = /^(knife|hatchet|axe|axehead|stick:sharp|arrow|arrow:stick)$/, SPEAR = /^(stick:sharp|arrow|arrow:stick|bow:.*)$/, ARROW = /^arrow(:stick)?$/;
 const SOFT = /(bag|pad|blanket|tarp|jacket|toque|cap|clothes|sheet|map|headnet|pillow|glove|sock)/;
 const SINKS = /^(pot|stove|fuel|camera|headlamp|bottle|secchi|stone|harmonica|lure:|saw|knife|hatchet|axe)/;
 const SCALE = [262, 311, 349, 370, 392, 466, 523, 622, 698, 740, 784, 932]; // a blues, two octaves
@@ -54,7 +54,9 @@ export class Throwing {
     this.pointer.register(tg); this.pointer.registerWater(tg);
     const c = this.coop;
     if (c) {
-      c.on('thr', (m) => this.gotThrow(m)); c.on('thrx', (m) => { const b = this.bodies.get(`${m.from}:${m.k}`); if (b) this.remove(b); });
+      c.on('thr', (m) => this.gotThrow(m)); c.on('thrx', (m) => { const b = this.bodies.get(`${m.from}:${m.k}`); if (m.g === c.id && b) this.gain(b.id, 1, b.data); if (b) this.remove(b); });
+      c.on('thrs', (m) => { const b = this.bodies.get(`${m.from}:${m.k}`); if (!b || !b.arrow || !Array.isArray(m.p) || !m.p.every(Number.isFinite)) return; b.p.fromArray(m.p); b.v.set(0, 0, 0); b.t = 0; b.flat = !!m.f; if (m.w) { b.st = 'float'; b.ang = 0; } else { b.st = 'stuck'; if (Array.isArray(m.q) && m.q.length === 4 && m.q.every(Number.isFinite)) b.q = new THREE.Quaternion().fromArray(m.q).normalize(); } this.place(b); });
+      c.on('thrg', (m) => { const b = this.bodies.get(`me:${m.k}`), inv = this.inventory, i = b && b.obj ? inv.containers.indexOf(b.obj) : -1; if (i < 0 || m.to !== c.id || (b.st !== 'stuck' && b.st !== 'float')) return; inv.containers.splice(i, 1); inv.emit('containers'); c.send({ t: 'thrx', k: b.k, g: m.from }); this.remove(b); }); // (a friend pulls ours out: theirs now)
       c.on('hit', (m) => { if (m.to === c.id) this.gotHit(m); }); c.on('harp', (m) => this.gotHarp(m));
       c.onPeers((what, p) => { if (what === 'leave' && p) { this.harpStop(p.id); for (const b of [...this.bodies.values()]) if (b.from === p.id) this.remove(b); } });
     }
@@ -113,9 +115,33 @@ export class Throwing {
     if (this.coop && this.coop.live) this.coop.send({ t: 'thr', k: b.k, id: h.id, d: data, g: r2(h.kg), p: [r2(from.x), r2(from.y), r2(from.z)], v: [r2(vel.x), r2(vel.y), r2(vel.z)], s: r2(b.spin), w: b.whole ? 1 : 0 });
     return b;
   }
+  // one loose thing sent off by something other than the arm (bow.js): it is ours, in the air, until it lies somewhere
+  shoot(id, kg, from, vel, data = null) {
+    const inv = this.inventory, p = this.player, obj = inv.addContainer('pile', 'air', null, { quiet: true }); inv.put(obj, id, { data, quiet: true });
+    obj.at = { x: p.x, z: p.z, y: p.groundAt(p.x, p.z), heading: 0, left: true };
+    const b = this.launch({ k: this.n++, id, data, kg, p: from, v: vel, spin: 0, whole: false }); b.obj = obj; b.mine = true; inv.emit('containers');
+    if (this.coop && this.coop.live) this.coop.send({ t: 'thr', k: b.k, id, d: data, g: kg, p: [r2(from.x), r2(from.y), r2(from.z)], v: [r2(vel.x), r2(vel.y), r2(vel.z)], s: 0, w: 0 });
+    return b;
+  }
+  // n of a thing to have: onto the same in a hand, into the free hand, else where there is room, else at your feet
+  gain(id, n = 1, data = null) {
+    const inv = this.inventory, p = this.player, max = (itemDef(id) || {}).stack || 1;
+    const c = inv.containers.find((k) => k.where === 'hands' && k.item === 'inhand' && k.grid[0] && k.grid[0].id === id && k.grid[0].qty + n <= max);
+    if (c && !data) { c.grid[0].qty += n; inv.emit('items'); return true; }
+    if (inv.toHandNew(id, { qty: n, data }).ok || inv.place(id, n, { data }).ok) return true;
+    if (p.mode !== 'walk' || p.ride) { this.hud.note(inv.handsFullWords, 3); return false; }
+    const pl = inv.addContainer('pile', 'ground', { ...(inv.downSpot() || { x: p.x, z: p.z }), y: p.groundAt(p.x, p.z), heading: p.heading, left: true }, { quiet: true }); inv.put(pl, id, { qty: n, data }); inv.emit('ground'); return true;
+  }
+  // an arrow at rest lies where it is, to be picked up (it does not go into a heap)
+  lay(b, x = b.p.x, z = b.p.z) {
+    const g = this.player.groundAt(x, z), w = this.world; b.near = null;
+    if (w.shoreAt(x, z) < 0 && w.levelAt(x, z, 3) > g + 0.03) { b.p.set(x, w.levelAt(x, z, 3), z); b.v.set(0, 0, 0); b.st = 'float'; b.t = 0; b.ang = 0; if (b.mine) this.settled(b); return; }
+    const c = Math.cos(b.yaw) * 0.3, s = -Math.sin(b.yaw) * 0.3; _n.set(2 * c, this.player.groundAt(x + c, z + s) - this.player.groundAt(x - c, z - s), 2 * s).normalize();
+    b.st = 'stuck'; b.t = 0; b.flat = true; b.p.set(x, g + 0.02, z); b.q = new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), _n); this.settled(b); this.place(b);
+  }
   launch({ k, id, data, kg, p, v, spin, whole, from = null }) {
     const mesh = this.meshFor(id, data, whole), key = from == null ? `me:${k}` : `${from}:${k}`;
-    const b = { key, k, from, id, data, kg, whole, mesh, p: V(p.x, p.y, p.z), v: V(v.x, v.y, v.z), spin, ang: 0, st: 'air', t: 0, r: Math.min(0.22, 0.05 + 0.05 * Math.cbrt(kg)), skips: 0, near: null, nx: NaN, nz: NaN, acc: 0, point: SHARP.test(id), yaw: Math.atan2(-v.z, v.x), hit: new Set() };
+    const b = { key, k, from, id, data, kg, whole, mesh, p: V(p.x, p.y, p.z), v: V(v.x, v.y, v.z), spin, ang: 0, st: 'air', t: 0, r: Math.min(0.22, 0.05 + 0.05 * Math.cbrt(kg)), skips: 0, near: null, nx: NaN, nz: NaN, acc: 0, point: SHARP.test(id), arrow: ARROW.test(id), yaw: Math.atan2(-v.z, v.x), hit: new Set() };
     this.scene.add(mesh); this.bodies.set(key, b); this.place(b);
     return b;
   }
@@ -128,7 +154,7 @@ export class Throwing {
   }
   place(b) {
     const m = b.mesh; m.position.copy(b.p);
-    if (b.st === 'stuck') { m.quaternion.copy(b.q); return; }
+    if (b.st === 'stuck' || b.st === 'in') { m.quaternion.copy(b.q); return; }
     const pitch = b.spin === 0 && b.st === 'air' ? Math.atan2(b.v.y, Math.hypot(b.v.x, b.v.z)) : b.id === 'stone' && b.st === 'air' ? 0.12 : -b.ang;
     m.rotation.set(0, b.yaw + (b.id === 'stone' ? b.ang : 0), b.st === 'air' ? pitch : 0, 'YZX');
   }
@@ -141,7 +167,7 @@ export class Throwing {
     p.addScaledVector(v, dt); b.ang += b.spin * dt; b.t += dt;
     if (!w.isReady(p.x, p.z)) { this.rest(b); return; }
     // whoever is in the way (only the thrower's game says so)
-    if (b.mine && sp > 1.5) { const E = damageOf(b.id, b.kg, sp, b.point); for (const fn of this.hitters) if (fn(b, x0, y0, z0, p.x, p.y, p.z, E)) { this.thud(p, b.kg, 'body'); v.multiplyScalar(-0.15); v.y = 0.8; b.point = false; break; } }
+    if (b.mine && sp > 1.5) { const E = damageOf(b.id, b.kg, sp, b.point); for (const fn of this.hitters) if (fn(b, x0, y0, z0, p.x, p.y, p.z, E)) { this.thud(p, b.arrow ? 1 : b.kg, 'body'); if (b.arrow && this.bow && this.bow.strike(b)) return; v.multiplyScalar(-0.15); v.y = 0.8; b.point = false; break; } }
     if (!b.near || Math.hypot(p.x - b.nx, p.z - b.nz) > 2.5) { b.near = this.tiles.treesNear(p.x, p.z, 4.5); b.nx = p.x; b.nz = p.z; }
     for (const t of b.near) {
       let nx = 0, nz = 0, over = 0;
@@ -176,12 +202,12 @@ export class Throwing {
   bounce(b, nx, ny, nz, what, thing = null) {
     const v = b.v, vn = v.x * nx + v.y * ny + v.z * nz, sp = v.length(); if (vn >= 0) return;
     // a blade or a point goes in: a spear always, a blade when it comes round edge first
-    if (b.point && sp > 6 && -vn > sp * 0.45 && what !== 'rock') {
+    if (b.point && sp > 6 && -vn > sp * (b.arrow ? 0.1 : 0.45) && what !== 'rock') {
       const turn = ((b.ang / (2 * Math.PI)) % 1 + 1) % 1, edge = b.spin === 0 || turn < 0.3 || turn > 0.7;
       if (edge) {
         b.st = 'stuck'; b.t = 0; const d = V().copy(v).normalize();
-        b.q = new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), d); b.p.addScaledVector(d, -(b.spin === 0 ? 0.62 : 0.08));
-        this.thud(b.p, 1.5, 'stick'); this.settled(b, what); return;
+        b.q = new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), d); b.p.addScaledVector(d, -(b.arrow ? 0.27 : b.spin === 0 ? 0.62 : 0.08));
+        this.thud(b.p, b.arrow ? 0.6 : 1.5, 'stick'); this.settled(b, what); if (b.arrow) for (const fn of this.landers) fn(b.p.x, b.p.z, b.kg); return;
       }
     }
     if (sp > 1.2) this.thud(b.p, b.kg * Math.min(1.5, sp / 8), what === 'ground' ? 'ground' : what);
@@ -220,10 +246,14 @@ export class Throwing {
     p.y = w.levelAt(p.x, p.z, 3) + 0.03 * Math.sin(b.t * 1.7);
     if (b.obj && (b.sync = (b.sync || 0) + dt) > 1) { b.sync = 0; b.obj.at.x = p.x; b.obj.at.z = p.z; b.obj.at.y = p.y; }
   }
-  settled(b) { if (b.obj) Object.assign(b.obj.at, { x: b.p.x, z: b.p.z, y: this.player.groundAt(b.p.x, b.p.z), heading: b.yaw }); }
+  settled(b) {
+    if (b.obj) Object.assign(b.obj.at, { x: b.p.x, z: b.p.z, y: this.player.groundAt(b.p.x, b.p.z), heading: b.yaw });
+    if (b.arrow && b.mine && this.coop && this.coop.live) this.coop.send({ t: 'thrs', k: b.k, p: b.p.toArray().map(r2), q: b.q ? b.q.toArray().map((v) => Math.round(v * 1e3) / 1e3) : null, f: b.flat ? 1 : 0, w: b.st === 'float' ? 1 : 0 }); // (an arrow lies for a friend where it lies for us)
+  }
   end(b) { if (b.mine && this.coop && this.coop.live) this.coop.send({ t: 'thrx', k: b.k }); this.remove(b); }
   rest(b) {
     if (b.id === 'stone') { this.stones.push({ x: b.p.x, y: this.player.groundAt(b.p.x, b.p.z), z: b.p.z, yaw: b.ang, key: `t${this.n++}` }); if (this.stones.length > 40) this.stones.shift(); this.fx = NaN; this.remove(b); return; }
+    if (b.arrow) { this.lay(b); return; }
     if (!b.mine) { b.st = 'done'; b.t = 0; return; } // (theirs: gone as soon as the real one is there)
     if (b.obj && b.obj.where === 'air') { this.settled(b); b.obj.where = 'ground'; this.inventory.emit('ground'); }
     this.end(b);
@@ -231,7 +261,9 @@ export class Throwing {
   // back in the hand (or the canoe), out of a trunk or off the water
   take(b) {
     const inv = this.inventory, o = b.obj, hand = inv.freeHand(), afloat = this.player.mode === 'paddle';
+    if (!b.mine) { if (this.coop && this.coop.live) this.coop.send({ t: 'thrg', to: b.from, k: b.k }); return; } // (a friend's: asked for, it comes with their answer)
     if (!o) return;
+    if (b.arrow) { if (!this.gain(b.id, 1, b.data)) return; inv.containers.splice(inv.containers.indexOf(o), 1); inv.emit('containers'); this.end(b); return; }
     if (o.item === 'pile') {
       const e = o.grid[0], r = e && inv.toHandNew(e.id, { data: e.data || null });
       if (!r || !r.ok) { this.hud.note((r && r.why) || inv.handsFullWords, 3); return; }
@@ -270,10 +302,10 @@ export class Throwing {
     const out = [], ok = this.player.mode === 'walk';
     if (ok) for (const s of this.lie) { if (near.flat(s.x, s.z) > near.reach) continue; const h = near.sphere(s.x, s.y + 0.03, s.z, 0.14); if (h) out.push({ dist: h.t, miss: h.miss, target: { kind: 'item', ref: `stone:${s.key}`, label: 'a stone', e: { verb: 'Pick up', run: () => this.pickStone(s) }, box: { x: s.x, y: s.y + 0.03, z: s.z, hx: 0.08, hy: 0.04, hz: 0.08 } } }); }
     for (const b of this.bodies.values()) {
-      if (!b.mine || (b.st !== 'stuck' && b.st !== 'float')) continue;
+      if ((!b.mine && !b.arrow) || (b.st !== 'stuck' && b.st !== 'float')) continue;
       if (near.flat(b.p.x, b.p.z) > (ok ? near.reach + 0.5 : 4)) continue;
       const h = near.sphere(b.p.x, b.p.y, b.p.z, ok ? 0.4 : 0.8);
-      if (h) out.push({ dist: h.t, miss: h.miss, target: { kind: 'item', ref: b.key, label: `the ${nm(b.id)}`, e: { verb: b.st === 'stuck' ? 'Pull it out' : 'Pick up', run: () => this.take(b) }, mesh: b.mesh } });
+      if (h) out.push({ dist: h.t, miss: h.miss, target: { kind: 'item', ref: b.key, label: `the ${nm(b.id)}`, e: { verb: b.st === 'stuck' && !b.flat ? 'Pull it out' : 'Pick up', run: () => this.take(b) }, mesh: b.mesh } });
     }
     return out;
   }
@@ -283,7 +315,7 @@ export class Throwing {
   inHands(test) { for (const h of this.inventory.hands) { const c = h && h.container && this.inventory.cont(h.container); if (c && (c.item === 'inhand' || c.item === 'woodarms')) { const e = c.grid.find((q) => test(q.id, q)); if (e) return { c, e }; } } return null; }
   use() {
     const inv = this.inventory, p = this.player;
-    if (p.mode !== 'walk') return;
+    if (p.mode !== 'walk' || (this.bow && (this.bow.up || this.bow.make()))) return;
     const st = this.inHands((id) => id === 'wood:branch' || id === 'pole');
     if (st && this.blade()) {
       hold.begin({ key: 'Mouse0', keys: ['Mouse0'], id: 'sharpen', label: 'Sharpening the stick', phases: [{ name: 'A point on it', doing: 'Whittling a point', seconds: 2.4 }], at: 0, near: { x: p.x, z: p.z, r: 1.2 },
@@ -325,7 +357,7 @@ export class Throwing {
     if (m.from == null || !fin3(m.p) || !fin3(m.v) || !(m.g > 0) || this.bodies.size > 40 || Math.hypot(...m.v) > 60) return;
     const at = { x: m.p[0], y: m.p[1], z: m.p[2] };
     if (Math.hypot(at.x - this.player.x, at.z - this.player.z) > 250) return;
-    try { this.launch({ k: m.k, id: String(m.id), data: m.d || null, kg: m.g, p: at, v: { x: m.v[0], y: m.v[1], z: m.v[2] }, spin: +m.s || 0, whole: !!m.w, from: m.from }); this.swish(at, m.g); } catch (e) { console.warn('throw', e); }
+    try { this.launch({ k: m.k, id: String(m.id), data: m.d || null, kg: m.g, p: at, v: { x: m.v[0], y: m.v[1], z: m.v[2] }, spin: +m.s || 0, whole: !!m.w, from: m.from }); if (ARROW.test(m.id) && this.bow) this.bow.twang(at, 1); else this.swish(at, m.g); } catch (e) { console.warn('throw', e); }
   }
   // a friend stands in the way: theirs to feel
   hitFriend(b, x0, y0, z0, x1, y1, z1, E) {
@@ -363,8 +395,9 @@ export class Throwing {
 
   // --- the frame: before the pose (the arm), and after the camera ------------------------------------------------------------
   before(dt, shell) {
-    const inp = this.input, ok = this.can(shell), h = ok ? this.held() : null, st = this.canoe.state;
-    const drawing = !!h && (this.down || inp.held('KeyR'));
+    const inp = this.input, ok = this.can(shell), B = this.bow, button = this.down || inp.held('KeyR'), bow = !!B && (B.up || (ok && !!B.held())), h = ok && !bow ? this.held() : null, st = this.canoe.state;
+    if (B) B.before(dt, ok, button);
+    const drawing = !!h && button;
     if (drawing) this.wind = Math.min(1, this.wind + dt / WIND);
     else if (this.wind > 0) { const k = this.wind; this.wind = 0; if (h) this.throwHeld(k); }
     if (this.follow > 0) this.follow -= dt;
@@ -375,7 +408,7 @@ export class Throwing {
       const hand = h ? h.hand : this.followHand || 0;
       st.arms = this.wind > 0 ? { kind: 'throw', t: this.wind, hand, w: 1 } : this.follow > 0 ? { kind: 'throw', t: 1 + (1 - this.follow / 0.35), hand: this.followHand || 0, w: Math.min(1, this.follow / 0.12) } : playing ? { kind: 'harp', t: performance.now() / 1000, w: 1 } : null;
     }
-    const i = document.querySelector('#crosshair i'); if (i) { const s = this.wind > 0 ? `scale(${(1 + 1.3 * this.wind).toFixed(2)})` : ''; if (this.dotS !== s) i.style.transform = this.dotS = s; }
+    const i = document.querySelector('#crosshair i'); if (i) { const s = this.wind > 0 ? `scale(${(1 + 1.3 * this.wind).toFixed(2)})` : B && B.pull > 0 ? `scale(${B.dot().toFixed(2)})` : ''; if (this.dotS !== s) i.style.transform = this.dotS = s; }
   }
   after(dt, shell) {
     const d = Math.min(dt, 0.1);
@@ -384,6 +417,7 @@ export class Throwing {
       else if (b.st === 'done' && (b.t += d) > 1.2) { this.remove(b); continue; } else if (b.st === 'stuck' && !b.mine && (b.t += d) > 600) { this.remove(b); continue; }
       if (this.bodies.has(b.key)) this.place(b);
     }
+    if (this.bow) this.bow.after_(d, shell);
     if ((this.scT = (this.scT || 0) - d) <= 0) { this.scT = 0.25; if (!shell) this.scatter(); }
     if (this.shake > 0) { this.shake -= d; const k = this.shakeK * Math.min(1, this.shake * 4); this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k; this.camera.updateMatrixWorld(); }
   }

@@ -238,7 +238,7 @@ export class Critters {
     for (const a of this.list) {
       if (b.hit.has(a) || segDist(a.x, a.z, x0, z0, x1, z1) > a.d.r + b.r) continue;
       const top = a.kind === 'deer' ? 1.35 : a.kind === 'heron' ? 1.1 : a.d.r * 2.2; if (hi < a.y || lo > a.y + top) continue;
-      b.hit.add(a); a.hp -= E; if (a.hp <= 0) this.kill(a, () => { this.gone.add(a.id); this.list = this.list.filter((q) => q !== a); }); else this.flee(a, x0, z0); return true;
+      b.hit.add(a); a.hp -= E; this.lastHit = { a, b, E }; if (a.hp <= 0) this.kill(a, () => { this.gone.add(a.id); this.list = this.list.filter((q) => q !== a); }); else this.flee(a, x0, z0); return true;
     }
     for (const a of this.old()) {
       const d = KINDS[a.kind]; if (b.hit.has(a.o) || segDist(a.x, a.z, x0, z0, x1, z1) > d.r + b.r || Math.abs((lo + hi) / 2 - a.y) > d.r * (a.kind === 'moose' ? 1 : 1.6) + b.r) continue;

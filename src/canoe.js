@@ -276,7 +276,8 @@ export function buildCanoeRig({ water = null } = {}) {
     contact.visible = false; stowPaddle(); updateIdle(dt, true);
     const gy = ground(rig.position.x, rig.position.z), seat = Number.isFinite(m.top) ? m.top : gy + 0.45;
     const br = Math.sin(idle.breath), hipY = seat + 0.1 - rig.position.y;
-    const pelvis = bodyQ(0, -0.05, 0), chest = bodyQ(idle.yaw * 0.15, 0.22 + 0.012 * br, 0), head = bodyQ(idle.yaw * 0.85, 0.02 - idle.pitch, 0);
+    const bw = state.fishing && state.fishing.bow ? state.fishing : null; // (bow.js: turned side on to the draw)
+    const pelvis = bodyQ(bw ? 0.2 * bw.chest : 0, -0.05, 0), chest = bodyQ(bw ? bw.chest : idle.yaw * 0.15, (bw ? 0.08 : 0.22) + 0.012 * br, 0), head = bodyQ(bw ? bw.yaw : idle.yaw * 0.85, 0.02 - (bw ? 0 : idle.pitch), 0);
     body(V(-0.06, hipY + ROOT_UP, 0), pelvis, chest, head, { shrugL: 0.012 * br, shrugR: 0.012 * br });
     const h = rig.rotation.y;
     // the feet ahead of the seat: a knee's reach on a low seat, nearer in under a high one, so the legs are never straight

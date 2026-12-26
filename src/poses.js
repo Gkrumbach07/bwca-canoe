@@ -219,6 +219,12 @@ export function placePaddle(paddle, gripRig, dir, n) {
 // (wc C), the body's joints already placed for the frame
 export function rodArms(body, fz) {
   const { P, J } = body;
+  if (fz.bow) { // bow.js: the bow out at arm's length in one hand (1 the left's, -1 the right's), the string in the other, its elbow high behind
+    const up = V().copy(fz.up), b = fz.bow > 0 ? 'L' : 'R', s = fz.bow > 0 ? 'R' : 'L', sg = fz.bow > 0 ? -1 : 1, G = fromRig(body, fz[b]), S = fromRig(body, fz[s]), sb = J['arm' + b].p;
+    P.arm(b, G, up, V().lerpVectors(sb, G, 0.5).add(V(-0.05, -0.3, sg * 0.25)), V(0, 0, -sg));
+    P.arm(s, S, up, V().copy(S).addScaledVector(fz.dir, -0.5).add(V(0, 0.12, -sg * 0.2)), V(0, 0, sg));
+    return;
+  }
   const chestP = J.chest.p;
   const R = fromRig(body, fz.R), L = fromRig(body, fz.L);
   const dir = fz.dir ? V().copy(fz.dir) : V(1, 0, 0), up = fz.up ? V().copy(fz.up) : V(0, 1, 0);
@@ -414,8 +420,8 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
     let headYaw = -0.75 * yaw + idle.yaw, headPitch = -0.08 - idle.pitch;
     if (fz) {
       // turned toward where the rod points, leaning into the fight or back for the cast
-      yaw = 0.4 * (fz.yaw || 0); lean = 0.08 + (fz.lean || 0); side = 0.05 * (fz.yaw || 0);
-      headYaw = 0.5 * (fz.yaw || 0) - 0.4 * yaw; headPitch = -0.05 - 0.15 * (fz.look || 0);
+      yaw = fz.bow ? fz.chest : 0.4 * (fz.yaw || 0); lean = 0.08 + (fz.lean || 0); side = fz.bow ? 0 : 0.05 * (fz.yaw || 0);
+      headYaw = fz.bow ? (fz.yaw || 0) - yaw : 0.5 * (fz.yaw || 0) - 0.4 * yaw; headPitch = -0.05 - 0.15 * (fz.look || 0);
     }
     const pelvis = bodyQ(0.3 * yaw, 0.22 + 0.25 * lean, 0.3 * side);
     const chest = bodyQ(yaw, lean, side);
@@ -788,11 +794,11 @@ export function makeGait(body) {
     // the jog upright: a few degrees forward of the walk, no more
     const lean = (carry ? 0.1 : 0.03) + mw * (g.backF ? -0.05 : 0.045 * g.sp + 0.025 * g.hustle + 0.035 * g.jog + SLOPE.lean * smooth(0.05, SLOPE.full, loco.grade)) + 0.01 * Math.sin(idle.breath) + 0.07 * wadeK + 0.04 * mireK
       + 0.12 * ease(state.land) + (g.air ? 0.06 : 0) + 0.1 * Math.sin(Math.PI * state.stagger) + 0.45 * ck + (state.lean || 0) * (1 - mw); // (r2: state.lean, a lean of its own standing: over a counter)
-    const fy = fz ? 0.35 * (fz.yaw || 0) : 0, fl = fz ? 0.6 * (fz.lean || 0) : 0, fh = fz ? -0.18 * (fz.look || 0) : 0;
+    const fy = fz ? (fz.bow ? fz.chest : 0.35 * (fz.yaw || 0)) : 0, fl = fz ? 0.6 * (fz.lean || 0) : 0, fh = fz ? -0.18 * (fz.look || 0) : 0;
     const pelvis = bodyQ(yaw + pYaw + 0.25 * fy, 0.03 + lean * 0.3, roll);
     const ly = life ? lw * (life.look + 0.25 * idle.yaw) : 0, lp = life ? lw * life.lookP : 0;
     const chest = bodyQ(-0.6 * pYaw + idle.yaw * 0.15 + fy + ly, lean + fl + lp, -0.4 * roll + 0.04 * g.mz * sp);
-    const head = bodyQ(idle.yaw * 0.85 + (fz ? 0.5 * (fz.yaw || 0) - 0.5 * fy : 0) - 0.5 * ly, (carry ? 0.22 : 0.02) - idle.pitch + 0.15 * lean + 0.2 * ck + fh + (life && life.g && life.g.kind === 'watch' ? 0.35 * life.w : 0) - (life && life.g && life.g.kind === 'stretch' ? 0.25 * life.w : 0), 0);
+    const head = bodyQ(idle.yaw * 0.85 + (fz ? (fz.bow ? fz.yaw || 0 : 0.5 * (fz.yaw || 0) - 0.5 * fy) : 0) - 0.5 * ly, (carry ? 0.22 : 0.02) - idle.pitch + 0.15 * lean + 0.2 * ck + fh + (life && life.g && life.g.kind === 'watch' ? 0.35 * life.w : 0) - (life && life.g && life.g.kind === 'stretch' ? 0.25 * life.w : 0), 0);
     const root = V(lean * 0.06, loco.hipY + ROOT_UP, swayZ);
     spine(P, root, pelvis, chest, head, { shrugL: 0.012 * Math.sin(idle.breath), shrugR: 0.012 * Math.sin(idle.breath) });
     // the legs to the feet, knees over the toes
@@ -923,13 +929,13 @@ export function newState(over = {}) {
 // 3, a friend sitting on a bench, a stump, the latrine): the hips on the seat, the feet a knee's reach ahead on the
 // ground, the hands on the knees, breathing. The figure is placed at the frame's origin.
 const _sw = V(), _sl = V();
-export function sitPose(me, gait, dt, top) {
+export function sitPose(me, gait, dt, top, fz = null) { // fz: a bow drawn from the seat (rodArms' hands; the chest and head turn with it)
   const { P, J, rig, idle, ground } = me;
   placeFigure(me, 0, 0, 0);
   updateIdle(idle, dt, true);
   const gy = ground(rig.position.x, rig.position.z), seat = Number.isFinite(top) ? top : gy + 0.45;
   const br = Math.sin(idle.breath), hipY = seat + 0.1 - rig.position.y;
-  const pelvis = bodyQ(0, -0.05, 0), chest = bodyQ(idle.yaw * 0.15, 0.22 + 0.012 * br, 0), head = bodyQ(idle.yaw * 0.85, 0.02 - idle.pitch, 0);
+  const bw = fz && fz.bow ? fz : null, pelvis = bodyQ(bw ? 0.2 * bw.chest : 0, -0.05, 0), chest = bodyQ(bw ? bw.chest : idle.yaw * 0.15, (bw ? 0.08 : 0.22) + 0.012 * br, 0), head = bodyQ(bw ? bw.yaw : idle.yaw * 0.85, 0.02 - (bw ? 0 : idle.pitch), 0);
   spine(P, V(-0.06, hipY + ROOT_UP, 0), pelvis, chest, head, { shrugL: 0.012 * br, shrugR: 0.012 * br });
   const h = rig.rotation.y;
   const above = hipY + rig.position.y - gy, reach = (LT + LS) * 0.93;

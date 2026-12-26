@@ -125,6 +125,9 @@ export class CoopAnim {
       }
       if (F.state === 'landed' && F.landed) a.fl = [String(F.landed.species), r2(F.landed.length || 40)];
     }
+    // bow.js: a bow up, on foot, in a friend's bow or in the stern of one's own: the two hands, and the bow between them
+    const AR = window.__game && window.__game.bow, bw = AR && !a.fz && (p.mode === 'walk' || p.mode === 'paddle') ? AR.sent() : null;
+    if (bw) { const fz = AR.hands; a.bw = bw; a.fz = [...c3(fz.R), ...c3(fz.L), ...c3(fz.dir), ...c3(fz.up), ...c3(fz.knobAxis), r2(fz.yaw), r2(fz.lean), r2(fz.look)]; }
     // round 2: the hands, on foot or with the canoe overhead (afloat they lie in the bilge, as ours)
     const inv = g.inventory;
     if (inv && inv.attached && (p.mode === 'walk' || p.mode === 'carry')) {
@@ -194,10 +197,12 @@ export class CoopAnim {
     if (an.hd) A.held = heldOf(an.hd);
     if (fin(an.fz, 18)) {
       const f = an.fz, z = A.fzv;
-      z.R.set(f[0], f[1], f[2]); z.L.set(f[3], f[4], f[5]); z.dir.set(f[6], f[7], f[8]); z.up.set(f[9], f[10], f[11]); z.knobAxis.set(f[12], f[13], f[14]);
+      const bw = Array.isArray(an.bw) && an.bw.length === 5 && an.bw.every(Number.isFinite) ? an.bw : null, k = bw && z.bow ? 0.35 : 1; // (a bow's hands eased between the poses that say where they are)
+      z.bow = bw ? (bw[3] < 0 ? -1 : 1) : 0; z.chest = bw ? bw[4] : 0; A.bw = bw;
+      z.R.lerp(_t.set(f[0], f[1], f[2]), k); z.L.lerp(_t.set(f[3], f[4], f[5]), k); z.dir.set(f[6], f[7], f[8]); z.up.set(f[9], f[10], f[11]); z.knobAxis.set(f[12], f[13], f[14]);
       z.yaw = f[15]; z.lean = f[16]; z.look = f[17];
       A.fz = z;
-    }
+    } else { A.bw = null; A.fzv.bow = 0; }
     P.anim = A;
     this.showRod(r, A.fz && fin(an.rod, 7) ? an.rod : null, s.m, Number.isFinite(an.bd) ? an.bd : 0);
   }
@@ -225,9 +230,12 @@ export class CoopAnim {
   posed(r) {
     const s = r.drawnS, an = s && s.an, P = r.person, B = P.bind;
     const H = this.handsOf(r);
+    // the bow between their two fists (bow.js), the hands' own things not drawn meanwhile
+    const AR = window.__game && window.__game.bow, bw = an && B && P.anim && P.anim.bw && (s.m === 'walk' || s.m === 'paddle') ? P.anim.bw : null;
+    if (AR) { if (bw) { const z = P.anim.fzv, sg = bw[3] < 0 ? -1 : 1; this.fistOf(B, -sg, _e); this.fistOf(B, sg, _u); _f.copy(z.dir).applyQuaternion((B.body.group.parent || B.body.group).getWorldQuaternion(_q)); AR.friend(r.id, bw, _e, _u, _f); } else AR.friend(r.id, null); }
     const foot = !!(B && B.kind === 'foot' && (s.m === 'walk' || s.m === 'carry'));
     // the things in the fists (a loose thing: item-models.js), and the camera up at the face
-    const hd = foot && an && Array.isArray(an.hd) ? an.hd : null, photo = foot && an && Array.isArray(an.ar) && an.ar[0] === 'photo';
+    const hd = foot && an && !bw && Array.isArray(an.hd) ? an.hd : null, photo = foot && an && Array.isArray(an.ar) && an.ar[0] === 'photo';
     const boxy = [0, 1].map((i) => (hd && !photo && isBoxy(hd[i]) ? hd[i] : null));
     for (const [k, i] of [['R', 0], ['L', 1]]) this.inHand(H, k, hd && !photo && !boxy[i] ? hd[i] : null, B, P);
     this.boxes(H, boxy[0] || boxy[1] ? boxy : null, B, P);
@@ -377,4 +385,4 @@ class HeldView extends ContainerView {
 }
 const V3 = () => new THREE.Vector3();
 const _t = new THREE.Vector3(), _t2 = new THREE.Vector3(), _w = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _m = new THREE.Matrix4();
-const _tip = new THREE.Vector3(), _e = new THREE.Vector3(), _u = new THREE.Vector3();
+const _tip = new THREE.Vector3(), _e = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion();
