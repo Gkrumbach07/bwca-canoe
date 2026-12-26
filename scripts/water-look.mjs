@@ -42,7 +42,7 @@ const until = async (fn, a, timeout = 150000) => { const t = Date.now(); while (
 P.on('console', (m) => { if (m.text().startsWith('rig:')) log(m.text()); });
 let code = 0;
 try {
-  await P.goto(`${APP}/?map=${MAP}`);
+  await P.goto(`${APP}/${arg('page', '')}?map=${MAP}`);
   await until(() => !!(window.__game && window.__game.title && typeof window.__game.step === 'function'));
   log('loaded');
   await P.evaluate(async () => { const g = window.__game, ep = g.world.entryPoints.find((e) => e.ep === 30); g.title.setPick('sandbox'); await g.title.newSeason(ep, { confirm: false }); });
@@ -115,7 +115,7 @@ try {
       for (const q of [__w.spots[0]]) for (const t of T.treesNear(q.x - q.dx * 14, q.z - q.dz * 14, 25)) {
         if (!t.shape || t.log || t.stump || seen.has(t.shape)) continue; seen.add(t.shape); out.rocks++;
         for (let k = 0; k < 6; k++) { const a = k * 1.05, x = t.x + Math.cos(a) * 0.3 * k * 0.5, z = t.z + Math.sin(a) * 0.3 * k * 0.5, h = t.shape.heightAt(x, z); if (h === -Infinity) continue;
-          ray.set(new THREE.Vector3(x, h + 0.6, z), new THREE.Vector3(0, -1, 0)); const hits = ray.intersectObjects(meshes, false); if (!hits.length) continue; out.points++; const d = Math.min(...hits.map((q) => Math.abs(q.point.y - h))); if (d > 0.05) out.off++; else out.worst = Math.max(out.worst, +d.toFixed(4)); }
+          ray.set(new THREE.Vector3(x, h + 0.6, z), new THREE.Vector3(0, -1, 0)); const hits = ray.intersectObjects(meshes, false); if (!hits.length) continue; out.points++; const d = Math.min(...hits.map((q) => Math.abs(q.point.y - h))); if (d > 0.05) { out.off++; const e = [...T.tiles.values()].find((e) => e.shapes && [...e.shapes.values()].includes(t)), i = e && [...e.shapes].find(([, v]) => v === t)[0], R = e && e.collide.rocks, L = e && T.keyGeometry(e, R[i * 15 + 4]), kind = (e ? 'sp' + R[i * 15 + 5] : '?') + (L && meshes.some((m) => m.geometry === L) ? ' drawn' : ' not drawn as it is near'); (out.kinds = out.kinds || {})[kind] = (out.kinds[kind] || 0) + 1; } else out.worst = Math.max(out.worst, +d.toFixed(4)); }
       }
       out.meshes = meshes.length;
       const { rockGeometry } = await import('/src/rocks.js');
