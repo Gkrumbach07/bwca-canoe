@@ -90,6 +90,13 @@ try {
     await take('hull-7-carry', { where: 'camp', canoe: 'carry' }, { yaw: 1.2, dist: 5, height: 1.4, look: 1.2, fov: 55 });
     await take('hull-8-over', { where: 'water', pre: '(g) => { g.player.capsize(); g.advance(1/60, 60); }' }, { yaw: 1.2, dist: 5.4, height: 1.8, look: 0, fov: 50 });
   }
+  if (SETS.includes('first')) { // through a whole stroke cycle in first person: nothing of the body may stand in the view
+    await P.evaluate((o) => window.__pose(o), { where: 'water', first: true, pitch: -0.45, hold: 'KeyW', frames: 10 });
+    for (let i = 0; i < 9; i++) {
+      log('eye', await P.evaluate(() => { const g = window.__game, T = g.THREE, c = g.canoe, f = c.figure, w = (n) => f.bones[n].getWorldPosition(new T.Vector3()); g.advance(1 / 60, 23); const h = w('head'), n = w('neck'), cam = g.camera.position; const r = (v) => +v.toFixed(3); return { neckScale: f.bones.neck.scale.x, camHead: r(cam.distanceTo(h)), camNeck: r(cam.distanceTo(n)), up: r(cam.y - h.y), mode: c.state.mode, focus: !!g.chase.focus }; }));
+      await take(`first-${i}`, null);
+    }
+  }
   if (SETS.includes('fig')) {
     await take('fig-1-front', { where: 'camp', settle: 90 }, { yaw: 0.35, dist: 2.6, height: 1.5, look: 0.95, fov: 45 });
     await take('fig-2-back', null, { yaw: 2.8, dist: 2.6, height: 1.6, look: 0.95, fov: 45 });
