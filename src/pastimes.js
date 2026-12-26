@@ -73,7 +73,7 @@ export class Pastimes {
     const was = this.throwing.onUse; this.throwing.onUse = () => { if (!this.use() && was) was(); };
     this.pointer.register((ray, near) => this.targets(near));
     const M = this.fauna.materials.solid, s = new Shape(), t = new Shape(), bk = [col(0x231b17), col(0xa85a28)];
-    for (const [y, z, r] of [[0, 0, 0.09], [0.08, 0.03, 0.07], [-0.07, -0.02, 0.075], [0.02, -0.06, 0.06]]) { const q = V3(0.035, y, z); s.tube([[q.clone().add(V3(-0.05, 0, 0)), r, r], [q.clone().add(V3(0.02, 0, 0)), r * 0.85, r * 0.85], [q.clone().add(V3(0.055, 0.005, 0)), r * 0.4, r * 0.4]], V3(0, 0, 1), 9, (th) => [th > 1 && th < 1.9 && z > 0 ? bk[1] : bk[0]], { capEnd: true }); }
+    { const rows = [[-0.085, 0.02], [-0.06, 0.045], [-0.025, 0.066], [0.015, 0.06], [0.05, 0.05], [0.08, 0.022]]; s.tube(rows.map(([y, r], i) => [V3(0.012 + 0.006 * (i % 2), y, 0.008 * ((i * 2) % 3 - 1)), r, r * 0.9]), V3(0, 0, 1), 11, (th, q) => [q.x > 0.045 && q.y < -0.01 && q.z > 0 ? bk[1] : bk[0]], { capStart: true, capEnd: true }); }
     for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.26, l = 0.3 - 0.02 * abs(i - 4), e = V3(cos(a) * l, 0.03 + 0.012 * (i % 3), sin(a) * l); t.tube([[V3(0, 0, 0), 0.006, 0.006], [e.clone().multiplyScalar(0.7), 0.006, 0.006], [e, 0.03, 0.02], [e.clone().multiplyScalar(1.22), 0.012, 0.01]], V3(0, 1, 0), 6, (th, q, k) => [col(k > 0.5 ? 0xa9d45a : 0x5d4a34)], { tipEnd: e.clone().multiplyScalar(1.3) }); }
     this.parts = { chaga: new Parts(this.scene, s.build({ reach: 0.1 }), M, 24, { shadow: true, name: 'chaga' }), tips: new Parts(this.scene, t.build({ reach: 0.1 }), M, 40, { shadow: true, name: 'spruce tips' }) };
     this.sky();
@@ -116,7 +116,7 @@ export class Pastimes {
   }
   setLine(st) {
     const p = this.player, w = this.world; let g = null; try { g = w.deeperDir(p.x, p.z); } catch { g = null; } const s = w.shoreAt(p.x, p.z); if (!g || s > 3.5) { this.say('It wants the water’s edge.'); return true; }
-    let k = 0; while (k < 16 && w.shoreAt(p.x + g.x * k, p.z + g.z * k) > -5) k += 0.5; const n = max(0, s - 0.4);
+    let k = 5; while (k < 16 && w.shoreAt(p.x + g.x * k, p.z + g.z * k) > -5) k += 0.5; const n = max(0, s - 0.4);
     return this.work('nightline', 'Night line set', 'Baiting the hook', 2.6, () => { this.spend(st); this.put({ k: 'line', ax: p.x + g.x * n, az: p.z + g.z * n, bx: p.x + g.x * k, bz: p.z + g.z * k, at: this.now, seed: floor(Math.random() * 1e6) }); this.fauna.splash(p.x + g.x * k, p.z + g.z * k, 0.25, 4); });
   }
   put(q) { this.mine.l.push({ id: `${floor(q.ax * 10)}:${floor(q.az * 10)}`, ...q }); this.told = null; }
@@ -198,7 +198,7 @@ export class Pastimes {
   // lying back, or going in: the whole figure turned about its hips after the pose
   posed() {
     const p = this.player, S = p.seat, rig = this.canoe.rig, lie = S && S.kind === 'hammock' && S.phase !== 'walk' ? S.k * 0.92 : 0; let a = 0, hy = 0.9; if (lie > 0) { a = lie; hy = S.y - rig.position.y + 0.1; this.sway = 0.05 * sin(this.t * 1.5); } else if (this.dive > 0.01) { a = -(p.mode === 'swim' ? 0.7 : 2.15) * smooth(0, 1, this.dive); hy = p.mode === 'swim' ? 0.1 : 0.95; } else { if (this.tilted) { rig.rotation.set(0, rig.rotation.y, 0); this.tilted = false; } return; }
-    this.tilted = true; const h = rig.rotation.y; rig.rotation.set(lie > 0 ? this.sway * S.k : 0, h, a); rig.position.y += hy * (1 - cos(a)); rig.position.x += cos(h) * hy * sin(a); rig.position.z -= sin(h) * hy * sin(a); rig.updateMatrixWorld(true);
+    this.tilted = true; const h = rig.rotation.y; rig.rotation.set(lie > 0 ? this.sway * S.k : 0, h, a); rig.position.y += hy * (1 - cos(a)) - (lie > 0 || p.mode !== 'swim' ? 0 : 0.75 * smooth(0, 0.8, this.dive)); rig.position.x += cos(h) * hy * sin(a); rig.position.z -= sin(h) * hy * sin(a); rig.updateMatrixWorld(true);
   }
   update(dt, shell) {
     const p = this.player; if ((this.scanT -= dt) <= 0) { this.scanT = 1.5; this.scan(); }
