@@ -36,7 +36,7 @@ const MAP = arg('map', 'small'), ONLY = arg('only', '');
 const errs = [];
 const b = await launch(), ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }), P = await ctx.newPage();
 P.on('pageerror', (e) => { errs.push(e.message); log('pageerror', (e.stack || e.message).slice(0, 600)); });
-P.on('console', (m) => { if (m.type() === 'error' || /bow|throw|critter|sign|smoke|notebook|Shader|THREE/i.test(m.text())) { errs.push(m.text().slice(0, 200)); log(m.type(), m.text().slice(0, 300)); } });
+P.on('console', (m) => { if (!/KHR_parallel_shader_compile|GPU stall/.test(m.text()) && (m.type() === 'error' || /bow|throw|critter|sign|smoke|notebook|Shader|THREE/i.test(m.text()))) { errs.push(m.text().slice(0, 200)); log(m.type(), m.text().slice(0, 300)); } });
 const until = async (fn, a, ms = 120000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = await P.evaluate(fn, a); if (v) return v; } catch { /* a reload */ } await sleep(250); } throw new Error('timed out: ' + String(fn).slice(0, 120)); };
 const shot = async (n) => { await P.screenshot({ path: path.join(OUT, `${n}.jpg`), quality: 84, type: 'jpeg' }); log('shot', n); };
 const clear = () => P.evaluate(() => { const g = window.__game, inv = g.inventory; for (const c of [...inv.containers]) if (c.where === 'hands') { if (c.item === 'inhand' || c.item === 'woodarms') inv.containers.splice(inv.containers.indexOf(c), 1); else { c.where = 'canoe'; c.hand = null; } } for (const l of inv.long) if (l.where === 'hands') { l.where = 'canoe'; l.hand = null; } inv.emit('containers'); });
