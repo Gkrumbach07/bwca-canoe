@@ -31,6 +31,7 @@ import * as THREE from 'three';
 import { PropBuilder, propMaterial, movingPropMaterial, TILE } from './prop-kit.js';
 import { itemDef } from './items.js';
 import { restBow } from './bow-model.js';
+import { fishTris, lureTris } from './catch-models.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);
@@ -70,16 +71,8 @@ const COL = {
   steel: 0xb9bdc1, soot: 0x3d3a36, alu: 0x9a978f, brass: 0xc29a48, ash: 0xc9ab7a, birch: 0xd4bf98, leather: 0x6b4a2e,
   paper: 0xe7dcc2, kraft: 0xa9825a, foam: 0x4a77a8, rope: 0xcbbf9a,
 };
-// fishing.js SPECIES[*].colour and belly, with a pattern each and a size it is drawn at when no length is known (cm)
-const FISH = {
-  walleye: { back: 0x8c8a4e, belly: 0xd9d2a8, cm: 45, pattern: 'mottle', fin: 0x6c6a3a },
-  pike: { back: 0x4f6b3a, belly: 0xd8d6a8, cm: 70, pattern: 'beans', slim: 0.7, fin: 0x5a5a2c },
-  smallmouth: { back: 0x7d6a3c, belly: 0xcbbf98, cm: 38, pattern: 'bars', fin: 0x6a5a34 },
-  laketrout: { back: 0x5a6a62, belly: 0xd2d4c6, cm: 60, pattern: 'spots', fin: 0x4a5450 },
-  crappie: { back: 0x8e948a, belly: 0xe2e2d8, cm: 25, pattern: 'speckle', tall: 1.45, fin: 0x55574f },
-  perch: { back: 0xb59a3e, belly: 0xece0b0, cm: 22, pattern: 'bars', fin: 0xc0703a },
-  fish: { back: 0x7a7a5a, belly: 0xd6d2b0, cm: 40, pattern: 'mottle', fin: 0x5a5a40 },
-};
+// the length a fish is drawn at when none is known (cm)
+const FISH_CM = { walleye: 45, pike: 70, smallmouth: 38, laketrout: 60, crappie: 25, perch: 22, fish: 40 };
 // what a forage item looks like in its cup
 const FORAGE_LOOK = {
   strawberries: 0xc8302a, juneberries: 0x4c2a48, blueberries: 0x3c4c8c, raspberries: 0xb8323a, pincherries: 0xb02424,
@@ -215,39 +208,8 @@ model('bannock', {
 // a fish lying on its side, built 1 m long (scaled to its length): head +x, back toward +z, the up side +y
 model('fish', {
   hold: 'hang', up: 'x', grip: [0.44, 0.03, 0.02], tinted: false,
-  build: (b, o) => {
-    const sp = FISH[o.species] || FISH.fish, slim = sp.slim || 1, tall = sp.tall || 1;
-    const back = C(sp.back), belly = C(sp.belly), fin = C(sp.fin), dark = back.clone().multiplyScalar(0.62), light = mixC(belly, C(0xffffff), 0.2);
-    const col = (p) => {
-      const k = smooth(-0.75, 0.2, p.z);
-      let c = mixC(belly, back, k);
-      const u = p.x;
-      if (sp.pattern === 'bars' && Math.sin(u * 46) > 0.35 && p.z > -0.45) c = mixC(c, dark, 0.6);
-      else if (sp.pattern === 'beans' && hash3(Math.round(u * 26), Math.round(p.z * 4), Math.round(p.y * 3)) > 0.55 && p.z > -0.5) c = mixC(c, light, 0.65);
-      else if (sp.pattern === 'spots' && hash3(Math.round(u * 34), Math.round(p.z * 5), Math.round(p.y * 3)) > 0.62) c = mixC(c, light, 0.55);
-      else if (sp.pattern === 'speckle' && hash3(Math.round(u * 40), Math.round(p.z * 6), Math.round(p.y * 3)) > 0.6) c = mixC(c, dark, 0.7);
-      else if (sp.pattern === 'mottle' && hash3(Math.round(u * 20), Math.round(p.z * 3), Math.round(p.y * 3)) > 0.6 && p.z > -0.3) c = mixC(c, dark, 0.35);
-      return c;
-    };
-    // the body: fusiform, the head blunt, the wrist of the tail thin; lateral thickness a third of its depth
-    // (the wrist of the tail at -x, the body fullest a little ahead of the middle, the head tapering to a blunt snout)
-    const prof = (t) => { const tt = Math.min(1, Math.max(0, t)); return tt < 0.45 ? 0.16 + 0.84 * Math.pow(Math.sin((tt / 0.45) * Math.PI / 2), 1.2) : 1 - 0.75 * Math.pow((tt - 0.45) / 0.55, 2.2); };
-    const depth = 0.095 * slim * tall, yh = 0.052 * Math.min(1, slim * 1.15);
-    part(b, (s) => s.tube(xs(13, -0.42, 0.5), prof, 10, TILE.PLAIN, col, { cap0: true, cap1: true }), M(1, yh, depth, 0, yh, 0));
-    const y = yh;
-    // the tail: two lobes in the plane of the body, both faces
-    const tail = [V(-0.41, y, 0), V(-0.58, y, 0.13 * slim * tall), V(-0.53, y, 0), V(-0.58, y, -0.13 * slim * tall)];
-    b.face([tail[0], tail[1], tail[2]], TILE.PLAIN, fin, { ref: V(-0.5, 0, 0) }); b.face([tail[0], tail[2], tail[3]], TILE.PLAIN, fin, { ref: V(-0.5, 0, 0) });
-    b.face([tail[0], tail[1], tail[2]], TILE.PLAIN, fin, { ref: V(-0.5, 1, 0) }); b.face([tail[0], tail[2], tail[3]], TILE.PLAIN, fin, { ref: V(-0.5, 1, 0) });
-    // the dorsal fin along the back, the pectoral on the up side, the eye
-    const dz = depth * 0.95, d0 = pike(o) ? -0.32 : -0.12, d1 = pike(o) ? -0.18 : 0.16;
-    for (const ry of [0, 1]) b.face([V(d0, y, dz * 0.92), V(d1, y, dz * 0.98), V((d0 + d1) / 2 - 0.03, y, dz + 0.07 * slim)], TILE.PLAIN, fin, { ref: V(0, ry ? 1 : -1, 0) });
-    b.face([V(0.3, y * 1.9, -0.01), V(0.18, y * 2.1, -0.05), V(0.2, y * 1.9, 0.01)], TILE.PLAIN, fin, { ref: V(0.25, 0, -0.02) });
-    for (const s of [1, -1]) flatBox(b, 0.39, y + s * (yh * 0.5), depth * 0.18, 0.011, 0.007, 0.011, TILE.PLAIN, C(0x1a1a1a));
-    return b;
-  },
+  build: (b, o) => fishTris(o.species, true).into(b, TILE.PLAIN),
 });
-const pike = (o) => o.species === 'pike';
 
 // food in bags and pouches -----------------------------------------------------------------------------------------
 // a ziploc of something, lying flat: the contents' colour through the clear bag, the zip along the +x end
@@ -568,39 +530,10 @@ model('chairopen', {
 });
 
 // lures, a little bigger than life so they read (as cook.js's spoon) --------------------------------------------------
-const LURE_SCALE = 1.6;
+const LURE_LONG = { jig: 0.104, jigminnow: 0.104, spinner: 0.128, spinnerbait: 0.152, crankbait: 0.165, lazyike: 0.144, topwater: 0.144, cedarminnow: 0.144 }; // (metres; a spoon 0.128)
 model('lure', {
   hold: 'upright', tinted: true,
-  build: (b, o) => {
-    const k = o.lure || 'jig', c = o.tint, hook = C(0x5a5a5a), silver = C(0xc7cbcf);
-    const at = (fn) => part(b, fn, M(LURE_SCALE, LURE_SCALE, LURE_SCALE));
-    if (k === 'jig' || k === 'jigminnow') at((s) => {
-      s.cyl(V(0.02, 0.01, 0), V(0.035, 0.01, 0), 0.008, 0.009, 8, TILE.PLAIN, c || C(k === 'jig' ? 0xc0392b : 0xd96a2a), { cap0: true, cap1: true, capTile: TILE.PLAIN });
-      const tail = [V(0.02, 0.008, 0), V(0, 0.007, 0.004), V(-0.015, 0.006, -0.004), V(-0.03, 0.005, 0.004)];
-      s.tube(tail, (t) => 0.005 * (1 - t * 0.7), 5, TILE.PLAIN, k === 'jig' ? C(0xd8b84a) : silver, { cap1: true });
-    });
-    else if (k === 'spinner' || k === 'spinnerbait') at((s) => {
-      s.cyl(V(-0.025, 0.006, 0), V(0.012, 0.006, 0), 0.004, 0.005, 6, TILE.PLAIN, C(COL.brass), { cap0: true, cap1: true, capTile: TILE.PLAIN });
-      part(s, (q) => q.tube(xs(5), round(0.5, 0.3), 6, TILE.PLAIN, silver, { cap0: true, cap1: true }), M(0.03, 0.003, 0.016, 0.03, 0.002, 0.006));
-      if (k === 'spinnerbait') s.tube([V(-0.03, 0.006, 0), V(-0.045, 0.007, 0.006), V(-0.05, 0.007, -0.006)], 0.005, 5, TILE.PLAIN, c || C(0xb8d03a), { cap0: true, cap1: true });
-      else s.tube([V(-0.025, 0.005, 0), V(-0.035, 0.004, 0.004)], 0.003, 4, TILE.PLAIN, hook);
-    });
-    else if (k === 'spoon' || k === 'silverminnow' || k === 'copperspoon') at((s) => {
-      const top = k === 'spoon' ? (p) => (p.y > 0.2 ? (Math.abs(p.x) < 0.12 ? C(0xe8e4dc) : C(0xc0332a)) : silver) : () => c || (k === 'copperspoon' ? C(0xb87333) : silver);
-      part(s, (q) => q.tube(xs(7), round(0.5, 0.25), 8, TILE.PLAIN, top, { cap0: true, cap1: true }), M(0.07, 0.006, 0.026, 0, 0.003, 0));
-      s.tube([V(-0.035, 0.004, 0), V(-0.045, 0.004, 0.005)], 0.0025, 4, TILE.PLAIN, hook);
-    });
-    else at((s) => { // a plug: the Rapala, the Lazy Ike's banana, a topwater, a carved minnow
-      const banana = k === 'lazyike', back = c || C(k === 'crankbait' ? 0x2a2e33 : k === 'lazyike' ? 0xd9b23a : k === 'topwater' ? 0xe8e2d0 : 0x6f8a52), belly = k === 'lazyike' ? C(0xd9b23a) : C(0xe6e6de);
-      // (built a unit long, then sized: 9 cm, the Lazy Ike's banana bent through its depth)
-      const pts = xs(7).map((p) => (banana ? p.setY(0.6 * Math.cos(p.x * 2.6)) : p));
-      const head = (p) => k === 'topwater' && p.x > 0.3;
-      part(s, (q) => q.tube(pts, round(0.5, 0.3), 8, TILE.PLAIN, (p) => (head(p) ? C(0xc0392b) : p.y > (banana ? 0.6 * Math.cos(p.x * 2.6) : 0) + 0.15 ? back : belly), { cap0: true, cap1: true }), M(0.09, 0.008, 0.0055, 0, 0.008, 0));
-      if (k === 'crankbait') flatBox(s, 0.05, 0.004, 0, 0.008, 0.0006, 0.006, TILE.PLAIN, C(0xd8dcd8));
-      s.tube([V(0, 0.0, 0), V(-0.004, -0.004, 0.003)], 0.0018, 3, TILE.PLAIN, hook);
-    });
-    return b;
-  },
+  build: (b, o) => { const T = lureTris(o.lure || 'jig', o.tint), [x0, x1] = T.spanX(); return T.into(b, TILE.PLAIN, (LURE_LONG[o.lure] || 0.128) / (x1 - x0)); },
 });
 
 // wood and the woods' things -------------------------------------------------------------------------------------------
@@ -845,7 +778,7 @@ export function modelGeometry(itemId, data = null, { open = false } = {}) {
     GEOS.set(gk, g);
   }
   // the size it is drawn at: a fish by its length (built a metre long), anything else as built
-  const cm = data && Number.isFinite(+data.length) ? +data.length : key === 'fish' ? (FISH[v.species] || FISH.fish).cm : null;
+  const cm = data && Number.isFinite(+data.length) ? +data.length : key === 'fish' ? FISH_CM[v.species] || FISH_CM.fish : null;
   return { ...g, scale: key === 'fish' ? cm / 100 : 1 };
 }
 export function itemMaterial() { return movingPropMaterial(); }

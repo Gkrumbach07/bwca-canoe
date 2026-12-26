@@ -9,7 +9,8 @@
 //
 //   fkit(name) → { build({ rng, opts }) → { geo, dots } } | null       FKITS: the names
 import * as THREE from 'three';
-import { PropBuilder, TILE, chunkStone } from './prop-kit.js';
+import { PropBuilder, TILE } from './prop-kit.js';
+import { cobble, granite } from './place-models.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (hex) => new THREE.Color(hex);
@@ -82,8 +83,9 @@ function ringStump({ rng }) {
 function cairn({ rng }) {
   const b = new PropBuilder();
   let y = 0.05;
-  for (let k = 0; k < 6; k++) { const s = 0.22 - k * 0.025; chunkStone(b, new THREE.Matrix4().compose(V((rng() - 0.5) * 0.08, y, (rng() - 0.5) * 0.08), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * 6, 0)), V(s, s * 0.55, s * 0.9)), rng, COL.rock); y += s * 0.75; }
-  chunkStone(b, new THREE.Matrix4().compose(V(0, y + 0.04, 0), new THREE.Quaternion(), V(0.11, 0.13, 0.085)), rng, COL.quartz);
+  for (let k = 0; k < 4; k++) { const a = k * 1.571 + 0.4; cobble(b, V(Math.cos(a) * 0.12, 0.05, Math.sin(a) * 0.11), 0.24, 0.14, 0.2, rng, granite(COL.rock, k)); } // its foot
+  for (let k = 0; k < 6; k++) { const s = 0.22 - k * 0.025; cobble(b, V((rng() - 0.5) * 0.06, y + s * 0.4, (rng() - 0.5) * 0.06), s * 1.95, s * 0.9, s * (1.5 + rng() * 0.3), rng, granite(COL.rock, k + 1)); y += s * 0.75; }
+  cobble(b, V(0, y + 0.075, 0), 0.2, 0.15, 0.15, rng, COL.quartz);
   return { geo: b.build(), dots: [{ y: y * 0.6, r: 0.5 }] };
 }
 const REG = { motel, cleanBoard, ringStump, cairn };
