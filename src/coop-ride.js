@@ -87,7 +87,7 @@ export class CoopRide {
   swimFrame() {
     const p = this.coop.g.player;
     if (p.mode !== 'swim' || !p.swim || p.swim.hull || p.ride) return;
-    const n = this.near(2.4)[0]; if (!n) return;
+    const n = this.near(3)[0]; if (!n) return;
     p.prompt = { key: 'E', text: 'Climb in' };
     if (p.input.pressed('KeyE')) { p.leaveWater(p.level); this.board(n.r.id); }
   }
