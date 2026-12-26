@@ -146,7 +146,7 @@ try {
         const m = F.heldFish, scale = +m.scale.x.toFixed(2), parent = m.parent === g.canoe.paddler, prompt = g.player.prompt && g.player.prompt.text;
         for (let i = 0; i < 4 && F.state === 'landed'; i++) { key('keydown', 'KeyE'); g.advance(1 / 60, 2); key('keyup', 'KeyE'); g.advance(1 / 60, 2); }
         F.stow(true); g.advance(1 / 60, 40);
-        const inHand = inv.hands.map((h) => { const c = h && h.container && inv.containers.find((q) => q.id === h.container); return c ? (c.entries || c.items || []).map((e) => ({ id: e.id || e.item, len: e.data && e.data.length })) : null; });
+        const inHand = inv.hands.map((h) => { const c = h && h.container && inv.containers.find((q) => q.id === h.container); return c ? (c.grid || []).map((e) => ({ id: e.id || e.item, len: e.data && (e.data.cm || e.data.length) })) : null; });
         return { scale, parent, prompt, state: F.state, heldGone: !F.heldFish, hands: inHand, found: inv.find(`fish:${sp}`, { reachable: true }).length };
       }, sp);
       log('kept', k); bad(`${sp}: E keeps it, in the hand`, k.parent && k.heldGone && k.state === 'stowed' && JSON.stringify(k.hands).includes(`fish:${sp}`), k.hands);
