@@ -336,7 +336,7 @@ async function main() {
   };
   onStore((L, ep) => { fires.steady(`store:${ep}`, L && L.lamp); if (L) storeBoard(L); });
   // once the sun is down the glass goes, so the lit store shows through its windows
-  setInterval(() => { const up = day.sunDir.y > 0.035; for (const L of storeLayouts()) { storeBoard(L); L.glass.visible = up; } }, 2000);
+  setInterval(() => { const up = day.sunDir.y > 0.035; for (const L of storeLayouts()) { storeBoard(L); L.glass.visible = up; L.glow.visible = !up; } }, 2000);
   // hubs 2B: the shop (shop.js): what each outfitter sells, at its prices, and what the gear does (player.gear, read in
   // one line each by the paddle, the energy, the packs, the camp and the rod); the counter's tabs sell through it, and
   // the store you walk into (outfitter.js, on stream A's props.storeLayout) opens the counter at the shelf you stand at
