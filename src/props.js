@@ -1234,8 +1234,16 @@ function shellOutside(b, glass, rng) {
 // The inside of the shell: knotty pine boards up the walls to the ceiling (cut round the openings, their edges on the
 // casings), the casings and the window stools, the baseboards, the plank floor, the ceiling of boards between the
 // rafters, the ridge beam, the wall plates and the tie beams.
+// A board's joint is painted into the board: over its first JOINT metres its colour comes up from the joint's shade. (A
+// strip or a gap of its own was thinner than a pixel from the door, and broke into dark dashes that crept as you moved.)
+const JOINT = 0.035, JOINT_DARK = 0.58;
+function boardFace(b, pts, tile, col, opts, isEdge) { // isEdge(p): whether a corner is on the joint
+  const i0 = b.p.length; b.face(pts, tile, col, opts);
+  const q = V(0, 0, 0);
+  for (let i = i0; i < b.p.length; i += 3) if (isEdge(q.set(b.p[i], b.p[i + 1], b.p[i + 2]))) for (let k = 0; k < 3; k++) b.c[i + k] *= JOINT_DARK;
+}
 function shellInside(b, rng) {
-  const pine = (r) => tone(PINE, r, 0.08, 0.012), groove = C(0xa37c55); // (a shade under the boards and a finger wide: darker and thinner it came and went as dashes)
+  const pine = (r) => tone(PINE, r, 0.08, 0.012);
   WALLS.forEach((w) => {
     const n = -ST.wall, topI = (u) => wtop(w, u, true), u0w = ST.wall, u1w = w.len - ST.wall;
     const blocks = w.open.map((op) => ({ u0: op.u0 - 0.075, u1: op.u1 + 0.075, y0: op.door ? -9 : op.y0 - 0.11, y1: op.y1 + 0.09 }));
@@ -1257,12 +1265,12 @@ function shellInside(b, rng) {
         const reach = y1 === Infinity, yTop = reach ? Math.min(topI(c0), topI(c1)) : y1, steps = Math.max(1, Math.ceil((yTop - y0) / 0.9));
         for (let s = 0; s < steps; s++) {
           const ya = y0 + ((yTop - y0) * s) / steps, yb = y0 + ((yTop - y0) * (s + 1)) / steps, last = s === steps - 1;
-          const pts = last && reach ? wallCol(w, c0, c1, ya, topI, n) : [wp(w, c0, ya, n), wp(w, c1, ya, n), wp(w, c1, yb, n), wp(w, c0, yb, n)];
-          b.face(pts, TILE.SPLIT, col, { ref: wp(w, um, ya, 0), U: AY, o: wp(w, c0, 0, n), shift: sh });
+          const cj = Math.min(c0 + JOINT, um), opts = { ref: wp(w, um, ya, 0), U: AY, o: wp(w, c0, 0, n), shift: sh }, e0 = wp(w, c0, 0, n);
+          for (const [p, q] of [[c0, cj], [cj, c1]]) {
+            const pts = last && reach ? wallCol(w, p, q, ya, topI, n) : [wp(w, p, ya, n), wp(w, q, ya, n), wp(w, q, yb, n), wp(w, p, yb, n)];
+            boardFace(b, pts, TILE.SPLIT, col, opts, (v) => Math.hypot(v.x - e0.x, v.z - e0.z) < 1e-4);
+          }
         }
-        // the groove at the board's edge, a dark line up it
-        if (c0 > u0w + 1e-3) { const g0 = c0 - 0.006, g1 = c0 + 0.006, yt = reach ? topI(c0) : y1; // (in the boards' own steps: with only its two ends it took the corners' shade all the way up)
-          for (let s = 0; s < steps; s++) { const ya = y0 + ((yt - y0) * s) / steps, yb = y0 + ((yt - y0) * (s + 1)) / steps; b.face([wp(w, g0, ya, n - 0.006), wp(w, g1, ya, n - 0.006), wp(w, g1, yb, n - 0.006), wp(w, g0, yb, n - 0.006)], TILE.PLAIN, groove, { ref: wp(w, c0, ya, 0) }); } }
       }
     }
     // the casings round the openings and the windows' stools and aprons
@@ -1285,16 +1293,16 @@ function shellInside(b, rng) {
   // subfloor (what shows in the gaps)
   b.face([V(-ST.iW, -0.012, -ST.iD), V(ST.iW, -0.012, -ST.iD), V(ST.iW, -0.012, ST.iD), V(-ST.iW, -0.012, ST.iD)], TILE.PLAIN, C(0x7c5f43), { ref: V(0, -1, 0) }); // (the gaps a shade under the boards: black, they broke into dashes down the room)
   for (let a = -ST.iW; a < ST.iW - 0.02;) {
-    const w = Math.min(ST.iW - a, 0.15 + rng() * 0.05), a0 = a + 0.003, a1 = a + w - 0.003;
+    const w = Math.min(ST.iW - a, 0.15 + rng() * 0.05), a0 = a, a1 = a + w;
     let c = -ST.iD - rng() * 1.6;
     while (c < ST.iD) {
       const c0 = Math.max(-ST.iD, c), c1 = Math.min(ST.iD, c + 1.4 + rng() * 1.6), col = tone(FLOOR, rng, 0.1, 0.015), sh = [rng() * 4, rng() * 4];
       const k = Math.max(1, Math.ceil((c1 - c0) / 0.75));
       for (let j = 0; j < k; j++) {
         const s0 = c0 + ((c1 - c0) * j) / k, s1 = c0 + ((c1 - c0) * (j + 1)) / k;
-        b.face([V(a0, 0, s0), V(a1, 0, s0), V(a1, 0, s1), V(a0, 0, s1)], TILE.WOOD, col, { ref: V(a, -1, s0), U: AZ, o: V(a0, 0, c0), shift: sh });
+        for (const [p, q] of [[a0, a0 + JOINT], [a0 + JOINT, a1]]) if (q > p + 1e-3) boardFace(b, [V(p, 0, s0), V(q, 0, s0), V(q, 0, s1), V(p, 0, s1)], TILE.WOOD, col, { ref: V(a, -1, s0), U: AZ, o: V(a0, 0, c0), shift: sh }, (v) => Math.abs(v.x - a0) < 1e-4);
       }
-      c = c1 + 0.002;
+      c = c1;
     }
     a += w;
   }
@@ -1604,8 +1612,8 @@ function counter(b, rng, occ) {
   const K = IN.counter, top = K.h, stain = 0x7c4a30;
   for (let a = K.a0 + 0.03; a < K.a1 - 0.01; a += 0.09) {
     const a1 = Math.min(K.a1, a + 0.09);
-    b.face([V(a, 0.1, K.b1), V(a1, 0.1, K.b1), V(a1, top - 0.045, K.b1), V(a, top - 0.045, K.b1)], TILE.WOOD, tone(stain, rng, 0.06, 0.01), { ref: V(a, 0.5, K.b0), U: AY, shift: [rng() * 3, rng() * 3] });
-    sbox(b, a1 - 0.006, a1, 0.1, top - 0.045, K.b1, K.b1 + 0.006, TILE.WOOD, C(0x4a3020), { grain: 'y' });
+    const col = tone(stain, rng, 0.06, 0.01), opts = { ref: V(a, 0.5, K.b0), U: AY, o: V(a, 0, K.b1), shift: [rng() * 3, rng() * 3] };
+    for (const [p, q] of [[a, Math.min(a1, a + 0.03)], [a + 0.03, a1]]) if (q > p + 1e-3) boardFace(b, [V(p, 0.1, K.b1), V(q, 0.1, K.b1), V(q, top - 0.045, K.b1), V(p, top - 0.045, K.b1)], TILE.WOOD, col, opts, (v) => Math.abs(v.x - a) < 1e-4);
   }
   sbox(b, K.a0 + 0.03, K.a1, 0, 0.1, K.b1 - 0.05, K.b1 - 0.04, TILE.WOOD, C(0x3a2a20), { grain: 'x' });
   sbox(b, K.a0, K.a0 + 0.03, 0, top - 0.045, K.b0, K.b1, TILE.WOOD, tone(stain, rng, 0.04), { grain: 'y' });
@@ -1725,7 +1733,7 @@ function overhead(b, rng, occ) {
   b.cyl(V(L.a, ST.ridge - 0.25, L.b), V(L.a, sTop + 0.04, L.b), 0.004, 0.004, 4, TILE.PLAIN, C(0x2a2826), {});
   b.cyl(V(L.a, sTop, L.b), V(L.a, sTop + 0.05, L.b), 0.03, 0.025, 8, TILE.PLAIN, green, { cap1: true, capTile: TILE.PLAIN });
   const sides = 14, ring = (y, r) => Array.from({ length: sides + 1 }, (_, i) => { const t = (i / sides) * Math.PI * 2; return V(L.a + Math.cos(t) * r, y, L.b + Math.sin(t) * r); });
-  const top = ring(sTop, 0.05), bot = ring(sBot, 0.21), lip = ring(sBot - 0.01, 0.215);
+  const top = ring(sTop, 0.05), bot = ring(sBot, 0.21), lip = ring(sBot - 0.03, 0.216); // (a rim two fingers deep: at one it came and went across the room)
   for (let i = 0; i < sides; i++) {
     const out = V(L.a, sTop - 1, L.b);
     b.face([top[i], top[i + 1], bot[i + 1], bot[i]], TILE.PLAIN, green, { ref: V(L.a, sTop - 0.4, L.b) });

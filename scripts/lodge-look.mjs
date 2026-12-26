@@ -114,6 +114,25 @@ try {
       }
       log('frame', ep, await P.evaluate(async () => { const g = window.__game, gl = g.renderer.getContext(), px = new Uint8Array(4), t = []; window.__from([2.6, 2.2, 13.5], [-0.3, 1.9, 0], 55); for (let i = 0; i < 60; i++) { const a = performance.now(); g.step(1 / 60, 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); } t.sort((p, q) => p - q); return { med: +t[30].toFixed(2), p90: +t[54].toFixed(2) }; }));
     }
+    if (SETS.includes('creep')) { // from the door and from the yard, at the size it is played, the eye creeping 3 mm a frame: what flickers
+      await P.evaluate(() => { const g = window.__game; g.renderer.setSize(1280, 800, false); g.post.resize(1280, 800); g.camera.aspect = 1.6; g.camera.updateProjectionMatrix(); });
+      for (const [when, h] of [['day', 10.5], ['dusk', 20.9]]) {
+        await P.evaluate(() => window.__stand(-2.2, 2.6, 0, -1)); await clock(h);
+        for (const [n, c] of [['8m', 4.3], ['12m', 8.2]]) for (const [way, d] of [['side', [0.003, 0, 0]], ['in', [0, 0, -0.012]]]) {
+          const r = await P.evaluate(([c0, d0]) => {
+            const g = window.__game, W = 1280, H = 800, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }), F = [];
+            // the part of the picture the room fills, seen in at the door
+            const x0 = c0 > 5 ? 560 : 330, x1 = c0 > 5 ? 720 : 950, y0 = c0 > 5 ? 330 : 90, y1 = c0 > 5 ? 520 : 700;
+            for (let i = 0; i < 16; i++) { window.__from([-0.25, 1.65, c0].map((v, k) => v + d0[k] * i), [-0.25, 1.45, -3.86].map((v, k) => v + d0[k] * i), 60); g.step(1 / 600, 1); if (i < 2) continue; x.drawImage(g.renderer.domElement, 0, 0); const q = x.getImageData(x0, y0, x1 - x0, y1 - y0).data, s = new Float32Array(q.length / 4); for (let k = 0; k < s.length; k++) s[k] = 0.3 * q[k * 4] + 0.59 * q[k * 4 + 1] + 0.11 * q[k * 4 + 2]; F.push(s); }
+            let back = 0, jump = 0, m = F[0].length; for (let i = 1; i < F.length - 1; i++) for (let k = 0; k < m; k++) { const a = F[i][k] - F[i - 1][k], q = F[i + 1][k] - F[i][k]; if (a * q < 0) { const e = Math.min(Math.abs(a), Math.abs(q)); if (e > 6) back++; if (e > 20) jump++; } }
+            return { backPpm: Math.round(back / m / (F.length - 2) * 1e6), jumpPpm: Math.round(jump / m / (F.length - 2) * 1e6) };
+          }, [c, d]);
+          log('creep', ep, when, n, way, r);
+          if (way === 'side') await take(`${ep}-c-${when}-${n}`);
+        }
+      }
+      await P.evaluate(() => { const g = window.__game; g.renderer.setSize(960, 600, false); g.post.resize(960, 600); });
+    }
     if (SETS.includes('dusk')) {
       await P.evaluate(() => window.__stand(0, 9, 0, -1)); await clock(20.9);
       await take(`${ep}-d1-front`, [2.6, 2.2, 13.5], [-0.3, 1.9, 0], 52);
