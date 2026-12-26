@@ -37,7 +37,7 @@
 //   const share = new CoopShare(coop)   (main.js, once coop.g has the camp modules); share.stats() for the tests
 import { Vector3 } from 'three';
 import { ContainerView } from './containers.js';
-import { itemDef } from './items.js';
+import { itemDef, defineItem } from './items.js';
 import { onboarding } from './onboarding.js'; // r3 replay: no canoe before the loan
 import { tentPose } from './props.js';
 import { tentOf } from './tent.js';
@@ -199,7 +199,7 @@ export class CoopShare {
     if (!inv || !inv.attached) return null;
     const pub = (c) => PUBLIC.has(inv.rootWhere(c));
     const c = inv.containers.filter(pub).map((k) => ({ id: k.id, item: k.item, name: k.name, where: k.where, at: pickAt(k.at), in: k.in || null, grid: k.grid.map((e) => ({ uid: e.uid, id: e.id, x: e.x, y: e.y, rot: e.rot ? 1 : 0, qty: e.qty, ...(e.box ? { box: true } : {}), ...(e.fixed ? { fixed: true } : {}), ...(e.data ? { data: e.data } : {}) })) }));
-    const l = inv.long.filter((k) => PUBLIC.has(k.where) && !k.inUse).map((k) => ({ uid: k.uid, id: k.id, where: k.where, at: pickAt(k.at) }));
+    const l = inv.long.filter((k) => PUBLIC.has(k.where) && !(k.inUse && k.where === 'canoe')).map((k) => ({ uid: k.uid, id: k.id, where: k.where, at: pickAt(k.at) }));
     let tent = null; try { tent = g.camp && g.camp.serialize ? g.camp.serialize() : null; } catch { tent = null; }
     if (tent) tent = { key: tent.key, stage: tent.stage, item: tent.item, x: tent.x, z: tent.z, fdx: tent.fdx, fdz: tent.fdz };
     const tarps = g.tarp && g.tarp.serialize ? g.tarp.serialize() : [];
@@ -213,7 +213,12 @@ export class CoopShare {
     let cook = null;
     const ck = g.chores && g.chores.cook;
     if (ck && typeof ck.cookingOf === 'function') for (const k of c) if (k.item === 'grate' || (itemDef(k.item) || {}).pot) { const q = ck.cookingOf(k.id); if (q) (cook = cook || {})[k.id] = { v: Math.round(q.value * 20) / 20, l: q.label, r: !!q.running, i: q.item }; }
-    return { c, l, tent, tarps, fires, cn, cook };
+    // a thing only our build of the season knows (a shop's signature item, a story thing): its definition goes with it, or a
+    // friend's screen left it out altogether (2026-12-26: "a player can see them and the other cant")
+    const defs = {}, know = (id) => { const d = itemDef(id); if (d && (/^sig:/.test(id) || d.story || d.kind === 'page')) defs[id] = d; };
+    for (const k of c) { know(k.item); for (const e of k.grid) know(e.id); }
+    for (const k of l) know(k.id);
+    return { c, l, tent, tarps, fires, cn, cook, ...(Object.keys(defs).length ? { defs } : null) };
   }
   publish(now) {
     if (!this.force && now - this.pubT < PUB_MS) return;
@@ -257,6 +262,7 @@ export class CoopShare {
     this.n.pubIn++;
     const f = this.friend(m.from), P = pfx(m.from);
     f.pub = m;
+    for (const d of Object.values(m.defs || {})) if (d && typeof d.id === 'string' && !itemDef(d.id)) { try { defineItem(d); } catch (e) { console.warn('coop-share: a friend’s thing', d.id, e); } }
     const containers = (m.c || []).filter((c) => c && itemDef(c.item)).map((c) => ({ ...c, id: P + c.id, in: c.in ? P + c.in : null, grid: (c.grid || []).filter((e) => e && itemDef(e.id)).map((e) => ({ ...e, uid: P + e.uid })) }));
     const long = (m.l || []).filter((l) => l && itemDef(l.id)).map((l) => ({ ...l, uid: P + l.uid }));
     for (const c of containers) c.sig = JSON.stringify([c.item, c.where, c.in, c.grid], coarse); // (what its tab shows: tabSig)
@@ -488,6 +494,7 @@ export class CoopShare {
     if (!this.coop.live) return;
     if (!this.hooked) this.hooked = this.hookNearby();
     this.publish(now);
+    this.settle(now);
     this.lowerShown(); // (round 3: a friend's barrel we are letting down, where our hold has it)
     for (const f of this.friends.values()) {
       // their load is drawn as it is (FriendView), not the actor's stock packs
@@ -502,6 +509,15 @@ export class CoopShare {
     try { this.keepApart(now); } catch (e) { if (!this.warnedK) { this.warnedK = true; console.warn('coop-share: keeping apart', e); } }
     // our own registry's claim for a friend's site goes when our own tent there is struck: keep it for them
     for (const f of this.friends.values()) if (f.tent && f.tent.key && !f.claims.has(f.tent.key)) this.claim(f, f.tent.key);
+  }
+
+  // A friend's things stand on the ground as it is drawn here: their screen's height for it can be another (a coarser tile
+  // while theirs, or ours, was coming in: 2026-12-26, "items placed float" after a rejoin). Ours do the same (inventory.settle).
+  settle(now) {
+    if (now - (this.settleT || 0) < 500) return;
+    this.settleT = now;
+    const inv = this.g.inventory; if (!inv || typeof inv.settle !== 'function') return;
+    for (const f of this.friends.values()) inv.settle(f.mirror);
   }
 
   // --- reach: a friend's container as a tab in the book -------------------------------------------------------------
@@ -532,6 +548,37 @@ export class CoopShare {
     }
     return out;
   }
+  // --- a friend's long things (2026-12-26: "sometimes paddle or items cant be picked up": they were drawn here, with no way
+  // to take one): 'takelong' { uid }, answered { ok, id }, into a free hand
+  reachableLongs() {
+    const out = [];
+    if (!this.coop.live) return out;
+    for (const f of this.friends.values()) for (const l of f.mirror.long) if (this.near(f, l)) out.push({ f, l });
+    return out;
+  }
+  takingLong(uid) { for (const q of this.pending.values()) if (q.op === 'takelong' && q.uid === uid) return true; return false; }
+  requestTakeLong(f, uid) {
+    const l = f.mirror.longOf(uid), inv = this.g.inventory;
+    if (!l) return { ok: false, words: 'That is gone.' };
+    if (!this.near(f, l)) return { ok: false, words: 'A step closer.' };
+    if (this.takingLong(uid)) return { ok: false, words: 'A moment: it is on its way.' };
+    if (inv.freeHand() < 0) return { ok: false, words: 'Your hands are full.' };
+    const rid = `${this.coop.id}:${this.rid++}`;
+    if (!this.coop.send({ t: 'op', to: f.id, rid, op: 'takelong', uid: unpfx(uid) })) return { ok: false, words: 'Not now: the connection is down.' };
+    this.pending.set(rid, { rid, op: 'takelong', to: f.id, uid, itemId: l.id, t0: performance.now() });
+    this.ver++;
+    uiRefresh();
+    return { ok: true, words: '' };
+  }
+  // ours now, in a free hand, else at our feet → the words
+  landLong(id) {
+    const inv = this.g.inventory, p = this.g.player, hand = inv.freeHand(), nm = (itemDef(id) || {}).name || 'It';
+    if (!itemDef(id)) return 'It would not come.';
+    if (hand >= 0) { inv.addLong(id, 'hands', null, { hand }); return `${nm}: in your hand.`; }
+    const hd = p.heading || 0, x = p.x + Math.sin(hd) * 0.8, z = p.z + Math.cos(hd) * 0.8;
+    inv.addLong(id, 'ground', { x, z, y: inv.groundY(x, z), heading: hd, left: true });
+    return `${nm}: no room on you, so it is at your feet.`;
+  }
   tabs() {
     // named as the book names our own around us; "the other" only where ours is about too, to tell the two apart
     const g = this.g, inv = g.inventory, mineCanoe = !!(inv && inv.canoeSpot && inv.canoeSpot()), mineTent = !!(g.camp && g.camp.camp && g.camp.camp.stage >= 3);
@@ -543,6 +590,13 @@ export class CoopShare {
       const pickUp = whole ? { why: this.slotFor(c) ? null : 'your back, your chest and your hands are full', run: () => this.requestTakeBox(f, c) } : null;
       return { key: c.id, kind: 'friend', label, sub, bin: this.binOf(f, c), pickUp };
     });
+    // their paddles, rods and pole in a canoe, a tent or on the ground by us: a double-click or a drag takes one in hand
+    const longs = this.reachableLongs();
+    for (const w of ['ground', 'canoe', 'tent']) for (const f of new Set(longs.filter((q) => q.l.where === w).map((q) => q.f))) {
+      const items = longs.filter((q) => q.f === f && q.l.where === w && !this.takingLong(q.l.uid)).map((q, i) => ({ uid: q.l.uid, id: q.l.id, qty: 1, x: 0, y: i, rot: 1 }));
+      if (items.length) out.push({ key: `long:${f.id}:${w}`, kind: 'friend', label: 'Paddles and rods', sub: w === 'canoe' ? (mineCanoe ? 'in the other canoe' : 'in the canoe') : w === 'tent' ? 'in the tent' : 'on the ground',
+        bin: { id: `long:${f.id}:${w}`, items, cols: 7, rows: items.length, accepts: [], anyHand: true, take: ({ uid }) => this.requestTakeLong(f, uid), toHand: (e) => this.requestTakeLong(f, e.uid) } });
+    }
     // two of a kind told apart as the book does ("Barrel", "Barrel 2")
     const seen = new Map();
     for (const t of out) { const k = `${t.label}|${t.sub}`, n = (seen.get(k) || 0) + 1; seen.set(k, n); if (n > 1) t.label = `${t.label} ${n}`; }
@@ -550,7 +604,7 @@ export class CoopShare {
   }
   tabSig() {
     if (!this.coop.live || !this.friends.size) return '';
-    return `${this.ver}:${this.reachable().map(({ c }) => `${c.id}${c.sig || ''}`).join(',')}:${[...this.pending.keys()].join(',')}`;
+    return `${this.ver}:${this.reachable().map(({ c }) => `${c.id}${c.sig || ''}`).join(',')}:${this.reachableLongs().map(({ l }) => l.uid + l.where).join(',')}:${[...this.pending.keys()].join(',')}`;
   }
   // what is on its way into our container cId from a friend's: shown where it was dropped until the answer lands it
   coming(cId) {
@@ -680,6 +734,17 @@ export class CoopShare {
       if (ok) this.pubSoon();
       return reply(ok ? { ok: true } : { ok: false, why: 'The fire is out already.' });
     }
+    if (m.op === 'takelong') {
+      const l = inv && inv.longOf(m.uid);
+      if (!l || !PUBLIC.has(l.where)) return reply({ ok: false, why: 'It isn’t there any more.' });
+      const pm = this.g.player && this.g.player.mode;
+      if (l.where === 'canoe' && (l.inUse || pm === 'paddle' || pm === 'carry')) return reply({ ok: false, why: l.inUse ? 'They need that one.' : 'That canoe is on the move.' });
+      inv.long = inv.long.filter((k) => k !== l);
+      if (typeof inv.refreshUse === 'function') inv.refreshUse();
+      inv.emit('long');
+      this.pubSoon();
+      return reply({ ok: true, id: l.id });
+    }
     const c = inv && inv.cont(m.cId);
     if (!c || !PUBLIC.has(inv.rootWhere(c))) return reply({ ok: false, why: 'It isn’t there any more.' });
     if (m.op === 'lower') return reply(this.lowerFrom(c));
@@ -777,6 +842,8 @@ export class CoopShare {
     if (q.op === 'take') {
       if (m.ok && m.entry) { const w = this.land(m.entry, q); uiNote(w, 3); }
       else uiNote(m.why || 'It won’t come out.', 3);
+    } else if (q.op === 'takelong') {
+      uiNote(m.ok && m.id ? this.landLong(m.id) : m.why || 'It won’t come.', 3);
     } else if (q.op === 'takebox') {
       uiNote(m.ok && m.tree ? this.landBox(m.tree, q.slot) : m.why || 'It won’t come.', 3);
     } else if (q.op === 'put') {
@@ -793,6 +860,7 @@ export class CoopShare {
     if (!q) return;
     this.expired.delete(m.rid);
     if (q.op === 'take' && m.ok && m.entry) uiNote(this.land(m.entry, q), 3);
+    if (q.op === 'takelong' && m.ok && m.id) uiNote(this.landLong(m.id), 3);
     if (q.op === 'takebox' && m.ok && m.tree) uiNote(this.landBox(m.tree, q.slot), 3);
     if (q.op === 'put' && m.ok && q.returned) { const inv = this.g.inventory; if (inv.cont(q.returned.cId)) inv.take(q.returned.cId, q.returned.uid, q.item.qty); }
     uiRefresh();
@@ -959,6 +1027,13 @@ export class CoopShare {
       }
       const room = this.slotFor(c);
       out.push({ dist: hit.t, miss: hit.miss, target: { kind: 'container', ref: c.id, label: `the ${nameOf(c.item)}`, e: { verb: 'Pick up', why: room ? null : 'your back and hands are full', run: () => { const r = this.requestTakeBox(f, c); if (r && r.words) uiNote(r.words, 2.5); return !!(r && r.ok); } }, q: { verb: 'Open it', run: () => open(c) }, mesh: f.view && f.view.objs.get(c.id) } });
+    }
+    for (const f of this.friends.values()) for (const l of f.mirror.long) {
+      if (l.where !== 'ground' || !l.at || this.takingLong(l.uid) || near.flat(l.at.x, l.at.z) > near.reach + 0.6) continue;
+      const y = Number.isFinite(l.at.y) ? l.at.y : p.groundAt(l.at.x, l.at.z), hit = near.box({ x: l.at.x, y: y + 0.08, z: l.at.z, hx: 0.85, hy: 0.14, hz: 0.24, heading: l.at.heading || 0 });
+      if (!hit) continue;
+      const nm = String((itemDef(l.id) || {}).name || 'paddle').toLowerCase();
+      out.push({ dist: hit.t, miss: hit.miss, target: { kind: 'long', ref: l.uid, label: `the ${nm}`, e: { verb: 'Pick up', why: g.inventory.freeHand() >= 0 ? null : 'your hands are full', run: () => { const r = this.requestTakeLong(f, l.uid); if (r && r.words) uiNote(r.words, 2.5); return !!(r && r.ok); } }, q: null } });
     }
     this.hungTargets(near, out);
     // a friend's canoe lying by (beached, set down, at a dock): its load in the book, as our own canoe's "Unload it first"

@@ -1340,7 +1340,7 @@ function zoneCheckDz(st, dz) {
   if (occ && !occ.isLong) return occ.obj.id !== (src && src.c.id) && canFit(occ.obj, st.e.id) ? 'ok' : 'no';
   if (occ || !dz.startsWith('hand')) return 'no';
   // fb3 C (decision 11, stream B): a free hand takes any item (inventory.canHand; a piece of wood makes an armload)
-  if (typeof inv.canHand === 'function' && (!bin || bin.toHand)) { try { return inv.canHand(st.e.id) ? 'ok' : 'no'; } catch { return 'no'; } } // (co-op: a friend's bin hands it over: bin.toHand)
+  if (typeof inv.canHand === 'function' && (!bin || bin.toHand)) { if (bin && bin.anyHand) return 'ok'; try { return inv.canHand(st.e.id) ? 'ok' : 'no'; } catch { return 'no'; } } // (co-op: a friend's bin hands it over: bin.toHand)
   return d.kind === 'firewood' && itemDef('woodarms') && onFoot() ? 'ok' : 'no';
 }
 // an item out of one of your grids onto the ground: on foot, and not out of a bin (the wood lying about is on the ground already)
@@ -1547,6 +1547,7 @@ function moveInto(g, e, to, qty = null) {
 function primary(g, e) {
   if (g.opts.shelf) { g.opts.screen.buy(e.id, null); return; }
   const d = itemDef(e.id);
+  if (g.opts.bin && g.opts.bin.anyHand) { said(g.opts.bin.take({ uid: e.uid }) || {}); return; } // co-op: a friend's paddle or rod, in hand
   if (e.box) { openTab(e.uid); return; }
   if (d && d.eat && !(d.eat.cook && !d.cooked)) { eat(e); return; }
   if (g.opts.onUse) g.opts.onUse(e, 'use', g.c);

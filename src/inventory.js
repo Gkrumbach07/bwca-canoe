@@ -1006,6 +1006,24 @@ export class Inventory {
   // the ground under a spot (the tiles' drawn ground, through the player)
   groundY(x, z) { const p = this.player; return p && typeof p.groundAt === 'function' ? p.groundAt(x, z) : 0; }
 
+  // What lies on the ground stands on the ground as it is drawn now (2026-12-26, "items placed float"): a thing keeps the
+  // height it was set down at, and that can be off (a tile still coarse, another bake, another screen). Not over water (a
+  // dock, a boat), not a ring's or a grate's, not where the tile is not in. inv: ours, or a friend's mirror (coop-share.js)
+  settle(inv = this) {
+    const p = this.player, w = p && p.world; if (!w || typeof w.isReady !== 'function' || p.teleporting) return 0;
+    let n = 0;
+    const one = (o) => {
+      const a = o.where === 'ground' && o.at; if (!a || a.fuel || a.grate || a.ring || o.item === 'firefuel' || o.item === 'grate') return;
+      if (!Number.isFinite(a.y) || Math.abs(a.x - p.x) > 120 || Math.abs(a.z - p.z) > 120 || !w.isReady(a.x, a.z) || w.shoreAt(a.x, a.z) < 0.3) return;
+      const y = p.groundAt(a.x, a.z); if (!Number.isFinite(y) || Math.abs(y - a.y) < 0.06) return;
+      a.y = y; n++;
+    };
+    for (const c of inv.containers) one(c);
+    for (const l of inv.long) one(l);
+    if (n && inv === this) this.dirty = true;
+    return n;
+  }
+
   // --- fb3 B: hands take anything, the fish to the hand, the stringer as a verb, the bottle, the verbs ----------------
   // Can this item go in a hand: any plain item (not a container or a long thing, which are carried whole: carry), on foot,
   // afloat (a catch) or at the stash
@@ -1417,6 +1435,7 @@ export class Inventory {
     if (this.fishing && Array.isArray(this.fishing.stringer)) this.syncStringer();
     this.bridgeLeeches();
     this.syncBottle();
+    if ((this.settleTick = (this.settleTick || 0) - dt) <= 0) { this.settleTick = 0.5; this.settle(); }
     if ((this.wetTick = (this.wetTick || 0) - dt) <= 0) { this.wetTick = 0.25; try { this.syncWet(this.now); } catch (err) { console.warn('inventory.syncWet', err); } } // fb4 C
     // a hand's holder with nothing in it is no thing at all; one that left the hands (stream A's push-off puts what is
     // in the hands into the hull) gives its thing to something where it went
