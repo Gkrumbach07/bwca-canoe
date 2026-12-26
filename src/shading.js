@@ -143,17 +143,19 @@ void RE_Direct_Look( const in IncidentLight directLight, const in vec3 geometryP
     float brush = ${varyingWrap || moves ? '0.0' : 'paintBrush( vViewPosition ) * uPaintBrush.x'};
     k = paintBand( k + ( brush + lookEdge ) / uPaint.x );
     lookLit = max( lookLit, k * lookCast * step( 0.02, directLight.color.g ) );
-    reflectedLight.directDiffuse += k * lookCast * directLight.color * BRDF_Lambert( paintNight( material.diffuseColor ) );
+    reflectedLight.directDiffuse += k * lookCast * directLight.color * BRDF_Lambert( paintNight( max( material.diffuseColor, vec3( 0.0 ) ) ) );
     return;
   }` : 'k *= lookCast;'}
   reflectedLight.directDiffuse += k * directLight.color * BRDF_Lambert( material.diffuseColor );
 }
 void RE_IndirectDiffuse_Look( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
-  reflectedLight.indirectDiffuse += irradiance * lookSky * BRDF_Lambert( material.diffuseColor );
+  // (never below nothing: an edge's sample can lie off its triangle, and the colour carried there under zero; divided by, it was a white dot)
+  vec3 dif = max( material.diffuseColor, vec3( 0.0 ) );
+  reflectedLight.indirectDiffuse += max( irradiance, vec3( 0.0 ) ) * lookSky * BRDF_Lambert( dif );
   ${PAINT ? `// a coloured thing in shade keeps its hue: that much of the sky's light on it counts as white (grey stone stays cool)
-  vec3 a = paintNight( material.diffuseColor ) * mix( lookShade, vec3( 1.0 ), lookLit );
+  vec3 a = paintNight( dif ) * max( mix( lookShade, vec3( 1.0 ), lookLit ), vec3( 0.0 ) );
   float mx = max( a.r, max( a.g, a.b ) ), col = saturate( ( mx - min( a.r, min( a.g, a.b ) ) ) / max( mx, 1e-4 ) * 1.6 - 0.2 );
-  reflectedLight.indirectDiffuse *= a / max( material.diffuseColor, vec3( 1e-4 ) );
+  reflectedLight.indirectDiffuse *= a / max( dif, vec3( 1e-4 ) );
   reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, a * lookLum( reflectedLight.indirectDiffuse ) / max( lookLum( a ), 1e-4 ), uPaint.z * col * ( 1.0 - lookLit ) * ( 1.0 - uPaint.w ) );` : ''}
 }
 #define RE_Direct RE_Direct_Look
