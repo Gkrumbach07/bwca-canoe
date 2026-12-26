@@ -135,7 +135,7 @@ try {
           for (; n < 600; n++) { const [pa, pc] = inS(); d = Math.hypot(a - pa, c - pc); if (d < 0.3) break; const da = a - pa, dc = c - pc, dx = A.x * da + B.x * dc, dz = A.z * da + B.z * dc; g.chase.viewYaw = g.chase.forwardYaw = Math.atan2(-dz, dx); p.input.down.clear(); p.input.down.add('KeyW'); g.advance(1 / 60, 1); }
           out.at.push({ to: [a, c], frames: n, off: +d.toFixed(2) }); if (d >= 0.3) { out.ok = false; break; }
         }
-        p.input.down.clear(); out.mode = p.mode; out.inside = L.inside(p.x, p.z); out.floor = +(p.altitude - L.floorY).toFixed(3); out.pos = inS().map((v) => +v.toFixed(2));
+        p.input.down.clear(); out.paused = !!p.input.paused; out.mode = p.mode; out.inside = L.inside(p.x, p.z); out.floor = +(p.altitude - L.floorY).toFixed(3); out.pos = inS().map((v) => +v.toFixed(2));
         g.chase.focus = null; g.chase.setMode('first'); { const dx = A.x * 0.4 - B.x, dz = A.z * 0.4 - B.z; p.heading = Math.atan2(-dz, dx); } g.chase.snap(); g.advance(1 / 60, 2); g.chase.viewYaw = p.heading; g.chase.viewPitch = -0.45; g.advance(1 / 60, 20); window.__calm(); return out;
       });
       await take(`${ep}-w1-at-counter`);
@@ -143,16 +143,16 @@ try {
       const open = await P.evaluate(() => ({ hot: window.__game.outfitter.hot && window.__game.outfitter.hot.key, open: !!window.__game.outfitter.open, tab: window.__game.outfitter.tab }));
       check(`${ep}: walked in at the door to the counter, and E opens it`, w.ok && w.inside && open.open, { ...w, ...open });
       await sleep(400); await P.screenshot({ path: path.join(OUT, `${ep}-w2-open.jpg`), type: 'jpeg', quality: 80 });
-      await P.keyboard.press('Escape'); await P.evaluate(() => { window.__game.step(1 / 60, 3); window.__calm(); });
+      await P.evaluate(() => { const g = window.__game; window.__calm(); g.player.input.once.clear(); g.player.input.down.clear(); g.player.input.paused = false; g.step(1 / 60, 3); window.__calm(); });
     }
   }
   if (SETS.includes('truck')) { // the truck set down on level ground before the last store, looked at from both ends
     await clock(10.5);
     const t = await P.evaluate(() => { const g = window.__game, T = g.outfitter.truck || g.truck, m = T.ensure(), L = window.__L, A = L.axes.a, B = L.axes.b, a = 6.5, c = 9; window.__stand(0, 12, 0, 1); const x = L.centre.x + A.x * a + B.x * c, z = L.centre.z + A.z * a + B.z * c, c2 = m.clone(); let y = -1e9; for (const [q, r] of [[0, 0], [1, 1.7], [-1, 1.7], [1, -1.7], [-1, -1.7]]) y = Math.max(y, g.tiles.groundAt(x + q, z + r)); c2.matrixAutoUpdate = true; c2.position.set(x, y, z); c2.rotation.y = Math.atan2(B.x, B.z) + 0.5; c2.visible = true; g.scene.add(c2); return { tris: m.geometry.attributes.position.count / 3, y: y - L.floorY }; });
     log('truck', t);
-    await take('t1-truck-front', [9.5, t.y + 1.7, 14.6], [6.5, t.y + 0.95, 9], 48);
+    await take('t1-truck-front', [4.2, t.y + 1.5, 14.6], [6.5, t.y + 0.95, 9], 48);
     await take('t2-truck-side', [2.0, t.y + 1.6, 12.2], [6.5, t.y + 0.95, 9], 48);
-    await take('t3-truck-back', [2.6, t.y + 2.1, 4.2], [6.5, t.y + 0.9, 9], 48);
+    await take('t3-truck-back', [6.2, t.y + 2.6, 3.2], [6.5, t.y + 0.9, 9], 48);
   }
   check('no page errors', errs === 0, { errs });
 } catch (e) { log('FAILED', e.stack || String(e)); code = 1; await P.screenshot({ path: path.join(OUT, 'failed.jpg'), type: 'jpeg' }).catch(() => {}); }

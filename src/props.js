@@ -658,7 +658,7 @@ function glowMaterial() {
   if (glowMat) return glowMat;
   const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 4, 4);
   glowMat = makeToonMaterial({ vertexColors: false, map: new THREE.CanvasTexture(c), side: THREE.DoubleSide });
-  glowMat.color.set(0x000000); glowMat.emissive.set(0xffc46a); glowMat.emissiveIntensity = 1.15;
+  glowMat.color.set(0x000000); glowMat.emissive.set(0xffa03c); glowMat.emissiveIntensity = 0.7;
   return glowMat;
 }
 
@@ -1235,7 +1235,7 @@ function shellOutside(b, glass, rng) {
 // casings), the casings and the window stools, the baseboards, the plank floor, the ceiling of boards between the
 // rafters, the ridge beam, the wall plates and the tie beams.
 function shellInside(b, rng) {
-  const pine = (r) => tone(PINE, r, 0.08, 0.012), groove = C(0x7a5534);
+  const pine = (r) => tone(PINE, r, 0.08, 0.012), groove = C(0xa37c55); // (a shade under the boards and a finger wide: darker and thinner it came and went as dashes)
   WALLS.forEach((w) => {
     const n = -ST.wall, topI = (u) => wtop(w, u, true), u0w = ST.wall, u1w = w.len - ST.wall;
     const blocks = w.open.map((op) => ({ u0: op.u0 - 0.075, u1: op.u1 + 0.075, y0: op.door ? -9 : op.y0 - 0.11, y1: op.y1 + 0.09 }));
@@ -1261,7 +1261,7 @@ function shellInside(b, rng) {
           b.face(pts, TILE.SPLIT, col, { ref: wp(w, um, ya, 0), U: AY, o: wp(w, c0, 0, n), shift: sh });
         }
         // the groove at the board's edge, a dark line up it
-        if (c0 > u0w + 1e-3) { const g0 = c0 - 0.004, g1 = c0 + 0.004, yt = reach ? topI(c0) : y1; b.face([wp(w, g0, y0, n - 0.006), wp(w, g1, y0, n - 0.006), wp(w, g1, yt, n - 0.006), wp(w, g0, yt, n - 0.006)], TILE.PLAIN, groove, { ref: wp(w, c0, y0, 0) }); }
+        if (c0 > u0w + 1e-3) { const g0 = c0 - 0.006, g1 = c0 + 0.006, yt = reach ? topI(c0) : y1; b.face([wp(w, g0, y0, n - 0.006), wp(w, g1, y0, n - 0.006), wp(w, g1, yt, n - 0.006), wp(w, g0, yt, n - 0.006)], TILE.PLAIN, groove, { ref: wp(w, c0, y0, 0) }); }
       }
     }
     // the casings round the openings and the windows' stools and aprons
@@ -2033,7 +2033,12 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
   }
   // the dark under the deck
   // slats down to the ground round it, the dark behind them; a very high one stands open on its posts, braced
-  if (ys - gmin < 1.7) slats(b, [[a0 + 0.04, s0], [a0 + 0.04, s1 - 0.05], [a1 - 0.04, s1 - 0.05], [a1 - 0.04, s0]], ys - 0.19, g, post, V((a0 + a1) / 2, 0, (s0 + s1) / 2 - 0.3));
+  // (the front is behind the steps: boards, the slats there broke up between the treads)
+  if (ys - gmin < 1.7) {
+    const mid = V((a0 + a1) / 2, 0, (s0 + s1) / 2 - 0.3);
+    slats(b, [[a0 + 0.04, s0], [a0 + 0.04, s1 - 0.05]], ys - 0.19, g, post, mid); slats(b, [[a1 - 0.04, s1 - 0.05], [a1 - 0.04, s0]], ys - 0.19, g, post, mid);
+    skirt(b, [[a0 + 0.06, s1 - 0.06], [a1 - 0.06, s1 - 0.06]], ys - 0.19, g, rng, mid);
+  }
   else for (let k = 0; k < postsA.length - 1; k++) {
     const pa = postsA[k], qa = postsA[k + 1], pb = s1 - 0.1, top = ys - 0.22, bot = Math.max(g(pa, pb), g(qa, pb)) + 0.25;
     if (top - bot < 0.4) continue;

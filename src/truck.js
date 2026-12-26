@@ -52,7 +52,7 @@ function truckGeometry() {
     }
     B(0.975 * s, 0.9, 0.05, 0.012, 0.035, 1.16, TILE.PAINT, cream); // the band along the doors
     B(0.98 * s, 0.53, 0.05, 0.05, 0.02, 1.1, TILE.PLAIN, dark);     // the step
-    B(0.92 * s, 1.12, -1.45, 0.05, 0.2, 1.12, TILE.PAINT, paint); B(0.92 * s, 1.335, -1.45, 0.06, 0.018, 1.14, TILE.PAINT, cream); // the bed's side and its rail
+    B(0.92 * s, 1.12, -1.4, 0.05, 0.2, 1.18, TILE.PAINT, paint); B(0.92 * s, 1.335, -1.44, 0.06, 0.018, 1.2, TILE.PAINT, cream); // the bed's side and its rail
     for (const zd of [-0.13, 1.22]) B(0.957 * s, 1.0, zd, 0.004, 0.22, 0.006, TILE.PLAIN, dark);  // the door's seams
     B(0.965 * s, 1.08, 0.02, 0.015, 0.014, 0.07, TILE.METAL, chrome);                              // its handle
     B(1.06 * s, 1.36, 1.2, 0.07, 0.07, 0.02, TILE.PLAIN, dark);                                   // the mirror
@@ -78,7 +78,7 @@ function truckGeometry() {
   }
   B(0, 0.95, -1.45, 0.87, 0.02, 1.12, TILE.WOOD, seat, { grain: 'z' });               // the bed's boards
   B(0, 1.12, -2.6, 0.97, 0.2, 0.05, TILE.PAINT, paint); B(0, 1.335, -2.6, 0.98, 0.018, 0.06, TILE.PAINT, cream); // the tailgate
-  B(0, 0.62, 2.68, 1.0, 0.1, 0.06, TILE.METAL, chrome); B(0, 0.62, -2.7, 1.0, 0.1, 0.06, TILE.METAL, chrome);    // the bumpers
+  B(0, 0.62, 2.68, 1.0, 0.1, 0.06, TILE.PLAIN, chrome); B(0, 0.62, -2.7, 1.0, 0.1, 0.06, TILE.PLAIN, chrome);    // the bumpers
   B(0, 1.06, 2.635, 0.56, 0.13, 0.012, TILE.PLAIN, dark); for (let k = 0; k < 4; k++) B(0, 0.965 + k * 0.063, 2.655, 0.56, 0.014, 0.012, TILE.PLAIN, chrome); // the grille
   for (const zw of AX) for (const s of [-1, 1]) {
     b.cyl(V(0.82 * s, 0.4, zw), V(1.0 * s, 0.4, zw), 0.4, 0.4, 20, TILE.PLAIN, tyre, { cap0: true, cap1: true, capTile: TILE.PLAIN, capCol: tyre });

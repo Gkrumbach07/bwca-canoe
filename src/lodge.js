@@ -22,11 +22,11 @@ const POSTER = 'Jost, Futura, "Avenir Next", "Century Gothic", "Trebuchet MS", s
 // A rectangle of fieldstone: from o, w along U and h up W, facing N. The stones are the cells of a jittered brick bond
 // (each a flat six-sided face a finger proud of the mortar), so no two are alike and no joint runs through. The joints
 // are only a shade under the stone: far off the two run together with nothing to crawl. `low(u)`: the height the ground
-// stands to at u, nothing drawn under it.
-export function fieldstone(b, o, U, W, N, w, h, rng, { cell = 0.27, row = 0.2, tint = STONE, low = null } = {}) {
+// stands to at u, no stone drawn under it. `foot(u)`: the slope the wall stands on (a roof), cut to it.
+export function fieldstone(b, o, U, W, N, w, h, rng, { cell = 0.27, row = 0.2, tint = STONE, low = null, foot = () => 0 } = {}) {
   const at = (u, v, n = 0) => o.clone().addScaledVector(U, u).addScaledVector(W, v).addScaledVector(N, n);
   const nr = Math.max(1, Math.round(h / row)), nc = Math.max(1, Math.round(w / cell)), rh = h / nr, hw = w / nc / 2, back = o.clone().addScaledVector(N, -1).addScaledVector(U, w / 2).addScaledVector(W, h / 2);
-  b.face([at(0, 0), at(w, 0), at(w, h), at(0, h)], TILE.PLAIN, C(MORTAR), { ref: back });
+  b.face([at(0, foot(0)), at(w, foot(w)), at(w, h), at(0, h)], TILE.PLAIN, C(MORTAR), { ref: back });
   // the joints' corners: on each course line a point every half stone, up where two stones of the course over it meet and
   // down where two of the course under it do
   const P = [];
@@ -44,7 +44,8 @@ export function fieldstone(b, o, U, W, N, w, h, rng, { cell = 0.27, row = 0.2, t
     const i = k + 1, a = P[j], c = P[j + 1];
     let poly = [a[i], a[i + 1], a[i + 2], c[i + 2], c[i + 1], c[i]].filter(Boolean);
     poly = poly.filter((p, q) => { const r = poly[(q + 1) % poly.length]; return Math.hypot(p[0] - r[0], p[1] - r[1]) > 0.012; });
-    if (poly.length < 3) continue;
+    if (poly.length < 3 || Math.max(...poly.map((p) => p[1] - foot(p[0]))) < 0.03) continue;
+    poly = poly.map(([u, v]) => [u, Math.max(v, foot(u))]);
     const cu = poly.reduce((s, p) => s + p[0], 0) / poly.length, cv = poly.reduce((s, p) => s + p[1], 0) / poly.length;
     if (low && Math.max(...poly.map((p) => p[1])) < low(cu)) continue;
     const small = Math.min(...poly.map((p) => Math.hypot(p[0] - cu, p[1] - cv)));
@@ -54,12 +55,13 @@ export function fieldstone(b, o, U, W, N, w, h, rng, { cell = 0.27, row = 0.2, t
   }
 }
 // four sides of a stone stack standing on (a0..a1, c0..c1) from y0 to y1 (skip: '-a', '+a', '-b', '+b')
-export function stack(b, a0, a1, y0, y1, c0, c1, rng, skip = [], opts = {}) {
+// (foot(a): the slope it stands on)
+export function stack(b, a0, a1, y0, y1, c0, c1, rng, skip = [], foot = () => y0) {
   const w = a1 - a0, d = c1 - c0, h = y1 - y0;
-  if (!skip.includes('+b')) fieldstone(b, V(a0, y0, c1), AX, AY, AZ, w, h, rng, opts);
-  if (!skip.includes('-b')) fieldstone(b, V(a1, y0, c0), AX.clone().negate(), AY, AZ.clone().negate(), w, h, rng, opts);
-  if (!skip.includes('+a')) fieldstone(b, V(a1, y0, c1), AZ.clone().negate(), AY, AX, d, h, rng, opts);
-  if (!skip.includes('-a')) fieldstone(b, V(a0, y0, c0), AZ, AY, AX.clone().negate(), d, h, rng, opts);
+  if (!skip.includes('+b')) fieldstone(b, V(a0, y0, c1), AX, AY, AZ, w, h, rng, { foot: (u) => foot(a0 + u) - y0 });
+  if (!skip.includes('-b')) fieldstone(b, V(a1, y0, c0), AX.clone().negate(), AY, AZ.clone().negate(), w, h, rng, { foot: (u) => foot(a1 - u) - y0 });
+  if (!skip.includes('+a')) fieldstone(b, V(a1, foot(a1), c1), AZ.clone().negate(), AY, AX, d, y1 - foot(a1), rng);
+  if (!skip.includes('-a')) fieldstone(b, V(a0, foot(a0), c0), AZ, AY, AX.clone().negate(), d, y1 - foot(a0), rng);
 }
 
 // The chimney over the stove: a breast of fieldstone a hand deep up the outside of the wall (the walker's own half width
@@ -68,7 +70,7 @@ export const CHIM = { a0: -3.22, a1: -2.24, c0: -3.27, c1: -2.23, over: 0.72 };
 export function chimney(b, ST, roofTop, g, rng) {
   const K = CHIM, low = Math.min(g(K.a0, K.c0), g(K.a0, K.c1)) - 0.12, eave = ST.eave - 0.02, top = ST.ridge + K.over;
   stack(b, K.a0, -ST.hW, Math.min(low, -0.3), eave, K.c0 - 0.1, K.c1 + 0.1, rng, ['+a']);
-  stack(b, K.a0, K.a1, roofTop(Math.abs(K.a0)) - 0.12, top, K.c0, K.c1, rng);
+  stack(b, K.a0, K.a1, roofTop(K.a0) - 0.05, top, K.c0, K.c1, rng, [], (a) => roofTop(a) - 0.05); // (its foot in the roof's own thickness, clear of the ceiling)
   const pale = C(STONE).offsetHSL(0, 0, 0.09);
   box(b, K.a0 - 0.07, K.a1 + 0.07, top, top + 0.11, K.c0 - 0.07, K.c1 + 0.07, TILE.STONE, pale, { grain: 'x' });
   const a = (K.a0 + K.a1) / 2, c = (K.c0 + K.c1) / 2, clay = C(0xa8593c);
