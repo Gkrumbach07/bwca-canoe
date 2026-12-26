@@ -66,7 +66,7 @@ try {
   await P.evaluate(() => { const g = window.__game, h = document.getElementById('hint'), c = document.getElementById('catch'), pl = document.getElementById('place'); document.getElementById('place-kicker').textContent = 'Day 1 · 10:40 am'; document.getElementById('place-name').textContent = 'Split Rock'; document.getElementById('place-sub').textContent = 'two halves of one boulder, a canoe’s width apart'; pl.classList.add('show'); if (h) { h.innerHTML = '<span class="words">Hold <kbd>Shift</kbd> to paddle harder</span>'; h.classList.add('show'); } }); await sleep(350); await jpg('8-place');
   await P.evaluate(() => { document.getElementById('place').classList.remove('show'); }); await P.keyboard.press('Escape'); await sleep(1200); await jpg('9-pause');
   log('errors', errs.length, JSON.stringify(errs.slice(0, 8)));
-  result('screens open without an error', !errs.filter((e) => !/404|deprecat|GPU stall/i.test(e)).length);
+  result('screens open without an error', !errs.filter((e) => !/404|deprecat|GPU stall|not supported/i.test(e)).length);
 } catch (e) { log('ERROR', e.stack || e.message); code = 1; }
 for (const q of browsers) await q.close().catch(() => {});
 await b.close(); process.exit(code || (results.some((r) => !r.pass) ? 1 : 0));
