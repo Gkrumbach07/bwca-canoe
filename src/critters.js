@@ -31,26 +31,26 @@ export const KINDS = {
   jay: { name: 'Canada jay', at: 'camp', w: 5, doy: [1, 366], hrs: [1, 1, 0], see: 3.5, hp: 6, kg: 0.07, r: 0.15, v: 7, fly: true, open: null, fine: 40, meat: 1, hop: 0.05 },
   hare: { name: 'snowshoe hare', at: 'wood', w: 4, doy: [1, 366], hrs: [1.4, 0.4, 0.9], see: 9, hp: 22, kg: 1.4, r: 0.2, v: 8, open: [262, 59], fine: 40, meat: 2, hop: 0.16 },
   grouse: { name: 'ruffed grouse', at: 'wood', w: 4, doy: [1, 366], hrs: [1.2, 0.8, 0], see: 4.5, hp: 16, kg: 0.6, r: 0.2, v: 10, fly: true, open: [262, 3], fine: 40, meat: 2 },
-  deer: { near: 140, name: 'white-tailed deer', at: 'wood', w: 2.2, doy: [1, 366], hrs: [1.6, 0.25, 0.7], see: 24, hp: 190, kg: 60, r: 0.55, v: 9, open: [262, 365], fine: 120, meat: 6, hop: 0.35, big: true },
+  deer: { cap: 3, near: 140, name: 'white-tailed deer', at: 'wood', w: 2.2, doy: [1, 366], hrs: [1.6, 0.25, 0.7], see: 24, hp: 190, kg: 60, r: 0.55, v: 9, open: [262, 365], fine: 120, meat: 6, hop: 0.35, big: true },
   fox: { name: 'red fox', at: 'wood', w: 0.9, doy: [1, 366], hrs: [1.5, 0.3, 1], see: 17, hp: 60, kg: 4.5, r: 0.25, v: 8, open: [290, 75], fine: 60, meat: 2, hop: 0.05 },
-  heron: { near: 165, name: 'great blue heron', at: 'shore', w: 1.6, doy: [98, 295], hrs: [1.3, 0.8, 0.1], see: 18, hp: 30, kg: 2.4, r: 0.3, v: 8, fly: true, open: null, fine: 100, meat: 2, still: true },
+  heron: { cap: 3, near: 165, name: 'great blue heron', at: 'shore', w: 1.6, doy: [98, 295], hrs: [1.3, 0.8, 0.1], see: 18, hp: 30, kg: 2.4, r: 0.3, v: 8, fly: true, open: null, fine: 100, meat: 2, still: true },
   turtle: { name: 'painted turtle', at: 'log', w: 2.2, doy: [130, 262], hrs: [0.2, 1.3, 0], see: 7, hp: 45, kg: 0.5, r: 0.13, v: 0.7, plop: true, open: null, fine: 40, meat: 1, still: true },
-  duck: { near: 165, name: 'mallard', at: 'water', w: 3, doy: [98, 310], hrs: [1.2, 0.9, 0.3], see: 16, hp: 18, kg: 1.1, r: 0.22, v: 11, fly: true, swim: true, open: [269, 328], fine: 60, meat: 2 },
-  otter: { name: 'river otter', at: 'shore', w: 1.5, doy: [95, 325], hrs: [1.4, 0.9, 0.4], see: 13, hp: 70, kg: 8, r: 0.3, v: 5, near: 150, max: 6, float: 0.145, many: [1, 3], open: null, fine: 150, meat: 3 },
+  duck: { cap: 6, near: 165, name: 'mallard', at: 'water', w: 3, doy: [98, 310], hrs: [1.2, 0.9, 0.3], see: 16, hp: 18, kg: 1.1, r: 0.22, v: 11, fly: true, swim: true, open: [269, 328], fine: 60, meat: 2 },
+  otter: { cap: 5, name: 'river otter', at: 'shore', w: 1.5, doy: [95, 325], hrs: [1.4, 0.9, 0.4], see: 13, hp: 70, kg: 8, r: 0.3, v: 5, near: 150, max: 6, float: 0.145, many: [1, 3], open: null, fine: 150, meat: 3 },
   mink: { name: 'mink', at: 'shore', w: 1, doy: [1, 366], hrs: [1.3, 0.6, 1], see: 9, hp: 20, kg: 0.9, r: 0.14, v: 5, float: 0.075, open: [325, 75], fine: 40, meat: 1, hop: 0.06 },
   marten: { name: 'pine marten', at: 'wood', w: 0.9, doy: [1, 366], hrs: [1.3, 0.5, 1], see: 11, hp: 22, kg: 0.9, r: 0.17, v: 6, tree: true, open: [325, 350], fine: 60, meat: 1, hop: 0.09 },
-  frog: { name: 'green frog', at: 'shore', w: 3.4, doy: [120, 275], hrs: [1.2, 0.9, 1.4], see: 2.6, hp: 4, kg: 0.05, r: 0.07, v: 2, max: 14, many: [1, 3], still: true, near: 45, open: true, meat: 1 },
-  merganser: { name: 'common merganser', at: 'water', w: 2.6, doy: [98, 315], hrs: [1.2, 1, 0], see: 15, hp: 18, kg: 1.2, r: 0.24, v: 11, fly: true, swim: true, near: 170, open: [269, 328], fine: 60, meat: 2 },
-  mergling: { name: 'merganser duckling', w: 0, doy: [1, 0], see: 0, hp: 5, kg: 0.15, r: 0.09, v: 3, swim: true, near: 170, max: 20, open: null, fine: 80, meat: 1 },
+  frog: { cap: 8, name: 'green frog', at: 'shore', w: 3.4, doy: [120, 275], hrs: [1.2, 0.9, 1.4], see: 2.6, hp: 4, kg: 0.05, r: 0.07, v: 2, max: 14, many: [1, 3], still: true, near: 45, open: true, meat: 1 },
+  merganser: { cap: 2, name: 'common merganser', at: 'water', w: 2.6, doy: [98, 315], hrs: [1.2, 1, 0], see: 15, hp: 18, kg: 1.2, r: 0.24, v: 11, fly: true, swim: true, near: 170, open: [269, 328], fine: 60, meat: 2 },
+  mergling: { cap: 16, name: 'merganser duckling', w: 0, doy: [1, 0], see: 0, hp: 5, kg: 0.15, r: 0.09, v: 3, swim: true, near: 170, max: 20, open: null, fine: 80, meat: 1 },
   woodpecker: { name: 'pileated woodpecker', at: 'wood', w: 2, doy: [1, 366], hrs: [1, 1, 0], see: 9, hp: 10, kg: 0.3, r: 0.18, v: 8, near: 110, tall: true, open: null, fine: 60, meat: 1 },
-  chickadee: { name: 'chickadee', at: 'wood', w: 3.4, doy: [1, 366], hrs: [1, 1, 0], see: 2.2, hp: 2, kg: 0.012, r: 0.08, v: 6, near: 45, max: 16, many: [2, 4], tall: true, open: null, fine: 40, meat: 1 },
-  warbler: { name: 'yellow warbler', at: 'shore', w: 3, doy: [130, 245], hrs: [1.3, 1, 0], see: 3, hp: 2, kg: 0.01, r: 0.08, v: 6, near: 50, max: 10, many: [1, 2], tall: true, open: null, fine: 40, meat: 1 },
+  chickadee: { cap: 8, name: 'chickadee', at: 'wood', w: 3.4, doy: [1, 366], hrs: [1, 1, 0], see: 2.2, hp: 2, kg: 0.012, r: 0.08, v: 6, near: 45, max: 16, many: [2, 4], tall: true, open: null, fine: 40, meat: 1 },
+  warbler: { cap: 5, name: 'yellow warbler', at: 'shore', w: 3, doy: [130, 245], hrs: [1.3, 1, 0], see: 3, hp: 2, kg: 0.01, r: 0.08, v: 6, near: 50, max: 10, many: [1, 2], tall: true, open: null, fine: 40, meat: 1 },
   owl: { name: 'barred owl', at: 'wood', w: 2.2, doy: [1, 366], hrs: [0.5, 0.03, 1.5], see: 7, hp: 16, kg: 0.8, r: 0.24, v: 7, near: 90, tall: true, open: null, fine: 100, meat: 1 },
-  wolf: { name: 'gray wolf', at: 'wood', w: 0.14, doy: [1, 366], hrs: [1.2, 0.05, 1.3], see: 48, hp: 260, kg: 38, r: 0.45, v: 9, near: 130, open: null, fine: 500, meat: 5, hop: 0.12, big: true },
+  wolf: { cap: 1, name: 'gray wolf', at: 'wood', w: 0.14, doy: [1, 366], hrs: [1.2, 0.05, 1.3], see: 48, hp: 260, kg: 38, r: 0.45, v: 9, near: 130, open: null, fine: 500, meat: 5, hop: 0.12, big: true },
   // in the air, by the clock (wild.js AIR says where)
-  osprey: { name: 'osprey', w: 0, doy: [1, 0], see: 0, hp: 25, kg: 1.6, r: 0.4, v: 9, near: 330, max: 4, air: true, open: null, fine: 200, meat: 1 },
-  swallow: { name: 'tree swallow', w: 0, doy: [1, 0], see: 0, hp: 2, kg: 0.02, r: 0.12, v: 9, near: 125, max: 26, air: true, beat: 5, open: null, fine: 40, meat: 1 },
-  bat: { name: 'little brown bat', w: 0, doy: [1, 0], see: 0, hp: 2, kg: 0.01, r: 0.12, v: 7, near: 70, max: 20, air: true, beat: 9, open: null, fine: 60, meat: 1 },
+  osprey: { cap: 2, name: 'osprey', w: 0, doy: [1, 0], see: 0, hp: 25, kg: 1.6, r: 0.4, v: 9, near: 330, max: 4, air: true, open: null, fine: 200, meat: 1 },
+  swallow: { cap: 12, name: 'tree swallow', w: 0, doy: [1, 0], see: 0, hp: 2, kg: 0.02, r: 0.12, v: 9, near: 125, max: 26, air: true, beat: 5, open: null, fine: 40, meat: 1 },
+  bat: { cap: 9, name: 'little brown bat', w: 0, doy: [1, 0], see: 0, hp: 2, kg: 0.01, r: 0.12, v: 7, near: 70, max: 20, air: true, beat: 9, open: null, fine: 60, meat: 1 },
   // the ones that were here before (loons.js, fauna.js, fauna-birds.js): only their body once killed
   loon: { name: 'common loon', hp: 45, kg: 4, r: 0.35, open: null, fine: 200, meat: 2, old: true },
   beaver: { name: 'beaver', hp: 110, kg: 18, r: 0.4, open: [304, 135], fine: 60, meat: 4, big: true, old: true },
@@ -150,13 +150,14 @@ export class Critters {
     for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
       const key = `${i},${j}`; let c = this.cells.get(key);
       if (c === undefined) { c = this.cellOf(i, j, slot, doy, H); if (c) this.cells.set(key, c); }
-      for (const q of c || []) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < nearOf(q.kind) && !this.gone.has(q.id)) want.push([d / nearOf(q.kind), q, d]); }
+      for (const q of c || []) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < nearOf(q.kind) && !this.gone.has(q.id)) want.push([d / nearOf(q.kind) + (q.lead ? 0.05 : 0), q, d]); }
     }
     for (const q of inTheAir(this, p.x, p.z, doy)) if (!this.gone.has(q.id)) want.push([Math.hypot(q.x - p.x, q.z - p.z) / nearOf(q.kind), q, 1e3]);
     this.list = this.list.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < nearOf(q.kind) * (q.d.air ? 1.25 : 1.5) && !(q.d.air && !(AIR[q.kind].when(this.fauna.light) > 0.2)));
     want.sort((a, b) => a[0] - b[0]);
-    const have = new Set(this.list.map((q) => q.id)), clear = (q, d) => { if (!this.warm || d > 900) return true; const k = nearOf(q.kind), f = ((q.x - p.x) * view.x + (q.z - p.z) * view.z) / (d || 1); return d > k * 0.72 || (d > 12 && f < 0.35); }; // nothing appears under your eyes
-    for (const [, q, d] of want) { if (this.list.length >= MAX) break; if (have.has(q.id) || !clear(q, d)) continue; this.add(q); }
+    const have = new Set(this.list.map((q) => q.id)), fresh = new Set(), num = {}; for (const q of this.list) num[q.kind] = (num[q.kind] || 0) + 1;
+    const clear = (q, d) => { if (!this.warm || d > 900) return true; const k = nearOf(q.kind), f = ((q.x - p.x) * view.x + (q.z - p.z) * view.z) / (d || 1); return d > k * 0.72 || (d > 12 && f < 0.35); }; // nothing appears under your eyes
+    for (const [, q, d] of want) { if (this.list.length >= MAX) break; if (have.has(q.id) || !(clear(q, d) || fresh.has(q.lead)) || (num[q.kind] || 0) >= (KINDS[q.kind].cap || 4) || (q.lead && !have.has(q.lead))) continue; if (this.add(q)) { have.add(q.id); fresh.add(q.id); num[q.kind] = (num[q.kind] || 0) + 1; } }
     this.warm = true;
   }
   add({ id, kind, x, z, lead = null, i = 0 }) {

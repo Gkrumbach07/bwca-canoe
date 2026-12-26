@@ -47,7 +47,7 @@ function brush(C, x, z, r) {
 }
 // a perch as a place for the feet: on a bush's top, or against a trunk
 function spotOf(C, p) {
-  if (p.mesh) { let t = null; try { t = crownTop(p); } catch { t = null; } const g = C.tiles.groundAt(p.x, p.z); if (t && t.y > g + 0.15 && t.y < g + 4) return { x: t.x, y: t.y - 0.02, z: t.z, h: p.i * 2.4, pitch: 0.35 }; return { x: p.x, y: g + 0.01, z: p.z, h: p.i, pitch: 0.2 }; }
+  if (p.mesh) { let t = null; try { t = crownTop(p); } catch { t = null; } const g = C.tiles.groundAt(p.x, p.z); if (t && t.y > g + 0.15 && t.y < g + 4) return { x: t.x, y: t.y + 0.03, z: t.z, h: p.i * 2.4, pitch: 0.35 }; return { x: p.x, y: g + 0.01, z: p.z, h: p.i, pitch: 0.2 }; }
   const r = p.r + 0.02; return { x: p.x + cos(p.side) * r, y: C.tiles.groundAt(p.x, p.z) + p.up, z: p.z - sin(p.side) * r, h: p.side + Math.PI, pitch: 1.35, trunk: true };
 }
 const sit = (a, q) => { a.x = q.x; a.abs = q.y; a.z = q.z; a.heading = q.h; a.pitch = q.pitch; a.fold = 1; a.speed = 0; };
@@ -229,9 +229,9 @@ export class Fireflies {
     const m = new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
       vertexShader: `attribute vec2 aS; uniform float uT, uH; varying float vA;
 void main() { float per = 4.5 + 4.0 * aS.x, k = fract(uT / per + aS.y) * per; vec3 p = position + vec3(sin(uT * 0.31 + aS.y * 40.0) * 0.7, sin(uT * 0.47 + aS.x * 31.0) * 0.25 + 0.35 * smoothstep(0.0, 1.5, k), cos(uT * 0.27 + aS.x * 23.0) * 0.7);
-  vec4 q = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * q; float d = max(0.6, -q.z), s = uH * 0.13 / d; gl_PointSize = clamp(s, 3.0, 26.0); vA = smoothstep(0.0, 0.5, k) * (1.0 - smoothstep(0.8, 1.7, k)) * min(1.0, s * s / 9.0 + 0.12) * (1.0 - smoothstep(38.0, 55.0, d)); }`,
-      fragmentShader: `uniform float uA; varying float vA; void main() { float r = length(gl_PointCoord - 0.5) * 2.0, c = exp(-r * r * 5.0) - 0.0067; if (c <= 0.0 || vA < 0.002) discard; gl_FragColor = vec4(mix(vec3(0.55, 0.9, 0.12), vec3(1.0, 1.0, 0.55), c * c) * c * vA * uA * 1.6, 1.0); }` });
-    this.pts = new THREE.Points(g, m); this.pts.frustumCulled = false; this.pts.visible = false; this.pts.name = 'fireflies'; this.pts.renderOrder = 6; scene.add(this.pts); this.x = NaN; this.count = 0;
+  vec4 q = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * q; float d = max(0.6, -q.z), s = uH * 0.2 / d; gl_PointSize = clamp(s, 4.0, 30.0); vA = smoothstep(0.0, 0.5, k) * (1.0 - smoothstep(0.8, 1.7, k)) * min(1.0, s * s / 16.0 + 0.2) * (1.0 - smoothstep(38.0, 55.0, d)); }`,
+      fragmentShader: `uniform float uA; varying float vA; void main() { float r = length(gl_PointCoord - 0.5) * 2.0, c = exp(-r * r * 5.0) - 0.0067; if (c <= 0.0 || vA < 0.002) discard; gl_FragColor = vec4(mix(vec3(0.55, 0.9, 0.12), vec3(1.0, 1.0, 0.55), c * c) * c * vA * uA * 3.0, 1.0); }` });
+    this.pts = new THREE.Points(g, m); this.pts.frustumCulled = false; this.pts.visible = false; this.pts.name = 'fireflies'; this.pts.renderOrder = 14; scene.add(this.pts); this.x = NaN; this.count = 0;
   }
   update(C, dt, px, pz) {
     const L = C.fauna.light, doy = C.day.doy, warm = smooth(152, 163, doy) * (1 - smooth(200, 212, doy)), on = warm * max(0, L.night - 0.35 * L.dawn); this.u.uA.value += (on - this.u.uA.value) * min(1, dt); const a = this.u.uA.value;
