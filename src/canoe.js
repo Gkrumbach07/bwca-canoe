@@ -413,6 +413,7 @@ export function buildCanoeRig({ water = null } = {}) {
   // the pose of the frame, by the mode and the walker's move (update, below)
   function pose(dt) {
     const mode = state.mode;
+    state.eyes = firstPerson && atEye(); // (poses.js: the stroke kept out of his own eyes)
     if (mode !== 'paddle') state.climb = 0;
     // the walker's move (player.js player.move): a vault, a climb, sitting; the rest are the gait's
     const mv = api.moveOf ? api.moveOf() : null, mk = mv && mode === 'walk' ? mv.kind : null;

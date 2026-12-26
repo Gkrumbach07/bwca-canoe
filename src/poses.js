@@ -384,6 +384,20 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
     }
   }
 
+  // seen from his own eyes (state.eyes) the top hand works lower: at its true height it and the forearm crossed right before
+  // the camera, cut open by its near plane. Everyone else sees the full stroke
+  let eyesK = 0;
+  function keepEyesClear(dt) {
+    eyesK += ((state.eyes ? 1 : 0) - eyesK) * damp(8, dt);
+    if (eyesK < 0.01) return;
+    const e = J.head.p; let low = 0, fwd = 0;
+    for (const h of ['L', 'R']) {
+      const p = V().copy(pad.B).addScaledVector(pad.D, lerp(LOW_D, GRIP_D, pad.top[h]) - PADDLE.centre), w = 1 - smooth(0.45, 0.75, Math.abs(p.z - e.z));
+      low = Math.max(low, (p.y - (e.y - 0.2)) * w); fwd = Math.max(fwd, (e.x + 0.4 - p.x) * w);
+    }
+    pad.B.y -= low * eyesK; pad.B.x += Math.min(0.2, fwd) * eyesK;
+  }
+
   // kneeling at the seat: the seat edge under the seat bones, knees spread on the bottom, shins back under the seat with
   // the boots tucked toe-down
   function kneelLegs() {
@@ -431,7 +445,7 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
     const reach = p * Math.max(0, wind) * 0.11;
     spine(P, root, pelvis, chest, head, { shrugL: 0.015 * br, shrugR: 0.015 * br, reachL: reach, reachR: reach });
     kneelLegs();
-    if (!fz) keepInReach();
+    if (!fz) keepInReach(); keepEyesClear(dt);
     // the paddle
     const G = V().copy(pad.B).addScaledVector(pad.D, -PADDLE.centre);
     placePaddle(paddle, toRig(body, G), pad.D, pad.N);
