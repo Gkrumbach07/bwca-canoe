@@ -65,9 +65,9 @@ function patCompile(shader) {
 // swimmers, which ride the drawn swell exactly as floating.js's things do (sampled at each instance's
 // origin, so a whole bird bobs as one).
 export function makeFaunaMaterials(water) {
-  const solid = makeLookMaterial({}, { wrap: 0, name: 'fauna', compile: patCompile });
+  const solid = makeLookMaterial({}, { wrap: 0, moves: true, name: 'fauna', compile: patCompile });
   const float = makeLookMaterial({}, {
-    wrap: 0, name: 'fauna-float', compile: (shader) => {
+    wrap: 0, moves: true, name: 'fauna-float', compile: (shader) => {
       patCompile(shader);
       addSurface(shader, water);
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + INSTANCE_ORIGIN + '{ transformed.y += renderedWave(ipRel, uWaterTime) / sy; }');

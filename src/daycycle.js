@@ -6,6 +6,7 @@ import { CLOCK } from './pace.js';
 import { MONTHS, monthDay, julianDay, utcOffsetHours, sunPosition, moonPosition, skyVector, daysInYear, sunTimes, siderealDeg } from './astro.js';
 import { orientStars } from './stars.js';
 import { seasonAt } from './season.js';
+import { LOOK } from './shading.js';
 
 // Time of day and the calendar. The sun and moon stand where they really would over the Boundary Waters
 // for the date and the clock; everything that depends on light is keyed on sun elevation (degrees): deep
@@ -261,6 +262,7 @@ export class DayCycle {
     // the stars turn with the sky about the pole (stars.js), set for the real date, clock and longitude
     if (this.t.stars) orientStars(this.t.stars, this.place.lat, siderealDeg(jd, this.place.lon));
     this._seg = segment(sun.elevation);
+    LOOK.uPaint.value.w = 1 - smoothstep(-9, -1, sun.elevation); // the painted light's night (shading.js)
     const W = this.weather ? this.weather.update(dt, this) : null; // the weather's look for this frame (weather.js)
     const c = this._c, t = this.t;
     t.sun.color.copy(this.lerpColor('sunColor', c));

@@ -198,7 +198,7 @@ export class Fishing {
     this.tuning = TUNING; this.species = SPECIES; this.lures = LURES;
     const rng = mulberry32(17);
     const mat = makeToonMaterial();
-    this.rodParts = buildRod(makeLookMaterial({}, { wrap: 0, name: 'look-solid' }));
+    this.rodParts = buildRod(makeLookMaterial({}, { wrap: 0, moves: true, name: 'look-solid' }));
     this.rod = this.rodParts.root;
     canoe.rig.add(this.rod);
     this.bobber = buildBobber(rng, mat);

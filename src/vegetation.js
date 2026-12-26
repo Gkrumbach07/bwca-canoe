@@ -1153,14 +1153,14 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
     if ( warm > 0.0 ) {
       float k = saturate( dot( geometryNormal, directLight.direction ) );
       vec3 t = material.diffuseColor, w = dot( t, vec3( 0.3, 0.5, 0.2 ) ) * uLeafWarmTint;
-      reflectedLight.directDiffuse += k * warm * sc * BRDF_Lambert( w - t );
+      reflectedLight.directDiffuse += k * warm * lookCast * sc * BRDF_Lambert( w - t );
     }
   }
   if ( leafGlow > 0.0 ) {
     float back = saturate( -dot( geometryViewDir, directLight.direction ) );
     vec3 t = material.diffuseColor;
     t = mix( t, t * t / max( dot( t, vec3( 0.3, 0.5, 0.2 ) ), 1e-3 ), 0.4 );
-    reflectedLight.directDiffuse += leafGlow * uLeafGlow.x * pow( back, uLeafGlow.y ) * directLight.color * BRDF_Lambert( t );
+    reflectedLight.directDiffuse += leafGlow * uLeafGlow.x * pow( back, uLeafGlow.y ) * lookCast * directLight.color * BRDF_Lambert( t );
   }
 }
 #undef RE_Direct

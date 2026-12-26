@@ -44,7 +44,7 @@ const _mm = new THREE.Matrix4();
 const SEAT_X = SEATS.stern.x;
 
 export function buildCanoeRig({ water = null } = {}) {
-  const mat = makeLookMaterial({}, { wrap: 0, name: 'look-solid' }); // the same smooth light as the rocks and props
+  const mat = makeLookMaterial({}, { wrap: 0, moves: true, name: 'look-solid' }); // the same smooth light as the rocks and props
   const rig = new THREE.Group();
   const hullPivot = new THREE.Group();
   const hull = new THREE.Mesh(buildHullGeometry(), mat);
