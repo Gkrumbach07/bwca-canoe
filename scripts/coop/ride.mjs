@@ -131,17 +131,19 @@ try {
   result('2 under way the rider never slides out of the seat, on either screen', w1.n > 60 && w2.n > 60 && w1.far > 10 && w1.max < 0.12 && w2.max < 0.12, { host: w1, guest: w2 });
   // 3 the rod from the seat, under way
   await B.evaluate(() => { const g = window.__game, inv = g.inventory; for (const l of inv.long) if (l.where === 'hands') { l.where = 'canoe'; l.hand = null; } let l = inv.long.find((q) => /rod/.test(q.id)); if (!l) l = inv.addLong('rod', 'hands', null, { quiet: true }) || inv.long.find((q) => /rod/.test(q.id)); if (l) { l.where = 'hands'; l.hand = 0; l.at = null; } inv.emit('long'); });
-  await sleep(300); await B.keyboard.press('KeyF', { delay: 80 }); await sleep(900);
-  await B.mouse.move(700, 380); await B.keyboard.down('Space'); await sleep(700); await B.keyboard.up('Space'); await sleep(2500);
+  await sleep(300); await A.evaluate((d) => { const p = window.__game.player; p.x = d.x; p.z = d.z; }, deep); await sleep(600);
+  await B.keyboard.press('KeyF', { delay: 80 }); await sleep(500);
+  await B.evaluate(() => { const g = window.__game; g.chase.viewYaw = g.player.heading + 1.9; }); await sleep(500); // (out over the side, behind the bow)
+  await B.mouse.move(700, 380); await B.keyboard.down('Space'); await sleep(700); await B.keyboard.up('Space'); const trace = []; for (let i = 0; i < 12; i++) { await sleep(200); trace.push(await B.evaluate(() => { const f = window.__game.fishing; return `${f.state} ${f.lineOut.toFixed(0)}`; })); }
   const fi = await B.evaluate(() => { const g = window.__game, f = g.fishing; return { up: f.rodUp, state: f.state, line: +f.lineOut.toFixed(1), ride: !!g.player.ride, v: g.player.ride && +g.player.ride.v.toFixed(2) }; });
   const fh = await A.evaluate(() => { const r = [...window.__game.coop.remotes.values()][0]; return { fz: !!(r.person.anim && r.person.anim.fz) }; });
   await B.screenshot({ path: path.join(OUT, 'fish-guest.png') }); await A.screenshot({ path: path.join(OUT, 'fish-host.png') });
-  result('3 the rod up and a line out while the canoe moves; the host sees the rod', fi.up && fi.ride && /inwater|bite|fight/.test(fi.state) && fi.v > 0.5 && fh.fz, { fi, fh });
+  result('3 the rod up and a line out while the canoe moves; the host sees the rod', fi.up && fi.ride && /inwater|bite|fight/.test(fi.state) && fi.v > 0.5 && fh.fz, { fi, fh, trace });
   await B.evaluate(() => { const f = window.__game.fishing; if (f.rodUp) f.stow(); });
   // 4 a throw from the seat
   const th = await B.evaluate(async () => { const g = window.__game, T = g.throwing, inv = g.inventory; for (const l of inv.long) if (l.where === 'hands') { l.where = 'canoe'; l.hand = null; } const k = inv.addContainer('pile', 'hands', null, { quiet: true }); k.hand = 0; inv.put(k, 'stone', { quiet: true }); await new Promise((r) => setTimeout(r, 200)); const can = T.can(false), b = T.throwHeld(1); return { can, flew: !!b, ride: !!g.player.ride }; });
   result('4 throws from the seat', th.can && th.flew && th.ride, th);
-  await A.keyboard.up('KeyW'); await sleep(3500);
+  await A.keyboard.up('KeyW'); await A.evaluate((d) => { const p = window.__game.player; p.x = d.x; p.z = d.z; p.speed = 0; }, deep); await sleep(2500);
   // 5 over the side in deep water, back in
   const p5 = await st(B); await B.keyboard.press('KeyE', { delay: 80 }); await sleep(600); const s5 = await st(B);
   await swimBy(); await B.keyboard.press('KeyE', { delay: 80 }); await sleep(1200); const s5b = await st(B);
