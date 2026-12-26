@@ -49,6 +49,7 @@ try {
   await P.evaluate(async () => {
     const g = window.__game; g.outfitter.arrival = null; if (g.outfitter.open) g.outfitter.hide();
     if (g.saver) g.saver.enabled = false;
+    g.settings.set('quality', 'high'); // Auto picks by the load on the machine: pictures and times would not compare
     const T = g.THREE, cam = g.camera;
     g.renderer.setAnimationLoop(null);
     for (const el of document.body.children) if (!(el.tagName === 'CANVAS' || el.querySelector('canvas') === g.renderer.domElement)) el.style.visibility = 'hidden';
