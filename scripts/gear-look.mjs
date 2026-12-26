@@ -35,7 +35,7 @@ try {
   await until(() => window.__game.title.state === 'game' && !window.__game.player.teleporting);
   await sleep(2000);
   await P.evaluate(async () => {
-    const g = window.__game, W = g.world; g.settings.set('quality', 'high'); g.outfitter.arrival = null; // (Auto would pick by the machine's load) if (g.outfitter.open) g.outfitter.hide();
+    const g = window.__game, W = g.world; g.settings.set('quality', 'high'); g.outfitter.arrival = null; if (g.outfitter.open) g.outfitter.hide(); // (Auto would pick a quality by the machine's load)
     window.__m = await import('/src/lookboard.js'); window.__items = await import('/src/items.js');
     const ep = W.entryPoints.find((e) => e.ep === 30), s = W.campsites.slice().sort((a, b) => Math.hypot(a.x - ep.x, a.z - ep.z) - Math.hypot(b.x - ep.x, b.z - ep.z))[1];
     await g.player.teleport(s.x, s.z); g.outfitter.arrival = null; if (g.outfitter.open) g.outfitter.hide(); window.__site = s;
