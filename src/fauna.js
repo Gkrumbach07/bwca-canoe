@@ -395,8 +395,9 @@ class Moose {
     this.body = new Parts(scene, m.body, mats.solid, 2, { shadow: true, name: 'moose' });
     this.bull = new Parts(scene, m.bull, mats.solid, 1, { shadow: true, name: 'moose head' });
     this.cow = new Parts(scene, m.cow, mats.solid, 2, { shadow: true, name: 'moose head' });
-    this.legs = new Parts(scene, m.leg, mats.solid, 8, { shadow: true, name: 'moose legs' });
-    this.pools = [this.body, this.bull, this.cow, this.legs];
+    this.legs = new Parts(scene, m.leg, mats.solid, 4, { shadow: true, name: 'moose legs' });
+    this.hind = new Parts(scene, m.hind, mats.solid, 4, { shadow: true, name: 'moose hind legs' });
+    this.pools = [this.body, this.bull, this.cow, this.legs, this.hind];
     this.list = [0, 1].map((i) => ({ i, alive: false, bull: false, scale: 1, state: 'feed', t: 0, x: 0, z: 0, heading: 0, speed: 0, head: -0.9, headYaw: 0, phase: 0, hold: 5, tx: 0, tz: 0, calm: 0, waded: 0, grunt: 30 }));
     this.next = 300 + f.rng() * 600; // seconds of moose hours until the next one
   }
@@ -545,7 +546,7 @@ class Moose {
       const amp = Math.min(1, m.speed / 0.4) * 0.32;
       for (let k = 0; k < 4; k++) {
         const L = MOOSE.legs[k], sw = Math.sin((m.phase + GAIT[k]) * Math.PI * 2) * amp;
-        this.legs.push(partMatrix(_l, _m, L[0], L[1], L[2], 0, 0, sw, 'XYZ'));
+        (k > 1 ? this.hind : this.legs).push(partMatrix(_l, _m, L[0], L[1], L[2], 0, 0, sw, 'XYZ'));
       }
     }
     for (const p of this.pools) p.end();

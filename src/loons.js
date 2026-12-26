@@ -379,8 +379,8 @@ export class Loons {
       partMatrix(_h, _m, NECK[0], NECK[1], NECK[2], 0, l.headYaw, -1.05 * l.peer - (l.state === 'run' ? 0.25 : 0), 'YZX');
       P.head.push(_h);
       if (wings) {
-        P.wingR.push(partMatrix(_w, _m, 0.02, 0.03, 0.12, -flap, sweep, 0, 'XYZ'));
-        P.wingL.push(partMatrix(_w, _m, 0.02, 0.03, -0.12, flap, -sweep, 0, 'XYZ'));
+        P.wingR.push(partMatrix(_w, _m, 0.02, 0.1, 0.11, -flap, sweep, 0, 'XYZ'));
+        P.wingL.push(partMatrix(_w, _m, 0.02, 0.1, -0.11, flap, -sweep, 0, 'XYZ'));
       }
       // the wake: a pair of rings off the breast every third of a metre, spreading into a V
       if (this.rip && l.wake > 0.33 && l.y > -0.2 && Math.hypot(l.x - cx, l.z - cz) < 160) {
@@ -397,7 +397,7 @@ export class Loons {
       c.bob += dt;
       if (c.ride && p.state !== 'under' && p.state !== 'dive' && p.state !== 'run') {
         frameMatrix(_m, p.x, this.levelOf(p) + p.y, p.z, p.heading, p.pitch);
-        P.chick.push(partMatrix(_c, _m, -0.07, 0.055, 0.0, 0, 0.15 * Math.sin(c.bob * 0.7), 0, 'YZX'));
+        P.chick.push(partMatrix(_c, _m, -0.07, 0.125, 0.0, 0, 0.15 * Math.sin(c.bob * 0.7), 0, 'YZX'));
         c.x = p.x; c.z = p.z; c.heading = p.heading;
       } else {
         // beside the parent, a little behind; waits where it is while the parent is under
