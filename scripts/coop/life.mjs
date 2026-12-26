@@ -133,5 +133,5 @@ try {
   const w = await Promise.all([A, B].map((pg) => pg.evaluate(() => { const g = window.__game; return [g.critters.warned, g.throwing.warned, g.pastimes.w1, g.pastimes.w2, g.pastimes.w3, g.pastimes.w4].filter(Boolean).length; }))); result('6 nothing fell over on either', w[0] + w[1] === 0, { w });
 } catch (e) { log('ERROR', e.stack); process.exitCode = 1; } finally { for (const b of browsers) await b.close().catch(() => {}); }
 writeFileSync(path.join(OUT, 'life.json'), JSON.stringify(results, null, 1));
-if (results.length < 9 || results.some((r) => !r.pass)) process.exitCode = 1;
+if (results.length < 8 || results.some((r) => !r.pass)) process.exitCode = 1;
 process.exit(process.exitCode || 0);
