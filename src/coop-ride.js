@@ -119,7 +119,7 @@ export class CoopRide {
     R.t += dt;
     const k0 = clamp(R.t / BOARD_S, 0, 1), k = k0 * k0 * (3 - 2 * k0), F = R.from;
     // the body turns on the seat with the look while the rod is up or in first person, else it faces the bow
-    const look = p.chase && Number.isFinite(p.chase.forwardYaw) ? wrap(p.chase.forwardYaw - S.heading) : 0, up = !!(p.fishing && p.fishing.rodUp);
+    const look = p.chase && Number.isFinite(p.chase.forwardYaw) ? wrap(p.chase.forwardYaw - S.heading) : 0, up = !!(p.fishing && p.fishing.rodUp) || !!p.bowUp;
     const want = up || (p.chase && p.chase.mode === 'first') ? clamp(look, -TURN, TURN) : 0;
     R.turn += (want - R.turn) * (1 - Math.exp(-dt * 7));
     p.x = F.x + (S.x - F.x) * k; p.z = F.z + (S.z - F.z) * k; R.floor = F.y + (S.floor - F.y) * k;

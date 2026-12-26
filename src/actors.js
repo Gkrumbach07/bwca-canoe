@@ -439,7 +439,7 @@ class Person {
     const B = this.bind, s = B.s, F = B.frame, R = B.root;
     F.position.set(this.x / s, (this.y + 0.1) / s, this.z / s); F.rotation.set(0, this.heading, 0);
     if (F !== R) { R.position.set(this.x, this.y + 0.1, this.z); R.rotation.set(0, this.heading, 0); R.scale.setScalar(s); }
-    sitPose(B.pb, B.gait, dt, (top + 0.1) / s); // (+0.1: this frame stands that much over the ground, as the walk's; / s: a figure at its own size is posed in a world scaled to it)
+    sitPose(B.pb, B.gait, dt, (top + 0.1) / s, this.anim && this.anim.fz); // (+0.1: this frame stands that much over the ground, as the walk's; / s: a figure at its own size is posed in a world scaled to it)
     if (this.anim && this.anim.fz) rodArms(B.pb, this.anim.fz); // (fishing from a friend's bow)
     this.sitN = (this.sitN || 0) + 1;
   }

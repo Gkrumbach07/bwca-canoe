@@ -798,8 +798,9 @@ export class Cook {
     for (const c of inv.containers) for (const e of [...c.grid]) {
       const d = e.data;
       if (!d || !Number.isFinite(d.until) || now < d.until) continue;
-      const def = itemDef(e.id); if (!def || !def.cooked) continue;
+      const def = itemDef(e.id); if (!def || (!def.cooked && e.id !== 'fillet:game')) continue;
       inv.take(c.id, e.uid, e.qty);
+      if (!def.cooked) { this.note('The raw meat has gone off.', 4); continue; } // (smoke.js: smoked it would have kept)
       this.note(`The leftover ${eatName(def)} ${isAre(eatName(def)) === 'are' ? 'have' : 'has'} gone off. You pack it out in the garbage bag.`, 5);
     }
   }

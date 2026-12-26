@@ -92,7 +92,7 @@ const MODELS = {
   },
 };
 // a dead one, in one piece: its parts put together, lying on its side
-function whole(kind) {
+export function whole(kind) { // (fieldbook.js draws from it too)
   const list = [], add = (g, m = null) => { const c = g.clone(); if (m) c.applyMatrix4(m); list.push(c); }, T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
   if (KINDS[kind].old) {
     if (kind === 'moose') { const m = mooseModels(); add(m.body); add(m.cow, T(MOOSE.neck[0], MOOSE.neck[1], 0)); for (const l of MOOSE.legs) add(m.leg, T(...l)); } else if (kind === 'loon') { const m = loonModels(); add(m.body); add(m.head, T(0.27, 0, 0)); } else if (kind === 'beaver') { const m = beaverModels(); add(m.body); add(m.tail, T(-0.33, -0.1, 0)); } else add({ gull: gullModels, eagle: eagleModels, raven: ravenModels }[kind]().body);
@@ -155,7 +155,7 @@ export class Critters {
       if (c === undefined) { c = this.cellOf(i, j, slot, doy, H); if (c) this.cells.set(key, c); }
       for (const q of c || []) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < NEAR && !this.gone.has(q.id)) want.push([d, q]); }
     }
-    this.list = this.list.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < NEAR * 1.5);
+    this.list = this.list.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < NEAR * (q.wound ? 3 : 1.5)); // (a hurt one is kept to be followed: sign.js)
     want.sort((a, b) => a[0] - b[0]);
     for (const [d, q] of want) { if (this.list.length >= MAX) break; if (d < 12 && this.warm) continue; if (this.list.some((r) => r.id === q.id)) continue; this.add(q); }
     this.warm = true;
@@ -238,7 +238,7 @@ export class Critters {
     for (const a of this.list) {
       if (b.hit.has(a) || segDist(a.x, a.z, x0, z0, x1, z1) > a.d.r + b.r) continue;
       const top = a.kind === 'deer' ? 1.35 : a.kind === 'heron' ? 1.1 : a.d.r * 2.2; if (hi < a.y || lo > a.y + top) continue;
-      b.hit.add(a); a.hp -= E; if (a.hp <= 0) this.kill(a, () => { this.gone.add(a.id); this.list = this.list.filter((q) => q !== a); }); else this.flee(a, x0, z0); return true;
+      b.hit.add(a); a.hp -= E; this.lastHit = { a, b, E }; if (a.hp <= 0) this.kill(a, () => { this.gone.add(a.id); this.list = this.list.filter((q) => q !== a); }); else this.flee(a, x0, z0); return true;
     }
     for (const a of this.old()) {
       const d = KINDS[a.kind]; if (b.hit.has(a.o) || segDist(a.x, a.z, x0, z0, x1, z1) > d.r + b.r || Math.abs((lo + hi) / 2 - a.y) > d.r * (a.kind === 'moose' ? 1 : 1.6) + b.r) continue;
@@ -303,8 +303,10 @@ export class Critters {
     const p = this.player, d = KINDS[kind], inv = this.inventory;
     hold.begin({ key, keys: [key, 'Mouse0'], id: 'dress', label: `Dressing the ${d.name}`, phases: [{ name: 'Dressed out', doing: `Dressing the ${d.name}`, seconds: d.big ? 5 : 2.5 }], at: 0, near: { x: p.x, z: p.z, r: 1.5 }, crouch: true,
       onDone: () => {
-        away(); const data = { kill: c.id, ...(c.poached ? { poached: kind, ...(c.fined ? { fined: true } : {}) } : {}) };
+        away(); const data = { kill: c.id, until: this.day.doy * 24 + this.day.hours + 30, ...(c.poached ? { poached: kind, ...(c.fined ? { fined: true } : {}) } : {}) };
         for (let i = 0; i < d.meat; i++) { const r = inv.place('fillet:game', 1, { data: { ...data }, quiet: true, exclude: inv.reachable().filter((k) => /^(stringer|pockets|grate|firefuel)$/.test(k.item)).map((k) => k.id) }); if (!r || !r.ok) { const pl = inv.containers.find((k) => k.item === 'pile' && k.where === 'ground' && k.at && Math.hypot(k.at.x - p.x, k.at.z - p.z) < 2 && inv.firstFit(k, 'fillet:game')) || inv.addContainer('pile', 'ground', { ...(inv.downSpot() || { x: p.x, z: p.z }), y: p.groundAt(p.x, p.z), heading: p.heading, left: true }, { quiet: true }); inv.put(pl, 'fillet:game', { data: { ...data }, quiet: true }); } }
+        // the hide, the long feathers (bow.js fletches with them)
+        if (/^(deer|moose|beaver|fox|hare)$/.test(kind)) this.throwing.gain('hide', 1, { from: kind }); else if (d.fly || /^(loon|gull|eagle|raven)$/.test(kind)) this.throwing.gain('feather', 3);
         inv.emit('containers');
       } });
   }

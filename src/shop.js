@@ -135,6 +135,10 @@ export const CATALOG = [
   { id: 'rodpro', name: 'Graphite rod', shelf: 'tackle', price: 85, kg: 0.35, family: 'rod', at: ['lodge', 'trout camp', 'bait shop'], words: 'Graphite and a reel with a drag like butter. You feel every tap down there.', effect: { snap: 1.8, feel: 1.35 } },
   { id: 'net', name: 'Landing net', shelf: 'tackle', price: 20, kg: 0.7, family: 'net', words: 'The big ones come off right at the gunwale. Not with this under them.' },
   { id: 'knife', name: 'Fillet knife', shelf: 'tackle', price: 14, kg: 0.15, words: 'Two fillets off a walleye in a minute, once you have the knack.' },
+  // bow.js
+  { id: 'bow:recurve', name: 'Takedown recurve bow', shelf: 'gear', price: 65, kg: 1.1, words: 'Forty-five pounds at your fingers, and it comes apart for the pack. Hold a steady breath before you let go.' },
+  { id: 'arrow', name: 'Half a dozen arrows', shelf: 'gear', price: 12, kg: 0.18, qty: 6, words: 'Cedar shafts, steel heads, one orange feather each so you find them again.' },
+  { id: 'cord', name: 'Hank of cord', shelf: 'gear', price: 3, kg: 0.05, words: 'Ten feet of braided nylon. You will want it for something.' },
   { id: 'harmonica', name: 'Harmonica', shelf: 'tackle', price: 9, kg: 0.1, words: 'Key of C. Sounds better across a lake than it ever will in here.' },
   // --- the lure wall ---------------------------------------------------------------------------------------------
   { id: 'lure:jig', name: 'Jig & twister tail', shelf: 'lure', price: 3, kg: 0.01, words: 'A lead head and a curly tail. Hop it along the bottom for walleye.' },

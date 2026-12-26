@@ -30,6 +30,7 @@
 import * as THREE from 'three';
 import { PropBuilder, propMaterial, TILE } from './prop-kit.js';
 import { itemDef } from './items.js';
+import { restBow } from './bow-model.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);
@@ -621,6 +622,23 @@ model('stone', { hold: 'upright', build: (b) => soft(b, 0.11, 0.032, 0.085, (t) 
 model('spear', { hold: 'point', grip: [-0.12, 0.02, 0], build: (b) => {
   b.tube([V(-0.62, 0.02, 0), V(-0.1, 0.021, 0.008), V(0.46, 0.02, 0)], (t) => 0.018 * (1 - 0.15 * t), 7, TILE.BARK, C(0x6b5d50), { cap0: true, capCol: C(0xcdb48a) });
   b.tube([V(0.46, 0.02, 0), V(0.55, 0.02, 0), V(0.64, 0.02, 0)], (t) => 0.0155 * (1 - 0.93 * t), 7, TILE.WOOD, C(0xd9c59a), { cap1: true });
+  return b;
+} });
+// bow.js: a bow strung and at rest, its arrows, the cord and the feather they are made with
+model('bow', { hold: 'point', grip: [0, 0, 0], build: (b, o) => b.addBuilt(restBow(o.id)) });
+model('arrow', { hold: 'point', grip: [0.02, 0.004, 0], build: (b, o) => {
+  const own = o.id === 'arrow:stick', L = own ? 0.32 : 0.37, y = 0.012;
+  b.tube([V(-L, y, 0), V(0, y + (own ? 0.003 : 0), own ? 0.004 : 0), V(L - 0.05, y, 0)], own ? 0.0055 : 0.0045, 6, own ? TILE.BARK : TILE.WOOD, C(own ? 0x7a6a58 : 0xcfa76a), { cap0: true });
+  if (own) b.tube([V(L - 0.05, y, 0), V(L - 0.02, y, 0), V(L, y, 0)], (t) => 0.0052 * (1 - 0.92 * t), 6, TILE.WOOD, C(0xd9c59a), { cap1: true });
+  else { b.tube([V(L - 0.055, y, 0), V(L - 0.03, y, 0)], 0.0052, 6, TILE.PLAIN, C(0x6a6e72)); for (const s of [-1, 1]) b.face([V(L - 0.035, y + s * 0.0006, -0.013), V(L - 0.035, y + s * 0.0006, 0.013), V(L, y + s * 0.0006, 0)], TILE.PLAIN, C(0xaab0b4), { ref: V(L - 0.02, y - s, 0) }); }
+  for (let i = 0; i < (own ? 2 : 3); i++) { const a = (i / (own ? 2 : 3)) * Math.PI * 2 + 0.5, u = V(0, Math.cos(a), Math.sin(a)), n = V(0, -u.z, u.y), col = C(own ? 0x8a8076 : i ? 0xe8e2d2 : 0xe0642a), at = (x, r) => V(x, y, 0).addScaledVector(u, r); for (const s of [-1, 1]) b.face([at(-L + 0.02, 0.004), at(-L + 0.025, 0.02), at(-L + 0.06, 0.018), at(-L + 0.105, 0.004)].map((p) => p.addScaledVector(n, s * 0.0005)), TILE.PLAIN, col, { ref: V(-L + 0.05, y, 0).addScaledVector(n, -s) }); }
+  return b;
+} });
+model('cord', { hold: 'upright', build: (b) => { for (let k = 0; k < 3; k++) cord(b, Array.from({ length: 15 }, (_, i) => { const a = (i / 14) * Math.PI * 2; return V(Math.cos(a) * (0.055 - 0.006 * k), 0.006 + 0.007 * k, Math.sin(a) * (0.03 - 0.003 * k)); }), 0.0042, C(k % 2 ? 0x9a4a2c : 0xb4582f), 5); b.cyl(V(-0.006, 0.013, 0.026), V(0.012, 0.013, 0.026), 0.013, 0.013, 7, TILE.ROPE, C(0xb4582f), { cap0: true, cap1: true, capTile: TILE.ROPE }); return b; } });
+model('hide', { hold: 'hang', build: (b) => { b.cyl(V(-0.17, 0.06, 0), V(0.17, 0.06, 0), 0.06, 0.055, 9, TILE.CANVAS, C(0x8a6a48), { cap0: true, cap1: true, capTile: TILE.PLAIN }); for (const x of [-0.08, 0.09]) cord(b, Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return V(x, 0.06 + Math.cos(a) * 0.062, Math.sin(a) * 0.062); }), 0.004, C(0xc9b98a)); return b; } });
+model('feather', { hold: 'upright', build: (b) => {
+  b.tube([V(-0.1, 0.004, 0), V(0, 0.008, 0), V(0.1, 0.012, 0)], (t) => 0.0022 * (1 - 0.6 * t), 4, TILE.PLAIN, C(0xe6dfcc), { cap0: true });
+  for (const [s, w] of [[1, 0.021], [-1, 0.012]]) for (let i = 0; i < 6; i++) { const x0 = -0.055 + i * 0.026, x1 = x0 + 0.026, wa = w * Math.sin(Math.PI * (0.12 + i * 0.13)), wb = w * Math.sin(Math.PI * (0.12 + (i + 1) * 0.13)), y0 = 0.007 + 0.04 * (x0 + 0.05), y1 = 0.007 + 0.04 * (x1 + 0.05); for (const f of [1, -1]) b.face([V(x0, y0, 0), V(x1, y1, 0), V(x1 + 0.008, y1 + 0.004, s * wb), V(x0 + 0.008, y0 + 0.004, s * wa)], TILE.PLAIN, C(i % 2 ? 0x6e665c : 0x8d8478), { ref: V(x0, y0 - f, 0) }); }
   return b;
 } });
 model('harmonica', { hold: 'upright', build: (b) => { flatBox(b, 0, 0.012, 0, 0.05, 0.005, 0.0135, TILE.WOOD, C(0x5a3420)); for (const y of [0.0195, 0.0045]) flatBox(b, 0, y, 0, 0.053, 0.0035, 0.013, TILE.PLAIN, C(0xb8bcc0)); return b; } });

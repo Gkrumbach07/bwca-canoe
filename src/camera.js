@@ -63,6 +63,7 @@ const SHOULDER = 0.75; // m: how far right of him the view moves looking all the
 // 70 degrees; dist: the chase's length (m, never longer than the wheel set it); side: m off his line; pitch: the tilt;
 // drop: m under her speaker point (a hand over the head) the look is at; rate:
 // the ease's rate (1/s: about a second each way)
+const BOW_SIDE = 0.75; // m
 export const OTS = { near: 0.8, r: 4.5, cos: 0.34, dist: 3.4, side: 0.95, pitch: 0.16, drop: 0.45, rate: 2.2, swap: 0.6, swapRate: 1.6 };
 const CARRY_PITCH = 0.1; // rad: the chase's tilt on foot under the canoe (0.27 elsewhere; polish A)
 const seePars = /* glsl */ `
@@ -431,6 +432,7 @@ export class ChaseCamera {
     this.pullHold = 0;        // fb2 E: seconds the way has been clear (it eases out after PULL.hold)
     this.sight = null;        // the last sightLine: { hard, soft } metres along the line from the pivot
     this.story = null;        // r4 body: the guide's step's person when near ({ x, y, z } its speaker point; main.js), or null
+    this.bowK = 0;           // bow.js: how far over the shoulder for a drawn bow
     this.ots = 0; this.otsSide = 1; // r4 body: how far over the shoulder (0..1, eased), and which side (1 his right)
     this.seeStrength = 0;     // fb2 E: how strongly the vegetation between the camera and the walker is seen through (SEE)
     const lock = () => {
@@ -642,12 +644,15 @@ export class ChaseCamera {
     this.ots = this.first ? otsWant : this.ots + (otsWant - this.ots) * (1 - Math.exp(-dt * OTS.rate));
     if (this.ots < 1e-3) this.ots = 0;
     const ots = smoothstep(0, 1, this.ots);
+    // bow.js: with a bow up the view moves over the drawing shoulder, so the dot is not on his hat
+    this.bowK += ((footLook && !carry && player.bowUp ? 1 : 0) - this.bowK) * (1 - Math.exp(-dt * 5)); if (this.bowK < 1e-3) this.bowK = 0;
+    if (this.bowK > 0) dist += (Math.min(dist, 3.4) - dist) * smoothstep(0, 1, this.bowK);
     if (ots > 0) { dist += (Math.min(dist, OTS.dist) - dist) * ots; pitch += (clamp(OTS.pitch - this.viewPitch * 0.6, -0.1, 1.1) - pitch) * ots; } // (the mouse's tilt still swings it)
     const ty = (onFoot ? player.altitude + 1.6 : this.world.levelAt(tx, tz) + 0.6);
     // fb2 E: looking down on foot the view moves over his right shoulder (the camera and the look point together, up to
     // SHOULDER m), so what is pointed at by his feet shows beside his head on the screen, not under it (stream A's
     // crosshair: a branch at his feet, the fire ring); level, it is straight behind him as before
-    const down = footLook ? smoothstep(0, 1, -this.viewPitch) : 0, shK = SHOULDER * down * (1 - ots) + OTS.side * this.otsSide * ots;
+    const down = footLook ? smoothstep(0, 1, -this.viewPitch) : 0, sd = Math.max(SHOULDER * down, BOW_SIDE * smoothstep(0, 1, this.bowK)) * (1 - ots), shK = sd + OTS.side * this.otsSide * ots;
     const shx = -player.forward.z * shK, shz = player.forward.x * shK;
     const px = tx + shx + Math.cos(yaw) * Math.cos(pitch) * dist, pz = tz + shz - Math.sin(yaw) * Math.cos(pitch) * dist;
     let py = ty + Math.sin(pitch) * dist;
@@ -690,7 +695,7 @@ export class ChaseCamera {
     let lx = shx, lz = shz;
     if (ots > 0 && this.otsAt) {
       const A = this.otsAt, along = clamp((A.x - tx) * player.forward.x + (A.z - tz) * player.forward.z, 1, OTS.r);
-      const lk = shK ? (SHOULDER * down * (1 - ots)) / shK : 0;
+      const lk = shK ? sd / shK : 0;
       lx = shx * lk; lz = shz * lk;
       ahead += (along - ahead) * ots; ly += (A.y - OTS.drop - ly) * ots;
     }

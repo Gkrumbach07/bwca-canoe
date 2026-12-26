@@ -537,7 +537,7 @@ export class Player {
       if (inp.pressed('KeyE')) this.stepOut();
       return;
     }
-    const rodUp = !!(this.fishing && this.fishing.rodUp);
+    const rodUp = !!(this.fishing && this.fishing.rodUp) || !!this.bowUp; // (bow.js: a bow drawn needs both hands too)
     const climbing = st.climb > 0; // still hauling yourself back in after a capsize
     const idleHands = rodUp || climbing;
     let fwd = idleHands ? 0 : (inp.held('KeyW', 'ArrowUp') ? 1 : 0) - (inp.held('KeyS', 'ArrowDown') ? 1 : 0);
