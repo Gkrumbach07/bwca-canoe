@@ -649,7 +649,7 @@ class HintWriter {
     const w = this.world, L = this.P.landingOf(this.ep), sites = [];
     // the sites near by and the water each is on (the record's name where it has one, else the nearest lake's)
     const T = this.P.tasks, near = [], on = new Map();
-    for (const c of w.campsites) { if (c.past) continue; const d = Math.hypot(c.x - L.x, c.z - L.z); if (d <= 9000 && d >= minD) near.push({ c, d }); } // (the edge round: not past the band)
+    for (const c of w.campsites) { if (c.past) continue; const d = Math.hypot(c.x - L.x, c.z - L.z); if (d <= 9 * KM && d >= minD) near.push({ c, d }); } // (the edge round: not past the band)
     near.sort((a, b) => a.d - b.d);
     for (const { c, d } of near.slice(0, 80)) {
       let lake = siteLake(c), l = lake ? this.f.lakes.find((x) => x.name === lake) : null;
@@ -672,7 +672,7 @@ class HintWriter {
     w.portagesPublic().forEach((p, i) => {
       if (!p.pts || !p.pts.length || p.rods < 25 || !p.launch || p.launch.length < 2) return;
       const d = Math.hypot(p.pts[0][0] - L.x, p.pts[0][1] - L.z);
-      if (d > 9000) return;
+      if (d > 9 * KM) return;
       const a = w.lakeName(p.launch[0].lake), b = w.lakeName(p.launch[1].lake);
       if (!a || !b || a === b) return;
       out.push({ p, i, d, a, b });
@@ -700,7 +700,7 @@ class HintWriter {
     return { what, when, storm: ahead.state === 'storm', clearing: !wet(ahead.state) };
   }
   water(kind) { // a river or a weedy bay for a moose, a big lake for the eagles, any lake for the loons
-    const list = this.lakes(9000);
+    const list = this.lakes(9 * KM);
     if (kind === 'moose') { const l = this.pickLake(list.filter((x) => x.river || x.tp >= 12 || x.secchi < 2.2), (x) => this.reachScore(x)); if (l) this.taken.add(l.name); return l; }
     const l = kind === 'eagle' ? this.pickLake(list.filter((x) => x.ha >= 200), (x) => this.reachScore(x) + x.ha / 4000) : this.pickLake(list.filter((x) => x.ha >= 20 && !x.river), (x) => this.reachScore(x));
     if (l) this.taken.add(l.name);
@@ -738,7 +738,7 @@ class HintWriter {
   }
   // a site with a view: on a big lake's east shore (it looks west, down the water into the sunset), or its west shore
   viewSite() {
-    const list = this.sites(9000).filter((s) => s.l.ha >= 120 && !this.taken.has(s.lake) && !this.used.has(s.lake));
+    const list = this.sites(9 * KM).filter((s) => s.l.ha >= 120 && !this.taken.has(s.lake) && !this.used.has(s.lake));
     const R = (s) => Math.sqrt((s.l.cells * CELL_M2) / Math.PI);
     const east = list.filter((s) => s.c.x - s.l.x > R(s) * 0.3), west = list.filter((s) => s.l.x - s.c.x > R(s) * 0.3);
     const pool = east.length ? east : west; if (!pool.length) return null;

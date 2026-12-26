@@ -158,7 +158,7 @@ export class Watchers {
       }
       if (w.id === 'one') {
         // off the bay mouth at dusk, no light; holds it until the player is past or 20:00, then follows
-        const past = ctx.legI >= 1 && Math.hypot(p.x - PT.bayMouth[0], p.z - PT.bayMouth[1]) > 250;
+        const past = ctx.legI >= 1 && Math.hypot(p.x - PT.bayMouth[0], p.z - PT.bayMouth[1]) > sx(250);
         if (!r.oneOff && !past && h < 20) { w.x = POSTS.bayMouth.x; w.z = POSTS.bayMouth.z; w.posted = true; w.light = false; continue; }
         r.oneOff = true;
         const b = this.behind(P.trail + (r.feint ? 0 : 0));

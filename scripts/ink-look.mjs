@@ -58,7 +58,7 @@ try {
   await J(() => window.__game.journal.show('pack'), '3-pack');
   await J(() => window.__game.journal.show('journal'), '4-journal');
   await J(() => window.__game.journal.showMap(), '5-map', 4000);
-  await J(() => { window.__game.journal.close(); window.__game.outfitter.show(); }, '5b-counter', 1800);
+  await J(() => { window.__game.journal.close(); const o = window.__game.outfitter; o.show(o.nearest(window.__game.player.x, window.__game.player.z).l); }, '5b-counter', 1800);
   await P.evaluate(() => window.__game.outfitter.hide()); await sleep(600);
   await P.evaluate(async () => { const g = window.__game, W = g.world, l = W.lakes.filter((q) => q && q.name === 'Moose Lake').sort((a, b) => b.cells - a.cells)[0] || W.lakes.filter((q) => q && q.name).sort((a, b) => b.cells - a.cells)[3]; let b = null; for (let a = 0; a < 500; a++) { const r = a * 3, x = l.cx + Math.cos(a) * r, z = l.cz + Math.sin(a) * r; if (W.lakeIdAt(x, z) === l.id && W.shoreAt(x, z) < -14) { b = { x, z }; break; } } b = b || { x: l.cx, z: l.cz }; await g.player.teleport(b.x, b.z); }); await calm();
   await until(() => document.querySelector('#arrive.show'), null, 15000).catch(() => log('no card')); await sleep(900); await jpg('6-lake-card');

@@ -56,6 +56,7 @@ html:root { /* (html: over index.html's own, wherever the build puts the sheet) 
 
 /* --- sheets and headings -------------------------------------------------------------------------------------------------- */
 .paper h2, :is(.pp-spread, .pp) .pp-page h2, #journal .side.p h2 { font-family: var(--poster); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.paper h2, #journal h2 { font-family: var(--poster) !important; }
 .paper h2 { font-size: 27px; line-height: 1.12; }
 :is(.pp-spread, .pp) .pp-page h2 { font-size: 22px; }
 #journal .side.p h2 { font-size: 20px; }

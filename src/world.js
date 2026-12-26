@@ -50,7 +50,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 export function estimateSecchi(l, cellArea = 100) {
   if (l.secchiMeasured) return l.secchi;
   const name = l.name || '';
-  for (const [n, x, z, s] of CLEAR_LAKES) if (name === n && Math.hypot(l.cx - x, l.cz - z) < 4000) return s;
+  for (const [n, x, z, s] of CLEAR_LAKES) if (name === n && Math.hypot(l.cx - x * HS, l.cz - z * HS) < 4000 * HS) return s;
   let s = l.secchiBaked ?? l.secchi ?? 2.6;
   const lg = Math.log10(Math.max(0.01, (l.cells * cellArea) / 1e4)); // hectares
   if (l.maxDepth) s *= Math.min(1.5, Math.max(0.7, 0.514 * l.maxDepth ** 0.245));

@@ -35,6 +35,7 @@
 //   shop.price(id, ep), shop.priceMul(ep), shop.outfitterProfile(ep), shop.keeperLine(ep, situation)
 //   applyGear(profile, player) → player.gear
 import { ITEMS } from './profile.js';
+import { sx } from './scale.js'; // the small map
 import { LURES, SPECIES } from './fishing.js';
 import { save } from './save.js';
 import { model, itemFor, itemDef, firstFit, acceptsKind, refresh } from './inv-ui.js';
@@ -395,7 +396,7 @@ export class Shop {
     else {
       const b = boundsOf(home);
       if (b) for (const s of all) { const q = boundsOf(s); if (q && q.x0 <= b.x1 + 1 && q.x1 >= b.x0 - 1 && q.z0 <= b.z1 + 1 && q.z1 >= b.z0 - 1) found.set(String(idOf(s)), s); }
-      else for (const r of [9000, 18000]) for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, s = D.sheetAt(l.x + Math.cos(a) * r, l.z + Math.sin(a) * r); if (s) found.set(String(idOf(s)), s); }
+      else for (const r of [sx(9000), sx(18000)]) for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, s = D.sheetAt(l.x + Math.cos(a) * r, l.z + Math.sin(a) * r); if (s) found.set(String(idOf(s)), s); }
     }
     return [...found.values()].map((s) => {
       const id = String(idOf(s)), own = idOf(s) === idOf(home);
