@@ -4,12 +4,13 @@
 //   LAKES  sandpoint, carp (rings drawn on them)
 //   PLACES carp (Danielle's "the Carp end": the stump and her cairn, the US end of Carp Portage)
 //   LEADS  monday: Liisa's "Come back Monday." (followed at the Little Vermilion store; closed by the can)
+import { sx } from '../scale.js'; // the small map
 export const LAKES = {
-  sandpoint: { name: 'Sand Point Lake', x: -94423, z: -31191 },
-  carp: { name: 'Carp Lake', x: -9500, z: 1500 },
+  sandpoint: { name: 'Sand Point Lake', x: sx(-94423), z: sx(-31191) },
+  carp: { name: 'Carp Lake', x: sx(-9500), z: sx(1500) },
 };
 export const PLACES = {
-  carp: { layer: 'a4.carp', x: -10054, z: 2049, r: 160, label: 'the Carp end' },
+  carp: { layer: 'a4.carp', x: sx(-10054), z: sx(2049), r: 160, label: 'the Carp end' },
 };
 export const LINES = {};
 export const LEADS = [

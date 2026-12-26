@@ -35,11 +35,11 @@
 //
 // Pure data: no three, no DOM outside speakAtCounter, cached per world. The world needs entryPoints, lakes, campsites,
 // portages (and lakeName, or the lake records' names).
-import { KM, sx } from './scale.js'; // the small map
+import { KM, SMALL, sx } from './scale.js'; // the small map
 import { mulberry32, hash2 } from './rng.js';
 import { PREMIUM_BY_HOST, SPECIALTY } from './outfitter-kit.js';
 import { miles, fmtDepth } from './units.js';
-import PLACES from './outfitter-places.json'; // round 2 markers: where each store stands (scripts/r2-outfitter-places.mjs)
+import BIG_PLACES from './outfitter-places.json'; import SMALL_PLACES from './small/outfitter-places.json'; // round 2 markers: where each store stands (scripts/r2-outfitter-places.mjs)
 
 const TROUT_WATER = 20;      // fishing.js bites lake trout only where the lake is sounded this deep (m)
 const DEEP_REACH = sx(12000);    // m: deep lakes looked for
@@ -114,6 +114,7 @@ export function outfitterSet(ep) { return OF_BY_EP.get(Number(ep)) || null; }
 //     'table' (src/outfitter-places.json, for this release) | 'built' (a store built this session: another release) |
 //     'entry' (neither: the entry point's own spot) } or null for an entry point with no outfitter
 // notePlace(L) is props.js telling a store's layout as it is built (used only where the table is not for the release).
+const PLACES = SMALL ? SMALL_PLACES : BIG_PLACES;
 const LIVE_PLACES = new Map();
 const xz = (a) => (a ? { x: a[0], z: a[1] } : null);
 export function placesFor(world) { const b = world && world.meta && world.meta.source ? world.meta.source.baked : null; return !!(b && PLACES && PLACES.for === b); }

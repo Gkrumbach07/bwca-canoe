@@ -27,6 +27,7 @@
 //   liisa.met · liisa.told.<NB> · liisa.shown · liisa.monday · cards.seen · cards.stone (L4D) · cards.postmarks
 //   gord.met · gord.told (a "went north" piece) · danielle.met · danielle.log (a "went north" piece) · danielle.stone ·
 //   carp.stump · carp.stone (the Carp-end stump and the cairn, US side of the line)
+import { sx } from '../scale.js'; // the small map
 import { AILI_S6, GORD_S6 } from './sides-7b.js'; // final join: stream 7b's lines for the family's Aili and Gord (60 S6)
 export const A4_SENSORS = { ailistep: 'cmp', ailialive: 'cmp', ailishut: 'flag', liisanext: 'arg', liisaready: 'flag', monday: 'flag', chased: 'flag', shook: 'arg' };
 
@@ -80,15 +81,15 @@ export const DRAFT = {
 // --- where things stand (33 §3; 03-places §4; the re-sites of docs/story/dlc-quetico.md) -----------------------------
 export const PLACES = {
   ep: 12,
-  crane: { x: -94833, z: -19570, name: 'the Crane Lake public landing' },
-  kwn: { x: -93055, z: -24067, name: 'King Williams Narrows' },          // where Jon's boat comes out of a bay
-  c2063: { x: -94782, z: -30282, site: 'C2063', name: 'Sand Point' },      // Walt's starred site (walt-sites ws.c2063)
-  lee: { x: -94100, z: -29200, name: 'the island in the lee (a south wind)' }, // the rented boat's anchorage (writers pick; default)
-  sandpoint: { x: -94423, z: -31191, r: 5200 },                          // the lake, for "the route enters Sand Point"
+  crane: { x: sx(-94833), z: sx(-19570), name: 'the Crane Lake public landing' },
+  kwn: { x: sx(-93055), z: sx(-24067), name: 'King Williams Narrows' },          // where Jon's boat comes out of a bay
+  c2063: { x: sx(-94782), z: sx(-30282), site: 'C2063', name: 'Sand Point' },      // Walt's starred site (walt-sites ws.c2063)
+  lee: { x: sx(-94100), z: sx(-29200), name: 'the island in the lee (a south wind)' }, // the rented boat's anchorage (writers pick; default)
+  sandpoint: { x: sx(-94423), z: sx(-31191), r: sx(5200) },                          // the lake, for "the route enters Sand Point"
   // re-sited: Danielle at the Sucker end of Prairie Portage (P194, the US end where the tow boats land), and the
   // Carp-end stone at the Carp Lake end of Carp Portage (P47): in bounds (edge zone 1), so it stays where 03-places has it
-  prairie: { x: -16605, z: 4549, portage: 'Basswood Lake – Sucker Lake', end: 'b', name: 'the Sucker end of Prairie Portage' },
-  carp: { x: -10054, z: 2049, portage: 'Carp Portage', end: 'b', name: 'the Carp end of Carp Portage' },
+  prairie: { x: sx(-16605), z: sx(4549), portage: 'Basswood Lake – Sucker Lake', end: 'b', name: 'the Sucker end of Prairie Portage' },
+  carp: { x: sx(-10054), z: sx(2049), portage: 'Carp Portage', end: 'b', name: 'the Carp end of Carp Portage' },
 };
 
 // --- Liisa's stories (33 §6.9): the warm, harmless quiet-years entries, in her order, and her answer to each ---------

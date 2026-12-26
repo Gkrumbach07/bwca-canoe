@@ -15,27 +15,28 @@
 //          own name (a writers' leftover, as A2's)
 //   INK    the Front Room = Moose Lake (Marlys, GY-02), the Kitchen = Insula and the Long Room = Ottertrack (Hap, GY-06c):
 //          a pencilled nickname inks once a keeper's ring is on that lake (bible 5.3.4)
+import { sx } from '../scale.js'; // the small map
 export const LAKES = {
-  moose: { name: 'Moose Lake', x: -22400, z: 11350 },
-  insula: { name: 'Lake Insula', x: -6719, z: 20215 },
-  ottertrack: { name: 'Ottertrack Lake', x: 7580, z: -7999 },
-  birch: { name: 'Birch Lake', x: -14000, z: 3800 },
-  sucker: { name: 'Sucker Lake', x: -17185, z: 5334 },
+  moose: { name: 'Moose Lake', x: sx(-22400), z: sx(11350) },
+  insula: { name: 'Lake Insula', x: sx(-6719), z: sx(20215) },
+  ottertrack: { name: 'Ottertrack Lake', x: sx(7580), z: sx(-7999) },
+  birch: { name: 'Birch Lake', x: sx(-14000), z: sx(3800) },
+  sucker: { name: 'Sucker Lake', x: sx(-17185), z: sx(5334) },
 };
 
 export const PLACES = {
   moosedock: { store: 25, r: 90, label: 'the Moose Lake dock' },
-  towlanding: { layer: 'gy.tow', x: -16605, z: 4549, r: 140, label: 'the tow landing at Prairie' },
-  inletbay: { layer: 's7.mummos', x: -17300, z: 3600, r: 700, label: 'Inlet Bay' },
-  reef: { layer: 'gy.reef', x: -17150, z: 3350, r: 220, label: 'the reef past the second island' },
-  lunchrock: { layer: 'gy.lunch', x: -17850, z: 3550, r: 160, label: 'the lunch rock' },
+  towlanding: { layer: 'gy.tow', x: sx(-16605), z: sx(4549), r: 140, label: 'the tow landing at Prairie' },
+  inletbay: { layer: 's7.mummos', x: sx(-17300), z: sx(3600), r: sx(700), label: 'Inlet Bay' },
+  reef: { layer: 'gy.reef', x: sx(-17150), z: sx(3350), r: 220, label: 'the reef past the second island' },
+  lunchrock: { layer: 'gy.lunch', x: sx(-17850), z: sx(3550), r: 160, label: 'the lunch rock' },
   littlegabbro: { ep: 33, r: 300, label: 'Little Gabbro' },
   baldeagle: { lake: 'baldeagle', r: 1600, label: 'Bald Eagle' },
-  stuart: { x: -58693, z: -9815, r: 400, label: 'the Stuart Portage' },
+  stuart: { x: sx(-58693), z: sx(-9815), r: sx(400), label: 'the Stuart Portage' },
   'lake.insula': { lake: 'insula', r: 2400, label: 'Insula' },
   'lake.ottertrack': { lake: 'ottertrack', r: 2000, label: 'Ottertrack' },
   'lake.moose': { lake: 'moose', r: 1400, label: 'Moose Lake' },
-  'alders': { layer: 'gy.alders', x: -14100, z: 4500, r: 120, label: 'the alders on Birch' },
+  'alders': { layer: 'gy.alders', x: sx(-14100), z: sx(4500), r: 120, label: 'the alders on Birch' },
 };
 
 export const LINES = {};

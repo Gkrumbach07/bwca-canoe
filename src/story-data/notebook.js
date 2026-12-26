@@ -18,6 +18,7 @@
 
 // --- the book's shape (10 §1) --------------------------------------------------------------------------------------------
 // Three pages torn out close to the spine: A after NB39, B after NB46, C inside NB63 between its first day and its second
+import { sx } from '../scale.js'; // the small map
 export const STUBS = [{ id: 'A', after: 'NB39' }, { id: 'B', after: 'NB46' }, { id: 'C', inside: 'NB63', torn: 'TP3' }];
 // stub → its torn page (10 §4: torn page 1 to stub A, 2 to B, 3 to C; the coffee can tapes each back, nb.torn)
 export const STUB_PAGE = { A: 'TP1', B: 'TP2', C: 'TP3' };
@@ -35,16 +36,16 @@ export const PHOTO_AT = { P1: 'NB35', P2: 'NB24', P3: 'NB01', P4: 'NB28', P5: 'N
 // `name` are the data's (index.json): the running world renames trails (names.js) and recounts some rods (P255 runs
 // 188 r in the game, P645 148 r), so a carry is found by its ends, never by its name or rods.
 export const BACK_COVER = [
-  { n: '64', ink: 'blue', carries: [{ v3: 289, v9: 691, rods: 64, name: 'Little Trout Lake – Rum Lake', ends: [[54979.5, 13905.3], [55228, 14068.4]] }], nb: 'NB15', pairWords: 'Little Trout to Rum', line: '20:2.4.w1' },
-  { n: '140', ink: 'blue', carries: [{ v3: 645, v9: 1000, rods: 140, name: 'Disappointment Lake – Snowbank Lake', ends: [[-12410.5, 13101.5], [-12821, 12596.7]] }], nb: 'NB04', pairWords: 'Snowbank to Disappointment' },
-  { n: '186', ink: 'blue', carries: [{ v3: 188, v9: 595, rods: 185, name: 'Grandpa Lake – Sea Gull Lake', ends: [[21630.2, -8096.1], [22256.3, -7410.5]] }], nb: 'NB18', pairWords: 'Grandpa to Sea Gull' },
-  { n: '205/50', ink: 'blue2', pair: true, carries: [{ v3: 255, v9: 659, rods: 205, name: 'Bald Eagle Lake – Gull Lake', ends: [[-24416.9, 28709], [-23545.1, 28693.6]] }, { v3: 256, v9: 660, rods: 50, name: 'Gull Lake – Gull Lake', ends: [[-23350.7, 28207.1], [-23227.5, 28009.4]] }], fact: 'bc.205-50', pairWords: 'Bald Eagle to Gull' },
-  { n: '50', ink: 'hard', carries: [{ v3: 530, v9: 895, rods: 50, name: 'Pietro Lake – Gull Lake', ends: [[-22708.3, 26891.1], [-22741.3, 27130.8]] }], pairWords: 'Pietro to Gull' },
-  { n: '63', ink: 'hard', carries: [{ v3: 27, v9: 447, rods: 63, name: 'Pietro Lake – Camdre Lake', ends: [[-22211.6, 25435.8], [-22195.4, 25118.5]] }], pairWords: 'Pietro to Camdre' },
-  { n: '121', ink: 'hard', carries: [{ v3: 24, v9: 444, rods: 121, name: 'Camdre Lake – Clearwater Lake', ends: [[-22270.1, 24725.8], [-21983.6, 24209.5]] }], pairWords: 'Camdre to Clearwater' },
-  { n: '214', ink: 'hard', carries: [{ v3: 26, v9: 446, rods: 214, name: 'Clearwater Lake – Rock Island Lake', ends: [[-21181.8, 23400.2], [-20492.5, 22628.3]] }], pairWords: 'Clearwater to Rock Island' },
-  { n: '45', ink: 'soft', carries: [{ v3: 47, v9: 76, rods: 45, name: 'Carp Portage', ends: [[-10265.9, 2118.1], [-10054.4, 2048.7]] }], pairWords: 'Carp' },
-  { n: '15', ink: 'soft', carries: [{ v3: 46, v9: 461, rods: 15, name: 'Sucker Lake – Birch Lake', ends: [[-14528.9, 4783], [-14460, 4750.9]] }], pairWords: 'Sucker to Birch' },
+  { n: '64', ink: 'blue', carries: [{ v3: 289, v9: 691, rods: 64, name: 'Little Trout Lake – Rum Lake', ends: [[sx(54979.5), sx(13905.3)], [sx(55228), sx(14068.4)]] }], nb: 'NB15', pairWords: 'Little Trout to Rum', line: '20:2.4.w1' },
+  { n: '140', ink: 'blue', carries: [{ v3: 645, v9: 1000, rods: 140, name: 'Disappointment Lake – Snowbank Lake', ends: [[sx(-12410.5), sx(13101.5)], [sx(-12821), sx(12596.7)]] }], nb: 'NB04', pairWords: 'Snowbank to Disappointment' },
+  { n: '186', ink: 'blue', carries: [{ v3: 188, v9: 595, rods: 185, name: 'Grandpa Lake – Sea Gull Lake', ends: [[sx(21630.2), sx(-8096.1)], [sx(22256.3), sx(-7410.5)]] }], nb: 'NB18', pairWords: 'Grandpa to Sea Gull' },
+  { n: '205/50', ink: 'blue2', pair: true, carries: [{ v3: 255, v9: 659, rods: 205, name: 'Bald Eagle Lake – Gull Lake', ends: [[sx(-24416.9), sx(28709)], [sx(-23545.1), sx(28693.6)]] }, { v3: 256, v9: 660, rods: 50, name: 'Gull Lake – Gull Lake', ends: [[sx(-23350.7), sx(28207.1)], [sx(-23227.5), sx(28009.4)]] }], fact: 'bc.205-50', pairWords: 'Bald Eagle to Gull' },
+  { n: '50', ink: 'hard', carries: [{ v3: 530, v9: 895, rods: 50, name: 'Pietro Lake – Gull Lake', ends: [[sx(-22708.3), sx(26891.1)], [sx(-22741.3), sx(27130.8)]] }], pairWords: 'Pietro to Gull' },
+  { n: '63', ink: 'hard', carries: [{ v3: 27, v9: 447, rods: 63, name: 'Pietro Lake – Camdre Lake', ends: [[sx(-22211.6), sx(25435.8)], [sx(-22195.4), sx(25118.5)]] }], pairWords: 'Pietro to Camdre' },
+  { n: '121', ink: 'hard', carries: [{ v3: 24, v9: 444, rods: 121, name: 'Camdre Lake – Clearwater Lake', ends: [[sx(-22270.1), sx(24725.8)], [sx(-21983.6), sx(24209.5)]] }], pairWords: 'Camdre to Clearwater' },
+  { n: '214', ink: 'hard', carries: [{ v3: 26, v9: 446, rods: 214, name: 'Clearwater Lake – Rock Island Lake', ends: [[sx(-21181.8), sx(23400.2)], [sx(-20492.5), sx(22628.3)]] }], pairWords: 'Clearwater to Rock Island' },
+  { n: '45', ink: 'soft', carries: [{ v3: 47, v9: 76, rods: 45, name: 'Carp Portage', ends: [[sx(-10265.9), sx(2118.1)], [sx(-10054.4), sx(2048.7)]] }], pairWords: 'Carp' },
+  { n: '15', ink: 'soft', carries: [{ v3: 46, v9: 461, rods: 15, name: 'Sucker Lake – Birch Lake', ends: [[sx(-14528.9), sx(4783)], [sx(-14460), sx(4750.9)]] }], pairWords: 'Sucker to Birch' },
 ];
 export const bcFact = (row) => row.fact || `bc.${row.n}`;
 // a world's portage index for each back-cover carry: the v9 index when its ends are still there, else the portage with

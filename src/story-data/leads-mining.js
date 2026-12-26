@@ -10,15 +10,16 @@
 //          west pads" after "The pads". The player's question has no words in the docs: `ask` is the place's own name,
 //          as Round 1's easy nicknames are (a writers' leftover)
 //   INK    the back door = Pietro (30 §4.7, bible 5.3.4): pencilled and inked once the dig is seen and NB70 read, on Pietro
+import { sx } from '../scale.js'; // the small map
 export const LAKES = {
-  pietro: { name: 'Pietro Lake', x: -22437, z: 26032 },
+  pietro: { name: 'Pietro Lake', x: sx(-22437), z: sx(26032) },
 };
 
 export const PLACES = {
-  kettle: { layer: 'kettle', x: -26950, z: 30600, r: 360, label: 'the Kettle pad' },
-  westpads: { layer: 'westpads', x: -26300, z: 30260, r: 520, label: 'the west pads' },
-  grade: { layer: 'westpads', x: -25960, z: 30060, r: 220, label: 'the old grade' },
-  crewscountry: { x: -26600, z: 28400, r: 2600, label: 'the old crews\' country' },
+  kettle: { layer: 'kettle', x: sx(-26950), z: sx(30600), r: sx(360), label: 'the Kettle pad' },
+  westpads: { layer: 'westpads', x: sx(-26300), z: sx(30260), r: sx(520), label: 'the west pads' },
+  grade: { layer: 'westpads', x: sx(-25960), z: sx(30060), r: 220, label: 'the old grade' },
+  crewscountry: { x: sx(-26600), z: sx(28400), r: sx(2600), label: 'the old crews\' country' },
 };
 
 export const LINES = {};

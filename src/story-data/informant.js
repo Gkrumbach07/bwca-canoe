@@ -27,6 +27,7 @@
 //   isabella.flagging | can | aerial | receipt (the camp, 32 §5.10) · cal.2019-10-17.thu · lie.denny.tuesday
 //   frank.accused (day) · frank.sorry · frank.whiskey · frank.confessed · frank.folder.asked (day) · frank.folder ·
 //   frank.notfrank · bob.accused
+import { sx } from '../scale.js'; // the small map
 export const I_SENSORS = { tell2Due: 'flag', tell3Due: 'flag', atRock: 'flag', atCabin: 'flag', frankCold: 'flag', canaryOn: 'flag', weekSince: 'flag' };
 
 export const SAWBILL = 38, FARM = 31;
@@ -42,7 +43,7 @@ export const SCHEDULE = {
 };
 // where (runtime: informant-cast.js finds dry ground near these): the cabin ten minutes down the Sawbill Trail from the
 // store (the store's frame: `back` metres behind it, toward the road), the sitting rock at C1210 (stream b5's TRIP.camp)
-export const PLACES = { cabin: { back: 430, across: 60 }, rock: { x: 15082, z: 6845, landing: [15072, 6830] } };
+export const PLACES = { cabin: { back: 430, across: 60 }, rock: { x: sx(15082), z: sx(6845), landing: [sx(15072), sx(6830)] } };
 
 // --- the case (32 §6) ------------------------------------------------------------------------------------------------------
 // k: the piece; fact: case.denny.<k>; hard; ask: the reveal's choice; when: what makes it a choice (the piece on the page);

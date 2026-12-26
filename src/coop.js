@@ -38,6 +38,7 @@
 //   coop.tick(fn(now)) → off            every frame while in a room, after the poses
 //   coop.peers()                        [{ id, name, host, x, z, near(m) }] the others, where they are drawn now
 //   coop.g.more(modules)                main.js hands the camp modules over once they are built
+import { MAP, visit, visitOn } from './season-map.js'; // the small map: a trip is on its host's
 import * as THREE from 'three';
 import { kv } from './store.js';
 import { onboarding } from './onboarding.js'; // r3 replay: no canoe published before the staff talk lends one
@@ -353,6 +354,9 @@ export class Coop {
     this.setVisitor({ name, shirt });
     const r = await this.connect({ code, role: 'guest' });
     if (!r.ok) throw new Error(({ 'no trip': 'No trip with that code. Check it with your friend.', full: 'That trip is full (four at most).', unreachable: 'The relay can’t be reached.' })[r.why] || `Couldn’t join (${r.why}).`);
+    // the host's map is the trip's: on the other one this page comes back on theirs and goes straight in (season-map.js)
+    const h = (r.welcome.peers || []).find((p) => p.host), theirs = h ? (h.look && h.look.m ? 'small' : 'big') : MAP;
+    if (theirs !== MAP) { this.disconnect(); visitOn(theirs, code); return new Promise(() => {}); }
     await this.enterAsGuest(r.welcome);
     return true;
   }
@@ -426,7 +430,7 @@ export class Coop {
     return new Promise((res) => {
       let settled = false;
       const done = (r) => { if (!settled) { settled = true; res(r); } };
-      const relay = new Relay({ url: this.url, code, role, key, name: this.visitor.name, look: { s: this.visitor.shirt, k: this.visitor.seed }, on: (m, at) => {
+      const relay = new Relay({ url: this.url, code, role, key, name: this.visitor.name, look: { s: this.visitor.shirt, k: this.visitor.seed, m: MAP === 'small' ? 1 : 0 }, on: (m, at) => {
         if (m.t === 'welcome') {
           const back = settled || role === this.role; // (back after a drop, or Rejoin after a lost room: phase 3)
           relay.welcomed();
@@ -770,6 +774,8 @@ export class Coop {
     const t = this.title;
     if (t.state === 'game') t.open('title');
     this.openCard('join', { code: c });
+    // a visit on the host's map (this page was asked for by join above): straight in; if the trip is gone, back on their own map
+    if (visit && visit.code === c) this.join(c, {}).catch((e) => { console.warn('coop visit', e); location.reload(); });
     return true;
   }
 }

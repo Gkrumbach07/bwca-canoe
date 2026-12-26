@@ -1,3 +1,4 @@
+import { SMALL, sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32, hash2 } from './rng.js';
@@ -654,7 +655,7 @@ const STORE_CLEAR = 0.9, STORE_DRY = 0.2;
 // starts instead of the put-in (when the nearest shore to it is the wrong one); `dockLen`, the dock's length; `store`
 // [ao, b0], the store's site in the landing's frame (across, back: storeSite's), where the search's own will not do. Each
 // row says why.
-const LANDINGS = Object.fromEntries(Object.entries(LANDINGS_DATA.landings || {}).map(([k, v]) => [Number(k), v]));
+const LANDINGS = Object.fromEntries(Object.entries(LANDINGS_DATA.landings || {}).map(([k, v]) => [Number(k), SMALL ? { ...v, from: v.from && v.from.map(sx), store: null } : v])); // (the small map's yards lie differently: the search's own site there)
 
 // A dock out from the landing and, up the yard from it, the outfitter's store (buildStore) with its door to the
 // lake and the outfitter's name over it, a canoe rack beside it. The frame: from the landing up onto dry ground and

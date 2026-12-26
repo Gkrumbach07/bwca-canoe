@@ -18,6 +18,7 @@
 //   watchers.startRun(route, { seed, denny }) · stopRun() · list (the live run watchers) · nearest(x, z)
 //   watchers.update(dt, ctx)  ctx: { hours, abs, player, state(id), seen(id) → last, tied, legI, firstLight, windMph }
 //   watchers.feint() · watchers.callHome() — the night's scripted turns
+import { sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { POSTS, PT, TWO_SOUTH, THREE_ROUND, PORTAGE_ENDS } from './run-legs.js';
 import { hash32 } from './story.js';
@@ -27,10 +28,10 @@ export const WATCHER_POSTINGS = [
   // tier 2: leaked lakes 1–4 days after the leak, 9:00–17:00
   { id: 't2-leak', when: 'tier>=2', leaked: true, days: [1, 4], hours: [9, 17], chance: 1 },
   // tier 2: the belt (Bald Eagle, Gabbro) at 25 %
-  { id: 't2-belt-be', when: 'tier>=2', at: { x: -25200, z: 29000 }, lake: 'Bald Eagle', hours: [9, 17], chance: 0.25 },
-  { id: 't2-belt-gb', when: 'tier>=2', at: { x: -27400, z: 26300 }, lake: 'Gabbro', hours: [9, 17], chance: 0.25 },
+  { id: 't2-belt-be', when: 'tier>=2', at: { x: sx(-25200), z: sx(29000) }, lake: 'Bald Eagle', hours: [9, 17], chance: 0.25 },
+  { id: 't2-belt-gb', when: 'tier>=2', at: { x: sx(-27400), z: sx(26300) }, lake: 'Gabbro', hours: [9, 17], chance: 0.25 },
   // tier 4: the Pietro hill
-  { id: 't4-pietro', when: 'tier>=4', at: { x: -22300, z: 26200 }, lake: 'Pietro', hours: [8, 19], chance: 0.8 },
+  { id: 't4-pietro', when: 'tier>=4', at: { x: sx(-22300), z: sx(26200) }, lake: 'Pietro', hours: [8, 19], chance: 0.8 },
   // once gullSeen or the far end inked: the two ways into Gull (the P530 and P256 ends)
   { id: 'gull-p530', when: 'f:gull.seen | f:ink.farend', at: { x: PT.p530g[0] + 60, z: PT.p530g[1] + 40 }, lake: 'Gull', hours: [8, 20], chance: 0.7 },
   { id: 'gull-p256', when: 'f:gull.seen | f:ink.farend', at: { x: POSTS.narrows.x, z: POSTS.narrows.z }, lake: 'Gull', hours: [8, 20], chance: 0.7 },

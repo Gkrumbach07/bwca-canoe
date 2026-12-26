@@ -3,7 +3,7 @@
 // a tile's cells are simply 3.33 m instead of 10, and its stored decimetres are read as this many metres (QH, QS). What
 // is worked out in the stored numbers (a bed's depth by its distance off the shore) stays in them. Every position from a table
 // goes through sx (or scaleDeep) once, as it is read. A season is of one map for good: save.js says which before any of
-// this is read (`?map=small|big` for a look at either). The tile workers are told in their init (setScale).
+// this is read (season-map.js). The tile workers are told in their init (setScale).
 export let SMALL = false, HS = 1, VS = 1, QH = 0.1, QS = 0.1, KM = 1000, CELL_M2 = 100;
 export function setScale(small) { SMALL = !!small; HS = SMALL ? 1 / 3 : 1; VS = SMALL ? 0.6 : 1; QH = 0.1 * VS; QS = 0.1 * HS; KM = 1000 * HS; CELL_M2 = 100 * HS * HS; }
 export const sx = (v) => v * HS;
@@ -22,4 +22,3 @@ export function scaleDeep(o, skip = null) {
   for (const k in o) if (!(skip && skip.includes(k)) && o[k] && typeof o[k] === 'object') scaleDeep(o[k], skip);
   return o;
 }
-if (typeof location !== 'undefined' && typeof document !== 'undefined') setScale(/[?&]map=small\b/.test(location.search));

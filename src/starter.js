@@ -33,7 +33,10 @@
 import { save } from './save.js';
 import { absDay } from './trip.js';
 import { miles } from './units.js';
-import ROUTES from './starter-routes.json';
+import BIG_ROUTES from './starter-routes.json';
+import SMALL_ROUTES from './small/starter-routes.json';
+import { SMALL } from './scale.js'; // the small map
+const ROUTES = SMALL ? SMALL_ROUTES : BIG_ROUTES;
 
 const NS = 'starter';
 export const STARTER = {

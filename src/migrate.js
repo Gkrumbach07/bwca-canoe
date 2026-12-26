@@ -35,7 +35,7 @@ const SEASON_KEY = /^bwca-canoe[:-]/;
 const GLOBAL = new Set(['bwca-canoe:settings', 'bwca-canoe:tripMode', 'bwca-canoe-geo', 'bwca-canoe:fb5-rturn']); // save.js GLOBAL_KEYS
 const seasonKey = (k) => typeof k === 'string' && SEASON_KEY.test(k) && !GLOBAL.has(k);
 
-export const stampOf = (meta) => ({ version: meta ? meta.version : null, baked: (meta && meta.source && meta.source.baked) || null });
+export const stampOf = (meta) => ({ version: meta ? meta.version : null, baked: ((meta && meta.source && meta.source.baked) || '').replace('/small', '') || null }); // (the numbers are the release's on either map)
 const same = (a, b) => !!a && !!b && a.version === b.version && a.baked === b.baked;
 
 // every live release a season may come from, each with its table to the release this code ships with (the newest;

@@ -6,6 +6,7 @@
 //     then? [action], ring? target, lead?, label?, ringFact?, pri? ("Ask about…" shows three story topics, the newest
 //     part of the story first: the return 3, the keepers' own 3.4–3.8, the first rings 4–4.4, the doors 5) }
 // A ring target is { ep } (a landing), { lake: name } or { x, z, r }. Node only.
+import { sx } from '../scale.js'; // the small map
 const LG = ['20:7.3.lg.1', '20:7.3.lg.2', '20:7.3.lg.3', '20:7.3.lg.4', '20:7.3.lg.5', '20:7.3.lg.6'];
 const GEAR = ['20:5.2.8', '20:5.2.9', '20:5.2.10', '20:5.2.11', '20:5.2.12', '20:5.2.13'];
 // 20 §5.2 the return's opener, the keeper by manner as you come in (cast.returnHello), and Josie's after it at home
@@ -55,7 +56,7 @@ export const KEEPER_TOPICS = [
     ring: { ep: 33, place: 'ep33' }, label: 'Little Gabbro', lead: 'crews', ringFact: 'ring.lg' },
   { id: 'bewest', pri: 4.4, once: true, ask: '20:7.3.c2', when: 'f:ring.lg', say: '20:7.3.1',
     // wide enough to hold the crews' landing (−25825, 29925) without marking it (20 §7.3)
-    ring: { x: -25520, z: 29790, r: 650, place: 'baldeagle.west' }, label: 'Bald Eagle, west shore', lead: 'crews', ringFact: 'ring.bewest', then: ['walt:20:7.3.w1'] },
+    ring: { x: sx(-25520), z: sx(29790), r: sx(650), place: 'baldeagle.west' }, label: 'Bald Eagle, west shore', lead: 'crews', ringFact: 'ring.bewest', then: ['walt:20:7.3.w1'] },
   { id: 'farm', pri: 4, once: true, ask: '20:7.3.c3', when: '(f:tauno.said.t5 | f:door.crews.declined) & !ep:31 & !f:ring.farm', say: '20:7.3.2',
     ring: { ep: 31, place: 'farm31' }, label: 'Farm Lake', ringFact: 'ring.farm' },
   { id: 'oldman', pri: 3.8, once: true, ask: '20:7.3.c4', when: 'f:tauno.porch.done | f:tauno.porch.declined1', at: { 31: '20:7.3.3' }, say: '20:7.3.4' },

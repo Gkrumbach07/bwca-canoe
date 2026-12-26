@@ -14,6 +14,7 @@
 //   CARRY       the loaded carry's numbers (the squad's 49 minutes; minigames/timed-carry.js)
 //   PLACES_S    the rings' places (leads-act1.js PLACES gets them in its s: block)
 
+import { sx } from '../scale.js'; // the small map
 export const OLLIE = {
   days: 'tue|thu',              // his walk evenings (dow)
   parks: 18 + 50 / 60,          // h: in the lot at the road end
@@ -156,13 +157,13 @@ export const KEEPER_S = [
     at: { 25: ['S8.rumour.2', 'S8.conv.30'], 31: ['S8.conv.31'] } },
   // 60 S1 "How it starts": Leon at Moose River North 16, handing the Stuart over (the ring if it isn't on your sheet)
   { id: 's1.stuart', pri: 4, once: true, label: 'The Stuart Portage?', when: 'ep:16 & month:6-9',
-    say: ['S1.leon'], ring: { x: -57740, z: -1500, r: 1500, place: 's1.stuart', label: 'the Stuart Portage' } },
+    say: ['S1.leon'], ring: { x: sx(-57740), z: sx(-1500), r: sx(1500), place: 's1.stuart', label: 'the Stuart Portage' } },
 ];
 
 // --- the rings' places (leads-act1.js PLACES, its s: block) -------------------------------------------------------------
 export const PLACES_S = {
-  's1.stuart': { layer: 's1.stuart', x: -57740, z: -1500, r: 1500, label: 'the Stuart Portage' },
+  's1.stuart': { layer: 's1.stuart', x: sx(-57740), z: sx(-1500), r: sx(1500), label: 'the Stuart Portage' },
   's1.sheila': { store: 25, r: 400, label: 'Moose Lake' },
-  's8.creek': { layer: 's8.creek', x: -6150, z: 19985, r: 300, label: 'a creek' },
-  's8.farshore': { x: -6000, z: 20050, r: 900, label: 'the far shore' },
+  's8.creek': { layer: 's8.creek', x: sx(-6150), z: sx(19985), r: sx(300), label: 'a creek' },
+  's8.farshore': { x: sx(-6000), z: sx(20050), r: sx(900), label: 'the far shore' },
 };

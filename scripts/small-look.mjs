@@ -43,7 +43,7 @@ const frames = () => P.evaluate(() => new Promise((r) => { const t = []; let p =
 const calm = () => P.evaluate(() => { const g = window.__game; g.outfitter.arrival = null; if (g.outfitter.open) g.outfitter.hide(); });
 let code = 0;
 try {
-  await P.goto(`${APP}/?map=${MAP}&story=0`);
+  await P.goto(`${APP}/?map=${MAP}`);
   await until(() => window.__game && window.__game.title && typeof window.__game.step === 'function', null, 240000);
   log('loaded', await P.evaluate(() => { const w = window.__game.world; return { cell: w.cell, x: [w.minX, w.maxX], sites: w.campsites.length, baked: w.meta.source.baked }; }));
   await shot('0-title');

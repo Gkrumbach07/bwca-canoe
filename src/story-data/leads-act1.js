@@ -19,39 +19,40 @@
 //   LINES  id → { text, doc }         Walt-page lines the docs give in prose but the extract has no anchor for yet
 //          (20 §7.1 Leads, §12.3 U5 Gives): the words are the doc's, copied; the K2 anchor pass replaces them
 
+import { sx } from '../scale.js'; // the small map
 export const LAKES = {
-  lakeone: { name: 'Lake One', x: -19840, z: 18418 },
-  kek: { name: 'Kekekabic Lake', x: 2124, z: 2722 },
-  littlesag: { name: 'Little Saganaga Lake', x: 15919, z: 6185 },
-  fourtown: { name: 'Fourtown Lake', x: -43257, z: 1058 },
-  baldeagle: { name: 'Bald Eagle Lake', x: -25071, z: 29412 },
-  gabbro: { name: 'Gabbro Lake', x: -27857, z: 26210 },
-  gull: { name: 'Gull Lake', x: -21414, z: 27033 },
-  basswood: { name: 'Basswood Lake', x: -27410, z: 1664 }, // e: S7 (Mummo's, Inlet Bay)
-  alice: { name: 'Alice Lake', x: -116, z: 16442 }, // e: S9 (Coffee Lake)
+  lakeone: { name: 'Lake One', x: sx(-19840), z: sx(18418) },
+  kek: { name: 'Kekekabic Lake', x: sx(2124), z: sx(2722) },
+  littlesag: { name: 'Little Saganaga Lake', x: sx(15919), z: sx(6185) },
+  fourtown: { name: 'Fourtown Lake', x: sx(-43257), z: sx(1058) },
+  baldeagle: { name: 'Bald Eagle Lake', x: sx(-25071), z: sx(29412) },
+  gabbro: { name: 'Gabbro Lake', x: sx(-27857), z: sx(26210) },
+  gull: { name: 'Gull Lake', x: sx(-21414), z: sx(27033) },
+  basswood: { name: 'Basswood Lake', x: sx(-27410), z: sx(1664) }, // e: S7 (Mummo's, Inlet Bay)
+  alice: { name: 'Alice Lake', x: sx(-116), z: sx(16442) }, // e: S9 (Coffee Lake)
 };
 
 export const PLACES = {
   ep33: { ep: 33, r: 260, label: 'Little Gabbro' },
   // wide enough to hold the crews' landing (−25825, 29925) without marking it (20 §7.3): ~500 m from the centre
-  'baldeagle.west': { x: -25450, z: 29600, r: 850, label: 'Bald Eagle, west shore' },
+  'baldeagle.west': { x: sx(-25450), z: sx(29600), r: sx(850), label: 'Bald Eagle, west shore' },
   farm31: { store: 31, r: 260, label: 'Farm' },
   moose25: { store: 25, r: 260, label: 'Moose Lake' },
   sawbill38: { store: 38, r: 260, label: 'Sawbill' },
   lv12: { store: 12, r: 260, label: 'Little Vermilion' },
-  'crews.landing': { layer: 'crews.landing', x: -25825, z: 29925, r: 120, label: 'the crews\' landing' },
+  'crews.landing': { layer: 'crews.landing', x: sx(-25825), z: sx(29925), r: 120, label: 'the crews\' landing' },
   // a nickname's lake, rung by a keeper who knows the common name (20 §5.2)
   'lake.lakeone': { lake: 'lakeone', r: 900, label: 'Lake One' },
   'lake.kek': { lake: 'kek', r: 1400, label: 'Kekekabic' },
   'lake.littlesag': { lake: 'littlesag', r: 1300, label: 'Little Saganaga' },
   'lake.fourtown': { lake: 'fourtown', r: 1200, label: 'Fourtown' },
-  's7.inletbay': { layer: 's7.mummos', x: -17483, z: 3724, r: 450, label: 'Inlet Bay' }, // e: Rose's ring (60 S7 "Where are the lilacs?")
+  's7.inletbay': { layer: 's7.mummos', x: sx(-17483), z: sx(3724), r: sx(450), label: 'Inlet Bay' }, // e: Rose's ring (60 S7 "Where are the lilacs?")
   // s: S1 and S8's rings (campaign stream S, Round 4; sides-s.js PLACES_S): the Stuart Portage (Leon), Moose Lake for
   // Sheila (Ollie), Emil's creek (Hap, Vern), Insula's far shore (Tom's files)
-  's1.stuart': { layer: 's1.stuart', x: -57740, z: -1500, r: 1500, label: 'the Stuart Portage' }, // s:
+  's1.stuart': { layer: 's1.stuart', x: sx(-57740), z: sx(-1500), r: sx(1500), label: 'the Stuart Portage' }, // s:
   's1.sheila': { store: 25, r: 400, label: 'Moose Lake' }, // s:
-  's8.creek': { layer: 's8.creek', x: -6150, z: 19985, r: 300, label: 'a creek' }, // s:
-  's8.farshore': { x: -6000, z: 20050, r: 900, label: 'the far shore' }, // s:
+  's8.creek': { layer: 's8.creek', x: sx(-6150), z: sx(19985), r: sx(300), label: 'a creek' }, // s:
+  's8.farshore': { x: sx(-6000), z: sx(20050), r: sx(900), label: 'the far shore' }, // s:
 };
 
 // (the join: every lead's Walt line is now the docs' own words by id: 20:11.2.w1, 20:7.1.lead.tauno, and T's U5 lines

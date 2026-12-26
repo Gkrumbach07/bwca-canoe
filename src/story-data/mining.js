@@ -24,6 +24,7 @@
 //   westpads.seen (L1C) · kettle.visited · kettle.lid · pietro.dig.seen · pietro.wronghill (L2C) (story-places.json and
 //   rules-mining.js write those)
 // the condition names the scenes read from their own context (cast.js args) or the world (kettle.js sensors)
+import { sx } from '../scale.js'; // the small map
 export const A2_SENSORS = { rained: 'flag', kettlerun: 'flag', tashaHere: 'flag', bigNew: 'flag', belt: 'flag', kettlenotice: 'flag', kettleday: 'flag' }; // (join c2: + feed-weather.js's two the arc's flyer reads)
 
 // --- the Kettle day ---------------------------------------------------------------------------------------------------
@@ -34,7 +35,7 @@ export const STATIONS = [
   { id: 'pond', ask: '30:4.3.c3', prop: 'kettle.pond' },
 ];
 export const KETTLE = {
-  at: { x: -26950, z: 30600 },     // the provisional pad (owner call 11; 90 §13 check 1, scripts/c2-mining-unit.mjs reports it)
+  at: { x: sx(-26950), z: sx(30600) },     // the provisional pad (owner call 11; 90 §13 check 1, scripts/c2-mining-unit.mjs reports it)
   secchi: 0.8,                     // m: the pond's clarity ("milky and orange-brown at under a metre", 30 §4.3)
   pay: 35,                         // $: "Field help, Kettle creek" at the trip's end (owner call 10: Tasha's pay:)
   notice: { from: 18, days: 5 },   // the notice: up from 18:00 of a forecast rain's first day, until 5 days after it
@@ -319,9 +320,9 @@ export const WORDS = { stamp: 'item.leolid.stamp', fieldHelp: '30:4.3.pay.1', ga
 // label is the place's own name (a writers' leftover, as Round 1's easy nicknames); the keeper answers with the ring
 export const KEEPER = [
   { id: 'a2.crewscountry', pri: 5.5, once: true, label: 'The old crews\' country?', when: 'f:tauno.drilled & ep:31',
-    ring: { x: -26600, z: 28400, r: 2600, place: 'crewscountry', label: 'the old crews\' country' } },
+    ring: { x: sx(-26600), z: sx(28400), r: sx(2600), place: 'crewscountry', label: 'the old crews\' country' } },
   { id: 'a2.grade', pri: 5.5, once: true, label: 'The old grade?', when: 'f:tauno.said.pads & ep:31 & !f:len.westpads.rings',
-    ring: { x: -25960, z: 30060, r: 220, place: 'grade', label: 'the old grade' } },
+    ring: { x: sx(-25960), z: sx(30060), r: 220, place: 'grade', label: 'the old grade' } },
   { id: 'a2.westpads', pri: 5.5, once: true, label: 'The west pads?', when: 'f:tauno.said.pads & ep:31 & !f:len.westpads.rings',
-    ring: { x: -26300, z: 30260, r: 520, place: 'westpads', label: 'the west pads' } },
+    ring: { x: sx(-26300), z: sx(30260), r: sx(520), place: 'westpads', label: 'the west pads' } },
 ];

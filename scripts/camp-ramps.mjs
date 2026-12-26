@@ -23,19 +23,21 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { small, outOf, onMap } from './on-map.mjs'; // the small map
 
 const SHELF = 1.2, TURN = 0.9, FLAT = 0.06;
 const SHOULDER = (cut) => Math.min(9, 1.5 + 2.2 * Math.abs(cut));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.resolve(arg('--data', path.join(root, 'public/data'))) + '/';
-const tableFile = path.resolve(arg('--table', path.join(root, 'src/camp-access.json')));
+const tableFile = path.resolve(arg('--table', outOf(root, 'camp-access.json')));
 const checkOnly = process.argv.includes('--check');
 const onlyKey = arg('--key', null), sweepOut = arg('--sweep', null);
 
 const vite = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
 let gridMod, terrain, detailBuild, ramps, rngMod;
 try {
+  if (small) (await vite.ssrLoadModule('/src/scale.js')).setScale(true); // (before any module works out a position)
   gridMod = await vite.ssrLoadModule('/src/grid.js');
   terrain = await vite.ssrLoadModule('/src/terrain-build.js');
   detailBuild = await vite.ssrLoadModule('/src/detail-build.js');
@@ -47,6 +49,7 @@ const G = ramps.RAMP.grade;
 
 // the release's ground, as scripts/camp-access.mjs reads it
 const index = JSON.parse(fs.readFileSync(dataDir + 'index.json', 'utf8'));
+await onMap(vite, index, root);
 const g = index.grid;
 const desc = { cell: g.cell, originX: g.originX, originZ: g.originZ, tile: g.tile, halo: g.halo, fields: index.version >= 4 ? index.fields : undefined };
 const levelById = new Float32Array(index.lakes.length + 1);
@@ -78,7 +81,7 @@ const world = new WorldGrid();
 let cache = new Map();
 const H10 = (x, z) => terrain.meshHeightAt(world, x, z, cache);
 let detailIndex = null;
-try { detailIndex = JSON.parse(fs.readFileSync(dataDir + 'detail/index.json', 'utf8')); } catch { /* 10 m only */ }
+if (!small) try { detailIndex = JSON.parse(fs.readFileSync(dataDir + 'detail/index.json', 'utf8')); } catch { /* 10 m only */ }
 // the 2 m ground in BLK-square blocks of a chunk, each worked out by chunkGround on its own (it is per sample), so a site
 // costs a block or two, not a whole 640 m chunk; a block starts on an even sample, so its squares split as the chunk's do
 const BLK = 64;
@@ -117,6 +120,9 @@ const H = (x, z) => { const L = chunk2(x, z); if (L) { const y = detailBuild.lat
 const reset = () => { cache = new Map(); blocks = new Map(); };
 
 const T = JSON.parse(fs.readFileSync(tableFile, 'utf8'));
+// a site's rounded place by its key: the key itself, or on the small map where that is there
+const PLACE = small ? new Map(index.campsites.map((c) => [c.key, [Math.round(c.x), Math.round(c.z)]])) : null;
+const placeOf = (k) => (PLACE ? PLACE.get(k) : k.split(':').map(Number));
 if (T.for !== (index.source && index.source.baked)) { console.error('table is for', T.for, 'not this release', index.source && index.source.baked); await vite.close(); process.exit(1); }
 const unpack = (rx, rz, a) => { const out = []; for (let i = 0; i + 1 < a.length; i += 2) out.push([rx + a[i] / 10, rz + a[i + 1] / 10]); return out; };
 const pack = (rx, rz, pts) => pts.flatMap(([x, z]) => [Math.round((x - rx) * 10), Math.round((z - rz) * 10)]);
@@ -236,8 +242,8 @@ function simplifyRamp(S, p, w, keepIdx) {
 // the camp's bench as props.js buildCampsite puts it (2.6 m from the ring at the site's own bearing, 1.44 m long): no leg
 // through it, and none through the ring's ground but the last few metres in (the walker goes round the bench and the seats)
 function clearOfCamp(key, pts) {
-  const [rx, rz] = key.split(':').map(Number), F = pts[pts.length - 1];
-  const a = rngMod.hash2(rx, rz, 5) * 6.28, bx = F[0] + Math.cos(a) * 2.6, bz = F[1] + Math.sin(a) * 2.6, ax = -Math.sin(a), az = Math.cos(a);
+  const [rx, rz] = placeOf(key), F = pts[pts.length - 1];
+  const a = rngMod.hash2(...key.split(":").map(Number), 5) * 6.28, bx = F[0] + Math.cos(a) * 2.6, bz = F[1] + Math.sin(a) * 2.6, ax = -Math.sin(a), az = Math.cos(a);
   const S = samples(pts), end = S[S.length - 1].s;
   for (const q of S) {
     const t = Math.max(-0.72, Math.min(0.72, (q.x - bx) * ax + (q.z - bz) * az));
@@ -302,7 +308,7 @@ function drawnWith(pts, R, skip = null) {
 // one draws no steeper than DRAWN, else the one that draws gentlest.
 const DRAWN = 22;
 function plan(key, e) {
-  const [rx, rz] = key.split(':').map(Number);
+  const [rx, rz] = placeOf(key);
   const way = unpack(rx, rz, e.l0 || e.l), P = [...way].reverse(); // from the water up
   const W0 = P[0], d = world.deeperDir(W0[0], W0[1]);
   const lv = world.levelAt(W0[0] + d.x * 4, W0[1] + d.z * 4, 3);
@@ -357,11 +363,11 @@ function wayGrade(pts) {
 }
 
 // (in the 2 m chunks' order, so each chunk's ground is worked out once a pass)
-const chunkOrder = (k) => { const [x, z] = k.split(':').map(Number); return Math.floor((z - g.originZ) / 640) * 1e6 + Math.floor((x - g.originX) / 640); };
+const chunkOrder = (k) => { const [x, z] = placeOf(k); return Math.floor((z - g.originZ) / 640) * 1e6 + Math.floor((x - g.originX) / 640); };
 const keys = Object.keys(T.sites).filter((k) => T.sites[k].l && (!onlyKey || k === onlyKey)).sort((a, b) => chunkOrder(a) - chunkOrder(b));
 const before = new Map();
 const t0 = Date.now();
-if (sweepOut) for (const k of keys) { const [rx, rz] = k.split(':').map(Number); before.set(k, wayGrade([...unpack(rx, rz, T.sites[k].l0 || T.sites[k].l)].reverse())); }
+if (sweepOut) for (const k of keys) { const [rx, rz] = placeOf(k); before.set(k, wayGrade([...unpack(rx, rz, T.sites[k].l0 || T.sites[k].l)].reverse())); }
 if (sweepOut) console.log('before sweep', ((Date.now() - t0) / 1000).toFixed(0), 's');
 // ---- Round ramps 2 (2026-11-02, the owner on round 1: "so i dont like how it cuts the terrain like this. these sites have
 // some way to get to them, many times the entrance to the site is further down, i wonder if there is another way to make the
@@ -530,7 +536,7 @@ for (const k of keys) {
   delete e.r; delete e.rb; delete e.sw; delete e.k; delete e.nat; delete e.fb;
   if (e.l0) { e.l = e.l0; delete e.l0; }
   if (++i % 100 === 0) console.log(`  ${i}/${keys.length} ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  const [rx, rz] = k.split(':').map(Number);
+  const [rx, rz] = placeOf(k);
   const way = unpack(rx, rz, e.l), ring = way[0], P0 = [...way].reverse();
   const d0 = world.deeperDir(P0[0][0], P0[0][1]), lv0 = world.levelAt(P0[0][0] + d0.x * 4, P0[0][1] + d0.z * 4, 3);
   // the candidates, each shaped lightly and judged on the ground as it will be drawn (its rock steps' stretches left out):
@@ -547,7 +553,7 @@ for (const k of keys) {
   judge(P0, lv0, 'kept');
   if (cands[0].off > 22) {
     // (round the camp's bench and its seats, as props.js puts them: 2.6 m from the ring at the site's own bearing)
-    const ba = rngMod.hash2(rx, rz, 5) * 6.28, bx = ring[0] + Math.cos(ba) * 2.6, bz = ring[1] + Math.sin(ba) * 2.6, bax = -Math.sin(ba), baz = Math.cos(ba);
+    const ba = rngMod.hash2(...k.split(":").map(Number), 5) * 6.28, bx = ring[0] + Math.cos(ba) * 2.6, bz = ring[1] + Math.sin(ba) * 2.6, bax = -Math.sin(ba), baz = Math.cos(ba);
     const blocked = (x, z) => { const t = Math.max(-0.72, Math.min(0.72, (x - bx) * bax + (z - bz) * baz)); return Math.hypot(x - bx - bax * t, z - bz - baz * t) < 1.6; };
     const W = walkFrom(ring[0], ring[1], { target: landingOf, blocked });
     if (onlyKey) console.log('walk', W ? { cost: W.cost, n: W.pts.length, end: W.end && { bank: W.end.bank, step: W.end.step, pen: W.end.pen } } : null);
@@ -613,7 +619,7 @@ if (sweepOut) {
   for (const k of keys) {
     const e = T.sites[k];
     if (!e.r) continue;
-    const [rx, rz] = k.split(':').map(Number), pts = [];
+    const [rx, rz] = placeOf(k), pts = [];
     for (let j = 0; j + 3 < e.r.length; j += 4) pts.push([rx + e.r[j] / 10, rz + e.r[j + 1] / 10, e.rb + e.r[j + 2] / 100, e.r[j + 3] / 10]);
     for (let j = 1; j < pts.length; j++) segs.push(...pts[j - 1], ...pts[j]);
   }
@@ -627,7 +633,7 @@ if (sweepOut) {
   reset();
   const rows = [];
   for (const k of keys) {
-    const e = T.sites[k], [rx, rz] = k.split(':').map(Number);
+    const e = T.sites[k], [rx, rz] = placeOf(k);
     const P = [...unpack(rx, rz, e.l)].reverse();
     rows.push({ key: k, before: +before.get(k).toFixed(1), after: +wayGrade(P).toFixed(1), off: +wayGradeOff(P, stepRanges.get(k) || []).toFixed(1), len: +wayLen(P).toFixed(1), nat: !!e.nat, fb: !!e.fb, steps: e.k ? e.k.length / 3 : 0, ramp: !!e.r, lidar: lidar(P[0][0], P[0][1]) });
     if (onlyKey) console.log(samples(P).map((q) => `${q.s.toFixed(1)}:${world.shoreAt(q.x, q.z).toFixed(1)}:${H(q.x, q.z).toFixed(2)}:${ramps.rampAt(q.x, q.z, -999).toFixed(2)}`).join(' '));

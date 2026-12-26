@@ -10,15 +10,16 @@
 //   PORTAGE_ENDS  every carry end on the designed routes: a checkpoint when reached in a good state (§8.5)
 //   POSTS     named spots the watchers sit on (watchers.js): the bay mouth, the narrows, the 214's Rock Island end …
 
+import { sx } from './scale.js'; // the small map
 export const PT = {
-  dam: [-19835, 26740], bayMouth: [-20420, 26880], camp: [-19385, 27355], pit: [-18885, 27725],
-  p530g: [-22741, 27131], p530p: [-22708, 26891], p27p: [-22212, 25436], p27c: [-22195, 25118],
-  p24c: [-22270, 24726], p24w: [-21984, 24210], p26w: [-21182, 23400], p26r: [-20505, 22631],
-  p233: [-19711, 21224], lakeOne: [-19407, 19614], ep30: [-19615, 16805], c1584: [-18802, 17562],
+  dam: [sx(-19835), sx(26740)], bayMouth: [sx(-20420), sx(26880)], camp: [sx(-19385), sx(27355)], pit: [sx(-18885), sx(27725)],
+  p530g: [sx(-22741), sx(27131)], p530p: [sx(-22708), sx(26891)], p27p: [sx(-22212), sx(25436)], p27c: [sx(-22195), sx(25118)],
+  p24c: [sx(-22270), sx(24726)], p24w: [sx(-21984), sx(24210)], p26w: [sx(-21182), sx(23400)], p26r: [sx(-20505), sx(22631)],
+  p233: [sx(-19711), sx(21224)], lakeOne: [sx(-19407), sx(19614)], ep30: [sx(-19615), sx(16805)], c1584: [sx(-18802), sx(17562)],
   // the west: the P256 narrows at Gull's west end (the doc names it, gives no point: the fork's far side, 1.4 km on),
   // Bald Eagle's crews' landing, Turtle (round by P497/P25 to Clearwater's west end)
-  narrows: [-24180, 27420], crews: [-25825, 29925], turtle: [-23050, 23620], p25w: [-22410, 23880],
-  paddle: [-22705, 26855], drybag: [-22275, 24755], grumman: [-20495, 22645],
+  narrows: [sx(-24180), sx(27420)], crews: [sx(-25825), sx(29925)], turtle: [sx(-23050), sx(23620)], p25w: [sx(-22410), sx(23880)],
+  paddle: [sx(-22705), sx(26855)], drybag: [sx(-22275), sx(24755)], grumman: [sx(-20495), sx(22645)],
 };
 
 export const STASHES = [
@@ -47,7 +48,7 @@ export const ROUTES = {
     L('bay', 'dam', 'bayMouth', { who: ['one'], cps: ['pit'] }),
     L('gull', 'bayMouth', 'narrows', { who: ['one', 'three'], cps: ['narrows'] }),
     L('baldeagle', 'narrows', 'crews', { carry: 'P256/P255', rods: 255, who: ['one'], cps: ['crews'] }),
-    L('gabbro', 'crews', [-27800, 27200], { carry: 'P693', rods: 6, who: ['base'], cps: [], last: true }),
+    L('gabbro', 'crews', [sx(-27800), sx(27200)], { carry: 'P693', rods: 6, who: ['base'], cps: [], last: true }),
   ] },
   any: { id: 'any', ep: null, nights: 1, legs: [L('bay', 'dam', 'bayMouth', { who: ['one'], cps: ['pit'] }), L('out', 'bayMouth', 'bayMouth', { who: ['one', 'base'], cps: [], last: true, open: true })] },
 };
@@ -92,6 +93,6 @@ export const POSTS = {
   p24w: { x: PT.p24w[0] + 50, z: PT.p24w[1] - 30 }, p25w: { x: PT.p25w[0], z: PT.p25w[1] },
 };
 // Two's way south up the chain and back (Lake One landing → P235 → Lake Two → P233 → Rock Island → the 214's end)
-export const TWO_SOUTH = [PT.ep30, [-19520, 18200], PT.lakeOne, [-19560, 20400], PT.p233, [-20100, 21900], [POSTS.p26r.x, POSTS.p26r.z]];
+export const TWO_SOUTH = [PT.ep30, [sx(-19520), sx(18200)], PT.lakeOne, [sx(-19560), sx(20400)], PT.p233, [sx(-20100), sx(21900)], [POSTS.p26r.x, POSTS.p26r.z]];
 // Three round by Turtle onto Clearwater
-export const THREE_ROUND = [[POSTS.narrows.x, POSTS.narrows.z], [-23600, 25600], PT.turtle, PT.p25w, [POSTS.p24w.x, POSTS.p24w.z]];
+export const THREE_ROUND = [[POSTS.narrows.x, POSTS.narrows.z], [sx(-23600), sx(25600)], PT.turtle, PT.p25w, [POSTS.p24w.x, POSTS.p24w.z]];

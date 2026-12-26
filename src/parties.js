@@ -57,7 +57,7 @@
 // point. Pure functions of the schedule, the season and the forecast, like the rest; nothing saved.
 //   parties.leaving(ep, T) → [party]   parties.storyOf(party, T) → { stays, lakes, tonight, catch, seen, windbound, taken,
 //     ahead, home }   parties.catchOf(party, T) → [{ sp, n, bestCm }]   parties.stayLake(stay) → lake id (0: none)
-import { HS, KM, SMALL, sx } from './scale.js'; // the small map
+import { HS, KM, SMALL, sx, stampFor } from './scale.js'; // the small map
 import { mulberry32 } from './rng.js';
 import { seasonAt } from './season.js';
 import { abundanceOf } from './outfitters.js'; // gl-e: a lake's fish as the keepers read them (read only)
@@ -182,19 +182,19 @@ export const FIXED_PARTIES = [
   // Tom Becker's ranger crew (60 S8, bible 4.9; 70 §7.2): Lake One Monday to Wednesday, Insula Thursday to Saturday,
   // June to September; Tom is drawn by feed-sides.js (a FieldPerson at the landing), so the camp draws his partner
   { id: 'tom', kind: 'ranger', size: 1, members: [{ female: true, age: 'adult' }], canoes: 1, months: [6, 9],
-    sites: [[-19905, 18875], [-5511, 19236]], rota: [[1, 2, 3], [4, 5, 6]], land: 15, leave: 8.5, story: true, src: 's' },
+    sites: [[sx(-19905), sx(18875)], [sx(-5511), sx(19236)]], rota: [[1, 2, 3], [4, 5, 6]], land: 15, leave: 8.5, story: true, src: 's' },
   // the Ostby brothers, Vern and Lloyd of Grand Rapids, on Insula every August since 1968, by the lunch rock (60 S8);
   // Vern is drawn by feed-sides.js (their talk), the camp draws Lloyd
   { id: 'ostbys', kind: 'pair', size: 1, members: [{ female: false, age: 'old' }], canoes: 1, date: '08-03..08-09',
-    sites: [[-5951, 18815]], land: 13, leave: 10, story: true, src: 's' },
+    sites: [[sx(-5951), sx(18815)]], land: 13, leave: 10, story: true, src: 's' },
   // s: end
   // b5: begin (Round 5, the boys: 32 §5.9.1, §11 "People and schedules"). Bob, Frank and Denny, every year from 2026: in
   // at Sawbill EP 38 on 8 August and camped on Kelso (site 3, the site before the 473 on their route: the builders' pick),
   // C1210 on Little Sag from the 9th (by 16:00) to the 14th, out at the Sawbill landing on the 15th by 14:00. Two canoes
   // (an old aluminium with a scorched thwart, and a Kevlar). At C1210 the three are drawn by boys-cast.js (FieldPersons at
   // the camp, the canoe on the bet: it hides the camp's own figures there); on Kelso the camp draws them
-  { id: 'boys.in', kind: 'boys', size: 3, members: [{ female: false, age: 'old' }, { female: false, age: 'old' }, { female: false, age: 'old' }], canoes: 2, date: '08-08..08-08', sites: [[23289, 19716]], land: 16, leave: 8, story: true, src: 'b5' },
-  { id: 'boys', kind: 'boys', size: 3, members: [{ female: false, age: 'old' }, { female: false, age: 'old' }, { female: false, age: 'old' }], canoes: 2, date: '08-09..08-14', sites: [[15082, 6845]], land: 16, leave: 9, story: true, src: 'b5' },
+  { id: 'boys.in', kind: 'boys', size: 3, members: [{ female: false, age: 'old' }, { female: false, age: 'old' }, { female: false, age: 'old' }], canoes: 2, date: '08-08..08-08', sites: [[sx(23289), sx(19716)]], land: 16, leave: 8, story: true, src: 'b5' },
+  { id: 'boys', kind: 'boys', size: 3, members: [{ female: false, age: 'old' }, { female: false, age: 'old' }, { female: false, age: 'old' }], canoes: 2, date: '08-09..08-14', sites: [[sx(15082), sx(6845)]], land: 16, leave: 9, story: true, src: 'b5' },
   // b5: end
 ];
 const mdOf = (T) => { const d = new Date(T * 86400000); return { m: d.getUTCMonth() + 1, md: (d.getUTCMonth() + 1) * 100 + d.getUTCDate(), dow: d.getUTCDay() }; };
@@ -251,7 +251,7 @@ export class Parties {
     const w = this.world, lakes = w.lakes;
     this.basinOfLake = (id) => { const l = id > 0 ? lakes[id - 1] : null; return l ? l.basin : -1; };
     // which lake each site is on: the release's table (scripts/site-lakes.mjs), else the nearest lake by its size
-    const table = SITE_LAKES && SITE_LAKES.for === (w.meta && w.meta.source && w.meta.source.baked) && SITE_LAKES.n === w.campsites.length ? SITE_LAKES.lakes : null;
+    const table = SITE_LAKES && stampFor(SITE_LAKES.for) === (w.meta && w.meta.source && w.meta.source.baked) && SITE_LAKES.n === w.campsites.length ? SITE_LAKES.lakes : null;
     // d2 bake: a v4 index carries each site's lake itself (bake.mjs, as site-lakes.mjs made the table for data-v3)
     const own = w.campsites.length && w.campsites.every((c) => Number.isInteger(c.lake)) ? w.campsites.map((c) => c.lake) : null;
     this.siteLake = own ? Int32Array.from(own) : table ? Int32Array.from(table) : this.guessLakes();

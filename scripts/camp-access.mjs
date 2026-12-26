@@ -27,6 +27,7 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { small, outOf, onMap } from './on-map.mjs'; // the small map
 
 export const ACCESS = { grade: Math.tan((33 * Math.PI) / 180), wall: Math.tan((40 * Math.PI) / 180), reach: 90, cell: 1 };
 export const FIRE_DRY = 2; // (props.js CAMP_FIRE_DRY)
@@ -35,7 +36,7 @@ export const LATRINE = { len: [45, 75], want: 55, back: 25, flat: 0.32 };
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.resolve(arg('--data', path.join(root, 'public/data'))) + '/';
-const outFile = path.resolve(arg('--out', path.join(root, 'src/camp-access.json')));
+const outFile = path.resolve(arg('--out', outOf(root, 'camp-access.json')));
 const only = arg('--only', null) ? +arg('--only') : null;
 const checkOnly = process.argv.includes('--check');
 const onlyKey = arg('--key', null), debug = !!onlyKey;
@@ -43,6 +44,7 @@ const onlyKey = arg('--key', null), debug = !!onlyKey;
 const vite = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
 let gridMod, terrain, detailBuild;
 try {
+  if (small) (await vite.ssrLoadModule('/src/scale.js')).setScale(true); // (before any module works out a position)
   gridMod = await vite.ssrLoadModule('/src/grid.js');
   terrain = await vite.ssrLoadModule('/src/terrain-build.js');
   detailBuild = await vite.ssrLoadModule('/src/detail-build.js');
@@ -50,6 +52,7 @@ try {
 const { TileGrid, GridQueries } = gridMod;
 
 const index = JSON.parse(fs.readFileSync(dataDir + 'index.json', 'utf8'));
+await onMap(vite, index, root);
 const g = index.grid;
 const desc = { cell: g.cell, originX: g.originX, originZ: g.originZ, tile: g.tile, halo: g.halo, fields: index.version >= 4 ? index.fields : undefined };
 const levelById = new Float32Array(index.lakes.length + 1);
@@ -80,7 +83,7 @@ const world = new WorldGrid();
 const cache = new Map();
 const H10 = (x, z) => terrain.meshHeightAt(world, x, z, cache);
 let detailIndex = null;
-try { detailIndex = JSON.parse(fs.readFileSync(dataDir + 'detail/index.json', 'utf8')); } catch { /* 10 m only */ }
+if (!small) try { detailIndex = JSON.parse(fs.readFileSync(dataDir + 'detail/index.json', 'utf8')); } catch { /* 10 m only */ }
 const chunks2 = new Map();
 function chunk2(x, z) {
   if (!detailIndex) return null;
@@ -103,9 +106,9 @@ const H = (x, z) => { const L = chunk2(x, z); if (L) { const y = detailBuild.lat
 // the campsites as the game has them (world.js: the release's, then world-fixes.json's appended)
 let fixes = null;
 try { fixes = JSON.parse(fs.readFileSync(path.join(root, 'src/world-fixes.json'), 'utf8')); } catch { /* none */ }
-const sites = index.campsites.map((c) => ({ x: c.x, z: c.z, shore: c.shore }));
+const sites = index.campsites.map((c) => ({ x: c.x, z: c.z, shore: c.shore, key: c.key }));
 if (fixes && fixes.for === (index.source && index.source.baked)) for (const c of fixes.campsites || []) if (Number.isFinite(c.x)) sites.push({ x: c.x, z: c.z, shore: c.shore ?? 10 });
-const keyOf = (c) => `${Math.round(c.x)}:${Math.round(c.z)}`;
+const keyOf = (c) => c.key || `${Math.round(c.x)}:${Math.round(c.z)}`;
 const TM = g.tile * g.cell, tileOf = (x, z) => `${Math.floor((x - g.originX) / TM)},${Math.floor((z - g.originZ) / TM)}`;
 // the portages' lines and the other sites' rings near a point, for the latrine (never on a trail, nor by another site)
 const BIN = 200, pBins = new Map(), sBins = new Map();

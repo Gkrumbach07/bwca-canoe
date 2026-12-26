@@ -187,6 +187,8 @@ export const kv = {
   },
   flush() { return flushNow(); },
   freeze(test) { frozen = test; },
+  // these keys as if there were none, for this page only (a visit on the other map, season-map.js): nothing leaves the store
+  hide(test) { if (backend === 'idb') for (const k of [...mem.keys()]) if (test(k)) mem.delete(k); },
   frozenTest() { return frozen; }, // r: the checkpoint's restore keeps a stale tab's freeze (story-cp)
   onTab(fn) { tabFns.push(fn); },
   tell(msg) { try { if (channel) channel.postMessage({ ...msg, tab: TAB }); } catch { /* none */ } },

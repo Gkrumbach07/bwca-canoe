@@ -111,8 +111,8 @@ export class World extends GridQueries {
     const [fixes, facts, access, fires, epFixes, , roads] = await Promise.all([
       index.source && index.source.baked === FIXES_FOR ? import('./world-fixes.json').then((m) => m.default, () => null) : null,
       (index.version >= 4 ? import('./lake-facts-v4.json') : import('./lake-facts.json')).then((m) => m.default, () => null), // (d2 bake: each release its own, by its lake ids)
-      import('./camp-access.json').then((m) => m.default, () => null),
-      import('./camp-fires.json').then((m) => m.default, () => null), // round 2 markers: each site's ring, for the maps
+      (SMALL ? import('./small/camp-access.json') : import('./camp-access.json')).then((m) => m.default, () => null),
+      (SMALL ? import('./small/camp-fires.json') : import('./camp-fires.json')).then((m) => m.default, () => null), // round 2 markers: each site's ring, for the maps
       import('./ep-fixes.json').then((m) => m.default, () => null),
       loadEdge(),
       import('./roads.json').then((m) => m.default, () => null),
@@ -283,7 +283,7 @@ export class World extends GridQueries {
   setCampAccess(table) {
     let n = 0;
     for (const c of this.campsites) {
-      const e = table.sites[`${Math.round(c.x)}:${Math.round(c.z)}`];
+      const key = c.key || `${Math.round(c.x)}:${Math.round(c.z)}`, e = table.sites[key];
       if (!e) continue;
       const rx = Math.round(c.x), rz = Math.round(c.z), pts = (a) => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([rx + a[i] / 10, rz + a[i + 1] / 10]); return o; }; // (flat decimetres from the site)
       const way = e.l && e.l.length >= 4 ? pts(e.l) : null, trail = e.t && e.t.length >= 4 ? pts(e.t) : null;
@@ -302,7 +302,7 @@ export class World extends GridQueries {
       // kx, kz for the seeds its look is drawn from), so saves, claims and the camp's look find it as before; `at0` where
       // the data put it
       if (e.m && e.m.length === 2) {
-        c.key = `${rx}:${rz}`; c.kx = rx; c.kz = rz; c.at0 = { x: c.x, z: c.z, shore: c.shore };
+        c.key = key; [c.kx, c.kz] = key.split(':').map(Number); c.at0 = { x: c.x, z: c.z, shore: c.shore };
         c.x = rx + e.m[0] / 10; c.z = rz + e.m[1] / 10; if (Number.isFinite(e.ms)) c.shore = e.ms;
         this.campMoved = (this.campMoved || 0) + 1;
       }

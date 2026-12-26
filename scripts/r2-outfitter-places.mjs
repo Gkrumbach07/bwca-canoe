@@ -22,12 +22,13 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { small, outOf, onMap } from './on-map.mjs'; // the small map
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.resolve(arg('--data', path.join(root, 'public/data'))) + '/';
 const check = process.argv.includes('--check');
-const OUT = path.join(root, 'src/outfitter-places.json'), OUT_FIRES = path.join(root, 'src/camp-fires.json');
+const OUT = outOf(root, 'outfitter-places.json'), OUT_FIRES = outOf(root, 'camp-fires.json');
 
 // the canvases the store's signs draw on: nothing in node (as landing-check.mjs)
 const ctx2d = new Proxy({}, {
@@ -40,6 +41,7 @@ globalThis.document = globalThis.document || { createElement: () => ({ width: 0,
 const vite = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
 let props, gridMod, terrain, OF;
 try {
+  if (small) (await vite.ssrLoadModule('/src/scale.js')).setScale(true); // (before any module works out a position)
   props = await vite.ssrLoadModule('/src/props.js');
   gridMod = await vite.ssrLoadModule('/src/grid.js');
   terrain = await vite.ssrLoadModule('/src/terrain-build.js');
@@ -48,6 +50,7 @@ try {
 const { TileGrid, GridQueries } = gridMod;
 
 const index = JSON.parse(fs.readFileSync(dataDir + 'index.json', 'utf8'));
+await onMap(vite, index, root);
 const g = index.grid;
 const desc = { cell: g.cell, originX: g.originX, originZ: g.originZ, tile: g.tile, halo: g.halo, fields: index.version >= 4 ? index.fields : undefined };
 const levelById = new Float32Array(index.lakes.length + 1);
@@ -81,6 +84,7 @@ class WorldGrid extends GridQueries {
   levelOf(id) { return levelById[id]; }
   tileOrigin(tx, ty) { return [g.originX + tx * this.tileMetres, g.originZ + ty * this.tileMetres]; }
   isReady() { return true; }
+  portagesPublic() { return this.portages; }
 }
 const world = new WorldGrid();
 const cache = new Map();
@@ -122,11 +126,11 @@ for (const n of OF.OUTFITTER_EPS) {
   rows.push(`${String(n).padStart(2)} ${p.name.padEnd(28)} store ${p.fromEp} m from EP ${n} (${ep.name}) · door shore ${p.doorShore} m · dock shore ${p.dockShore} m`);
 }
 // the campsites: moved to their flats (camp-access.json m, as world.js setCampAccess), the ring where props.js builds it
-const access = JSON.parse(fs.readFileSync(path.join(root, 'src/camp-access.json'), 'utf8'));
+const access = JSON.parse(fs.readFileSync(outOf(root, 'camp-access.json'), 'utf8'));
 const fires = {};
 let nFire = 0, moved = 0, far = 0;
 for (const c0 of index.campsites) {
-  const c = { ...c0 }, rx = Math.round(c.x), rz = Math.round(c.z), key = `${rx}:${rz}`, e = access.for === (index.source && index.source.baked) ? access.sites[key] : null;
+  const c = { ...c0 }, rx = Math.round(c.x), rz = Math.round(c.z), key = c.key || `${rx}:${rz}`, e = access.for === (index.source && index.source.baked) ? access.sites[key] : null;
   if (e && e.m && e.m.length === 2) { c.x = rx + e.m[0] / 10; c.z = rz + e.m[1] / 10; if (Number.isFinite(e.ms)) c.shore = e.ms; moved++; }
   const tx = Math.floor((c.x - g.originX) / (g.tile * g.cell)), ty = Math.floor((c.z - g.originZ) / (g.tile * g.cell)), tg = tileGrid(tx, ty);
   if (!tg) continue;

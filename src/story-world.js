@@ -9,7 +9,8 @@
 //
 // A place's x/z come only from its `resolved` block (scripts/story-places.mjs), and only for the release it was made for
 // (`for` = the release's bake time): on another release nothing is placed (stale), never a crib in the wrong lake.
-import { waltSites, RESOLVED as SITES_RESOLVED } from './walt-sites.js';
+import { waltSites, WALT_SITES, RESOLVED as SITES_RESOLVED } from './walt-sites.js';
+import { SMALL } from './scale.js'; // the small map
 // (story-places.json is read by a dynamic import in applyStoryWorld, so this module also loads in Node, where a JSON
 // import needs an attribute the lint's parser does not take: the Node checks read the file and pass it in)
 
@@ -72,9 +73,11 @@ export function storyClearings(places) {
   return out;
 }
 
+const smallSites = (t) => WALT_SITES.map((r) => (t.sites[r.id] ? { ...r, ...t.sites[r.id] } : null)).filter(Boolean);
 export async function applyStoryWorld(world, data = null) {
-  const PLACES = data || (await import('./story-places.json')).default;
-  const S = storyPlaces(world, PLACES);
+  let PLACES = data || (await import('./story-places.json')).default, sites = null;
+  if (SMALL && !data) { const s = (await import('./small/story-places.json')).default; PLACES = { ...PLACES, resolved: s.resolved }; sites = smallSites(s.sites); } // (scripts/small-story.mjs)
+  const S = storyPlaces(world, PLACES, sites);
   if (S.stale) console.warn(`story layer: story-places.json was resolved for another release (${PLACES.resolved && PLACES.resolved.for}; this is ${S.baked}): run node scripts/story-places.mjs --write`);
   const clear = storyClearings(S.places);
   world.storyClear = clear;

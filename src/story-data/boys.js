@@ -25,6 +25,7 @@
 //   bob.trust · bob.eastbay + frank.eastbay (L3A: the 1998 story) · bob.rochester · bob.walt2019 · frank.patch ·
 //   frank.kek · frank.lot · frank.cleared · denny.card · denny.rings · denny.sparky · denny.tell1 · denny.cabin ·
 //   denny.toldBook · case.denny.nicknames=soft · case.denny.rochester=hard (the informant's pieces: stream i reads them)
+import { sx } from '../scale.js'; // the small map
 export const B5_SENSORS = { slidesToday: 'flag', carolNear: 'flag', bobNear: 'flag', dennyNear: 'flag', frankNear: 'flag', withFood: 'flag', betDay: 'flag', lastNight: 'flag', evening: 'flag' };
 
 // --- where and when (32 §11 "People and schedules") ---------------------------------------------------------------------
@@ -43,9 +44,9 @@ export const SCHEDULE = {
 // the August week (32 §5.9.1): where the party is, by day of August. Kelso's site 3 is the site before the 473 on their
 // route (builders pick: 32 §5.9.1); Little Sag's site 8 is C1210, the sitting rock's (03 §2, walt-sites ws.c1210)
 export const TRIP = {
-  in: { day: 8, site: [23289, 19716], lake: 'Kelso Lake', land: 16 },
-  carry: { day: 9, hours: [9, 12], at: [22375, 16119] },     // the 473's Zenith end (names-portages 7100: 468 rods by the USFS)
-  camp: { days: [9, 14], site: [15082, 6845], landing: [15072, 6830], lake: 'Little Saganaga Lake', land: 16 },
+  in: { day: 8, site: [sx(23289), sx(19716)], lake: 'Kelso Lake', land: 16 },
+  carry: { day: 9, hours: [9, 12], at: [sx(22375), sx(16119)] },     // the 473's Zenith end (names-portages 7100: 468 rods by the USFS)
+  camp: { days: [9, 14], site: [sx(15082), sx(6845)], landing: [sx(15072), sx(6830)], lake: 'Little Saganaga Lake', land: 16 },
   out: { day: 15, by: 14, counter: 15 },
 };
 // the laker bet (32 §5.9.5): the evening of the 12th from 17:00 (the 13th if the wind on the 12th is over 15 mph), till
@@ -55,7 +56,7 @@ export const BET = { day: 12, alt: 13, wind: 15 / 2.237, from: 17, hours: 2.2, i
 // looking up the bay to the notch. `eye` is the doc's match point (−19835, 26740); `toward` the notch on the rise (f's
 // gull.notch). The match compares the terrain horizon only (campaign-design §7.1: Gene's slide shows the pre-2011
 // forest), within `d` m of the eye and `deg` of the bearing
-export const SLIDE = { eye: { x: -19835, z: 26740 }, toward: { x: -19340, z: 26805 }, d: 70, deg: 7, fov: 46, cols: 48, hold: 1.2, near: 420 };
+export const SLIDE = { eye: { x: sx(-19835), z: sx(26740) }, toward: { x: sx(-19340), z: sx(26805) }, d: 70, deg: 7, fov: 46, cols: 48, hold: 1.2, near: 420 };
 // the carousels' labels, in Gene's hand (32 §5.3's table, a prop's writing); each plays Carol's line(s) over its slides
 export const LABELS = [
   { id: '85', label: 'AUG 85 L. SAG — FIRST', say: ['32:5.3.1'] },

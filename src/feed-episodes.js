@@ -18,6 +18,7 @@
 //     · June's pot's coffee: two cups (kit.brew), nothing said
 //     · pay: is D's handler (beats.js, paid at the trip-end tally); Rose's table is A2's café kit (the join)
 // A co-op guest (story.mode 'mirror' or guest()): none of it moves: no flyers, no snag, no Rose's scene, no Stories side.
+import { sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { feed } from './story-feed.js';
 import { episodes } from './episodes.js';
@@ -166,7 +167,7 @@ export async function connect(t) {
 
   // --- the families at C1690 and C593 (parties.pinnedFn) and the kid's words ------------------------------------------------
   const siteNear = (x, z, r = 160) => { x = sx(x); z = sx(z); let best = -1, bd = sx(r); (world.campsites || []).forEach((c, i) => { const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; best = i; } }); return best; };
-  const FAMS = [{ at: [-237.4, 15082.4], months: [6, 8], n: 3, salt: 'c1690' }, { at: [-17635, 3577], months: [6, 6], n: 2, salt: 'c593' }].map((f) => ({ ...f, i: siteNear(f.at[0], f.at[1]) })).filter((f) => f.i >= 0);
+  const FAMS = [{ at: [sx(-237.4), sx(15082.4)], months: [6, 8], n: 3, salt: 'c1690' }, { at: [sx(-17635), sx(3577)], months: [6, 6], n: 2, salt: 'c593' }].map((f) => ({ ...f, i: siteNear(f.at[0], f.at[1]) })).filter((f) => f.i >= 0);
   const famOn = (f, T2) => { const d = new Date(T2 * 86400000), m = d.getUTCMonth() + 1; return m >= f.months[0] && m <= f.months[1] && story.hash(`${f.salt}:${story.doc && story.doc.season}:${T2}`) % f.n === 0; };
   const famCache = new Map();
   const family = (f, T2) => {
