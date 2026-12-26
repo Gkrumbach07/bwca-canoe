@@ -28,6 +28,7 @@ import { paddleMesher, PADDLE_COLORS } from './gear.js';
 import * as gearKit from './gear.js';
 import { itemDef } from './items.js';
 import { modelGeometry, holdMatrix, mergeModels, itemMaterial, cordGeometry } from './item-models.js';
+import { clayBarrel, clayBucket, clayTackle, clayPot } from './clay-shapes.js';
 
 const C = (h) => new THREE.Color(h);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -69,43 +70,13 @@ function boxAt(m, c, sx, sy, sz, col, shape = 5) {
   }
   loft(m, rings, { capStart: true, capEnd: true });
 }
-// a blue screw-lid barrel standing on its base (y 0 to H); the harness on its +x side (toward the wearer's back)
-function barrelGeometry(key) {
-  const { R, H } = BARREL[key], m = new Mesher(), blue = C(COL.blue), dark = C(COL.blueDark), ring = C(COL.ring);
-  const prof = [[0, 0.88, dark], [0.012, 0.96, blue], [0.035, 1.0, blue], [0.2, 1.0, blue], [0.215, 1.03, blue], [0.235, 1.0, blue], [0.5, 1.015, blue], [0.765, 1.0, blue], [0.785, 1.03, blue], [0.8, 1.0, blue], [0.88, 0.99, blue], [0.9, 0.95, blue]];
-  loft(m, prof.map(([t, k, col]) => ringPts(V(0, t * H, 0), V(1, 0, 0), V(0, 0, 1), 24, R * k, { col })), { capStart: true });
-  // the locking ring and its lever, and the lid inside it
-  loft(m, [[0.885, 1.0], [0.9, 1.05], [0.975, 1.05], [0.99, 1.0]].map(([t, k]) => ringPts(V(0, t * H, 0), V(1, 0, 0), V(0, 0, 1), 24, R * k, { col: ring })), { capStart: false, capEnd: true });
-  boxAt(m, V(-R * 1.08, 0.94 * H, 0), 0.02, 0.022, 0.05, ring);
-  loft(m, [[0.99, 0.84], [1.005, 0.82]].map(([t, k]) => ringPts(V(0, t * H, 0), V(1, 0, 0), V(0, 0, 1), 20, R * k, { col: blue })), { capEnd: true });
-  if (key === 'barrel60') {
-    // the harness: a padded back panel and two shoulder straps
-    boxAt(m, V(R + 0.022, 0.55 * H, 0), 0.02, 0.24 * H, 0.13, C(COL.pad), 4);
-    for (const z of [-0.075, 0.075]) tubeAlong(m, [V(R + 0.03, 0.9 * H, z), V(R + 0.07, 0.8 * H, z * 1.1), V(R + 0.075, 0.45 * H, z * 1.3), V(R + 0.035, 0.16 * H, z * 1.4)], 0.012, C(COL.strap), 5);
-    // the bands round it that the harness hangs from
-    for (const t of [0.3, 0.72]) loft(m, [ringPts(V(0, t * H - 0.012, 0), V(1, 0, 0), V(0, 0, 1), 24, R * 1.035, { col: C(COL.strap) }), ringPts(V(0, t * H + 0.012, 0), V(1, 0, 0), V(0, 0, 1), 24, R * 1.035, { col: C(COL.strap) })]);
-  }
-  return m.geometry();
-}
-// the leech bucket: a foam bucket with a lid and a wire bail
-function bucketGeometry() {
-  const { R, H } = BUCKET, m = new Mesher(), body = C(COL.bucket), lid = C(COL.bucketLid), wire = C(COL.wire);
-  loft(m, [[0, 0.82], [0.02, 0.9], [0.9, 1.0], [0.93, 1.0]].map(([t, k]) => ringPts(V(0, t * H, 0), V(1, 0, 0), V(0, 0, 1), 20, R * k, { col: body })), { capStart: true });
-  loft(m, [[0.93, 1.06], [1.0, 1.06], [1.02, 0.9]].map(([t, k]) => ringPts(V(0, t * H, 0), V(1, 0, 0), V(0, 0, 1), 20, R * k, { col: lid })), { capEnd: true });
-  const bail = [];
-  for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; bail.push(V(0, 0.8 * H + Math.sin(a) * R * 1.1, -Math.cos(a) * R * 1.08)); }
-  tubeAlong(m, bail, 0.004, wire, 5);
-  return m.geometry();
-}
-// the tackle box: a green two-tone box with a handle on top and two latches
-function tackleGeometry() {
-  const m = new Mesher(), { x, y, z } = BOX;
-  boxAt(m, V(0, y * 0.62, 0), x, y * 0.62, z, C(COL.box));
-  boxAt(m, V(0, y * 1.62, 0), x * 1.01, y * 0.38, z * 1.01, C(COL.boxDark));
-  for (const s of [-1, 1]) boxAt(m, V(s * x * 0.55, y * 1.2, z * 1.02), 0.018, 0.022, 0.006, C(COL.latch));
-  tubeAlong(m, [V(-0.06, 2 * y, 0), V(-0.05, 2 * y + 0.035, 0), V(0.05, 2 * y + 0.035, 0), V(0.06, 2 * y, 0)], 0.009, C(COL.boxDark), 6);
-  return m.geometry();
-}
+// the barrels, the leech bucket and the tackle box: the Unity game's (clay-shapes.js), at the sizes above; and the pots,
+// which had no look off the grate. They are drawn with the rig's plain material: only the colours are kept
+const plain = (g) => { for (const k of ['aPropUv', 'aPropTile', 'aOcc']) g.deleteAttribute(k); return g; };
+const barrelGeometry = (key) => plain(clayBarrel(BARREL[key].R, BARREL[key].H, key === 'barrel60'));
+const bucketGeometry = () => plain(clayBucket(BUCKET.R, BUCKET.H));
+const tackleGeometry = () => plain(clayTackle(BOX));
+const potGeometry = (id) => plain(clayPot(id, { scale: ((itemDef(id) || {}).pot || {}).scale || 1 }));
 // the map case: a flat clear sleeve with an edge, standing on its narrow side
 function mapcaseGeometry() {
   const m = new Mesher();
@@ -256,6 +227,7 @@ export class ContainerView {
     else if (key === 'barrel30' || key === 'barrel60') g = barrelGeometry(key);
     else if (key === 'bucket') g = bucketGeometry();
     else if (key === 'tacklebox') g = tackleGeometry();
+    else if (key.startsWith('pot:')) { g = potGeometry(key.slice(4)); g.computeBoundingBox(); }
     else if (key === 'mapcase') g = mapcaseGeometry();
     else if (key.startsWith('rod')) g = rodGeometry(this.rodLook(key.split(':')[1]));
     else if (key.startsWith('paddle')) g = paddleMesher(this.paddleLook(key.split(':')[1])).geometry();
@@ -287,6 +259,7 @@ export class ContainerView {
     if (d.mesh === 'stringer') return null; // fishing.js hangs the fish over the gunwale (content D: drawStringer, on shore)
     if (id === 'pile') return 'pile';
     if (d.mesh === 'packdry' || id === 'packdry') return `packdry:${Number.isFinite(d.tint) ? d.tint : 0x5d6b5a}`;
+    if (d.pot) return `pot:${id}`;
     return d.mesh || null;
   }
   objFor(key, id) {
@@ -446,7 +419,7 @@ export class ContainerView {
       return;
     }
     // hanging from the fist: the bail or the handle in it
-    const drop = mk === 'bucket' ? BUCKET.H * 0.8 + BUCKET.R * 1.1 : mk === 'tacklebox' ? 2 * BOX.y + 0.04 : BARREL[mk] ? BARREL[mk].H * 0.98 : mk === 'mapcase' ? 0.4 : 0.3;
+    const drop = mk === 'bucket' ? BUCKET.H * 0.8 + BUCKET.R * 1.1 : mk === 'tacklebox' ? 2 * BOX.y + 0.04 : BARREL[mk] ? BARREL[mk].H * 0.98 : mk === 'mapcase' ? 0.4 : mk.startsWith('pot:') ? o.geometry.boundingBox.max.y : 0.3; // (a pot by its bail)
     o.quaternion.setFromEuler(this._e.set(0, p.heading + Math.PI / 2, 0));
     o.position.set(v.x, v.y - drop + 0.02, v.z);
     o.updateMatrix();

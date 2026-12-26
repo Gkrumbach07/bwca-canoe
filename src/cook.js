@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PropBuilder, propMaterial, TILE } from './prop-kit.js';
+import { clayPot } from './clay-shapes.js';
 import { itemDef, NEED, check, VERB_WHEN, isPot } from './items.js';
 import { plan, recipeFor, WATER, isWater, MIN_WATER, HOT_HOURS, STOVE_SPEED } from './recipes.js';
 import { env, grains } from './audio-kit.js';
@@ -67,21 +68,12 @@ function shade(g, f) {
   return g;
 }
 const R_POT = 0.085, H_POT = 0.1;
-// (content D: the caps are plain metal, not the END cell's wood end grain)
-// the cook pot: blackened aluminium, the lid on with its knob, the wire bail folded to one side (y 0 the bottom)
-function potGeometry({ lid = true, food = null } = {}) {
-  const b = new PropBuilder(), metal = C(0x8f8b84), soot = C(0x3d3a36), wire = C(0xa4a6a8);
-  b.cyl(V(0, 0, 0), V(0, H_POT * 0.35, 0), R_POT * 0.97, R_POT, 12, TILE.PLAIN, soot, { cap0: true, capTile: TILE.PLAIN });
-  b.cyl(V(0, H_POT * 0.35, 0), V(0, H_POT, 0), R_POT, R_POT * 1.01, 12, TILE.PLAIN, metal);
-  b.cyl(V(0, H_POT - 0.006, 0), V(0, H_POT + 0.003, 0), R_POT * 1.04, R_POT * 1.04, 12, TILE.PLAIN, metal, { cap1: !lid && !food, capTile: TILE.PLAIN });
-  if (lid) {
-    b.cyl(V(0, H_POT + 0.003, 0), V(0, H_POT + 0.012, 0), R_POT * 1.03, R_POT * 0.8, 12, TILE.PLAIN, metal, { cap1: true, capTile: TILE.PLAIN });
-    b.cyl(V(0, H_POT + 0.012, 0), V(0, H_POT + 0.026, 0), 0.012, 0.01, 6, TILE.PLAIN, soot, { cap1: true, capTile: TILE.PLAIN });
-  } else if (food) b.cyl(V(0, H_POT * 0.62, 0), V(0, H_POT * 0.7, 0), R_POT * 0.96, R_POT * 0.95, 12, TILE.PLAIN, C(food), { cap1: true, capTile: TILE.PLAIN });
-  const bail = [];
-  for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; bail.push(V(-Math.sin(a) * 0.03 - 0.002, H_POT * 0.82 + Math.sin(a) * 0.025, -Math.cos(a) * R_POT * 1.06)); }
-  b.tube(bail.map((p) => p.applyAxisAngle(V(0, 0, 1), -1.15).add(V(-R_POT * 0.15, 0.02, 0))), 0.0022, 4, TILE.PLAIN, wire);
-  return shade(b.build(), (x, y, z, ny) => (0.55 + 0.45 * Math.min(1, y / H_POT)) * (ny < -0.4 ? 0.5 : 1));
+// a pot on the grate, its bail folded down: the Unity game's, by its item (clay-shapes.js; draw() gives its size)
+const POTS = new Map();
+function potGeometry(item, open) {
+  const k = `${item}|${open}`; let g = POTS.get(k);
+  if (!g) { g = clayPot(item, { open, down: true }); POTS.set(k, shade(g, (x, y, z, ny) => (0.55 + 0.45 * Math.min(1, Math.max(0, y / H_POT))) * (ny < -0.4 ? 0.5 : 1))); }
+  return g;
 }
 // the pot's lid turned over as a pan, its folding handle out, a fish frying in it (raw pale; fried golden)
 function panGeometry(fried) {
@@ -238,8 +230,7 @@ export class Cook {
     this.mat = propMaterial();
     const mk = (g) => { const m = new THREE.Mesh(g, this.mat); m.castShadow = true; m.receiveShadow = true; m.visible = false; m.matrixAutoUpdate = true; this.ch.camp.scene.add(m); return m; };
     this.mk = mk;
-    this.geoLid = potGeometry({ lid: true });
-    this.geoOpen = potGeometry({ lid: false, food: 0xb9925a });
+    this.geoLid = potGeometry('pot', false);
     this.potLid = mk(this.geoLid); // (the first pot's mesh; containers.js once moved it)
     this.potMeshes = new Map(); // a pot's container id → its mesh on the grate
     this.panRaw = mk(panGeometry(false));
@@ -820,7 +811,7 @@ export class Cook {
           const c = inv.cont(e.uid); if (!c) continue;
           const m = this.potMesh(c.id), at = this.cellSpot(site, e), d = itemDef(c.item), s = (d && d.pot && d.pot.scale) || 1, j = this.jobs[c.id];
           const open = !j && c.grid.some((q) => !q.box && (itemDef(q.id) || {}).cooked);
-          m.geometry = open ? this.geoOpen : this.geoLid;
+          m.geometry = potGeometry(c.item, open);
           m.position.set(at.x, at.y, at.z); m.rotation.set(0, -at.a + 0.6, 0); m.scale.set(s, s * (c.item === 'potsmall' ? 0.9 : 1), s);
           m.visible = true; used.add(c.id);
           const amt = j && !j.cold ? (j.fish ? 0.35 + 0.35 * smoothstep(0.2, 0.6, j.k) : 0.25 + 0.75 * smoothstep(0.1, 0.55, j.k)) : 0;
@@ -834,7 +825,7 @@ export class Cook {
       }
     }
     for (const [id, m] of this.potMeshes) if (!used.has(id)) m.visible = false;
-    for (const k of ['potLid', 'panRaw', 'panFried']) this[k].visible = false;
+    for (const k of ['panRaw', 'panFried']) this[k].visible = false;
     for (const k of ['stickRaw', 'stickFried']) {
       const m = this[k], on = !!(stick && (k === 'stickFried') === !!stick.fried);
       m.visible = on;

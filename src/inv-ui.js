@@ -32,6 +32,7 @@
 //                                               an item's tooltip in the one schema (name, identity, state, on you,
 //                                               uses, weight)
 //   invUI.attach({ inventory, profile, player, energy, hud, shop, outfitter, nearby, hold, audio, journal, packs, cards, day })
+import { iconArt, iconsReady } from './icon-atlas.js';
 import { kv } from './store.js'; // the saves' store (IndexedDB, read into memory before the boot)
 import './inv-ui.css';
 import { fmtLb, fmtIn, fmtDist, fmtMphKmh } from './units.js';
@@ -776,6 +777,13 @@ function picture(id, w0, h0) {
   cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.max(1, Math.round(h * dpr));
   const c = cv.getContext('2d');
   c.scale(dpr, dpr);
+  const A = iconArt(id);
+  if (A) { // the picture of its model (icon-atlas.js), as large as it goes, turned if the box is the other way than it is
+    if (Math.min(w, h) >= 36) { const top = h >= 70 ? 9 : 5; c.translate(0, top); h -= top; } // (a cell's name is written along its top)
+    const turn = (A.w > A.h * 1.6 && h > w * 1.6) || (A.h > A.w * 1.6 && w > h * 1.6); if (turn) { c.translate(w, 0); c.rotate(Math.PI / 2); [w, h] = [h, w]; }
+    const s = Math.min(w / A.w, h / A.h); c.imageSmoothingQuality = 'high'; c.drawImage(A.img, A.x, A.y, A.w, A.h, (w - A.w * s) / 2, (h - A.h * s) / 2, A.w * s, A.h * s);
+    CACHE.set(ck, cv); return cv;
+  }
   if (d && typeof d.draw === 'function') { // the item's own drawing (stream G's forage)
     const sz = Math.min(w0, h0);
     c.save(); c.translate((w - sz) / 2, (h - sz) / 2);
@@ -804,6 +812,7 @@ export function iconAt(itemId, wPx, hPx) { return copyOf(picture(itemId, wPx, hP
 // a data url of the picture (for markup that wants an <img>)
 const URLS = new Map();
 export function iconUrl(itemId, wPx = 48, hPx = wPx) { const k = `${itemId}|${wPx}x${hPx}`; let u = URLS.get(k); if (!u) { u = picture(itemId, wPx, hPx).toDataURL(); URLS.set(k, u); } return u; }
+iconsReady(() => { CACHE.clear(); URLS.clear(); }); // (drawn before the atlas was in: again, from it)
 export const ICON_KEYS = Object.keys(ICONS);
 // content C: more drawings by icon key, [design w, design h, draw(ctx)] (gear-icons.js: the new gear, food and uniques)
 export function addIcons(map) { for (const [k, v] of Object.entries(map || {})) if (!ICONS[k]) { ICONS[k] = v; ICON_KEYS.push(k); } }
