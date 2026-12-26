@@ -82,9 +82,9 @@ export function buildSky(sunDir, palette) {
 
 // The clouds. The weather (weather.js) moves them through the day cycle, which colours them and leaves the frame's
 // weather in group.userData.weather (cover, deck, dark, anvil, the wind, the flash) for updateClouds:
-//   cumulus   painterly puffs: overlapping smooth spheres with flat bottoms, shaded in three soft bands (warm lit top,
-//             pale blue underside) with a sky-tinted rim so edges read as painted, not modelled. CLOUD_COUNT of them,
-//             instanced over seven shapes; each has a rank, and the ones ranked under the cover show, swelling in and
+//   cumulus   the poster's cumulus: heaped cauliflower on a flat bottom, cream where the sun has it, a warm grey
+//             below, in soft bands, and a few long streaks between. CLOUD_COUNT of them,
+//             instanced over eight shapes (two of them the streaks); each has a rank, and the ones ranked under the cover show, swelling in and
 //             shrinking away over half a minute, so a fair sky fills with broken cumulus and a clear one keeps a few.
 //             They drift with the wind and wrap round the camera.
 //   deck      the overcast: one wide layer DECK_HEIGHT over the water, following the camera, a world-space noise
@@ -95,19 +95,15 @@ export function buildSky(sunDir, palette) {
 //             rain-dark base, lower towers stepping down upwind of it, and from its top a flat anvil streaming off
 //             downwind to a thin ragged edge (seen side on, the way the shape reads), lit as the cumulus are and
 //             darkening toward the base; the cumulus between cleared away so the towers stand clear over them.
-export const CLOUD_COUNT = 220;
+export const CLOUD_COUNT = 110;
 export const DECK_HEIGHT = 1000;   // metres over the water under the camera
 const cloudVert = /* glsl */ `
   varying vec3 vN;
   varying vec3 vW;
-  #ifdef ANVIL_HEIGHT
-    varying float vH;   // height in the cloud's own frame (the base at 0), whatever its scale
-  #endif
+  varying float vH;   // height in the cloud's own frame (the base at 0), whatever its scale
   #include <fog_pars_vertex>
   void main() {
-    #ifdef ANVIL_HEIGHT
-      vH = position.y;
-    #endif
+    vH = position.y;
     mat4 m = modelMatrix;
     #ifdef USE_INSTANCING
       m = m * instanceMatrix;
@@ -124,9 +120,7 @@ const cloudFrag = /* glsl */ `
   uniform vec3 uTop, uBase, uSky, uSunDir, uFlash;
   varying vec3 vN;
   varying vec3 vW;
-  #ifdef ANVIL_HEIGHT
-    varying float vH;
-  #endif
+  varying float vH;
   #include <fog_pars_fragment>
   void main() {
     vec3 n = normalize(vN);
@@ -145,9 +139,11 @@ const cloudFrag = /* glsl */ `
       vec3 col = mix(uBase, uTop, clamp(t, 0.0, 1.0)) * mix(0.7, 1.0, smoothstep(0.0, 0.3, hf));
       const float rimK = 0.06;
     #else
-      float t = smoothstep(-0.25, -0.05, lit) * 0.45 + smoothstep(0.2, 0.45, lit) * 0.55;
+      // the heap lit from above and the sun's side, greyer down toward its flat bottom, in three soft tones
+      float hf = clamp(vH / 150.0, 0.0, 1.0), k = 0.55 * n.y + 0.5 * dot(n, uSunDir) + 0.75 * hf;
+      float t = smoothstep(0.12, 0.3, k) * 0.45 + smoothstep(0.5, 0.66, k) * 0.3 + smoothstep(0.86, 1.0, k) * 0.25;
       vec3 col = mix(uBase, uTop, t);
-      const float rimK = 0.22;
+      const float rimK = 0.05;
     #endif
     vec3 v = normalize(cameraPosition - vW);
     float rim = pow(1.0 - abs(dot(n, v)), 2.5);
@@ -212,24 +208,30 @@ const deckFrag = /* glsl */ `
   }
 `;
 
-function makeCloudGeometry(rng) {
-  const parts = [];
-  const n = 5 + Math.floor(rng() * 9);
-  let x = 0;
-  const big = Math.floor(n / 2);
-  for (let i = 0; i < n; i++) {
-    const mid = 1 - Math.abs(i - big) / (big + 1);           // tallest puffs in the middle
-    const r = (35 + rng() * 30) * (0.7 + 0.6 * mid);
-    const g = new THREE.SphereGeometry(r, 13, 9);
-    g.translate(x, r * 0.5, (rng() - 0.5) * r * 1.2);
-    parts.push(g);
-    x += r * (0.75 + rng() * 0.45);
+// one heap about 300 m wide and 90 to 170 m tall, its base cut flat at y 0: big domes piled to a summit off the middle,
+// smaller ones round their edges for the cauliflower. The normals are the domes' own bent toward the heap's.
+function makeCloudGeometry(rng, streak = false) {
+  const parts = [], W = 150, dome = (r, x, y, z, ky = 1) => {
+    const g = new THREE.SphereGeometry(r, r > 34 ? 14 : 10, r > 34 ? 9 : 7);
+    g.deleteAttribute('uv'); g.scale(1, ky, 1); g.translate(x, y, z); parts.push(g);
+  };
+  if (streak) for (let i = 0, n = 3 + Math.floor(rng() * 2); i < n; i++) dome(60, 0, 0, 0, 0.05), parts[i].scale(1.6 + rng() * 2.2, 1, 0.5 + rng() * 0.3), parts[i].translate((rng() - 0.5) * 220, 6 + i * 13, (rng() - 0.5) * 90);
+  else {
+    const top = (rng() - 0.5) * 0.7, H = 75 + rng() * 75, hill = (u) => Math.max(0.16, 1 - Math.abs(u - top) ** 1.4 * 1.15) * (0.82 + rng() * 0.3);
+    for (let i = 0; i < 9; i++) {
+      const u = -1 + (2 * (i + 0.5)) / 9 + (rng() - 0.5) * 0.12, hh = H * hill(u), r = 26 + 26 * (1 - Math.abs(u)) + rng() * 8;
+      for (let y = r * 0.25; ; y += r * 0.8) { dome(r * (0.85 + rng() * 0.25), u * W, Math.min(y, Math.max(r * 0.25, hh - r * 0.7)), (rng() - 0.5) * 60 * (1 - Math.abs(u) * 0.6)); if (y > hh - r * 0.7) break; }
+      for (let k = 0; k < 3; k++) { const a = rng() * 3.14; dome(11 + rng() * 11, u * W + Math.cos(a) * r * 0.9, Math.max(4, hh - r * 0.6 + Math.sin(a) * r * 0.75), (rng() - 0.5) * r * 1.4); }
+    }
   }
-  const merged = mergeVertices(mergeGeometries(parts, false));
-  merged.translate(-x / 2, 0, 0);
-  merged.scale(1, 0.55, 1);                                  // squat, flat-bottomed
-  merged.computeVertexNormals();
-  return merged;
+  const geo = mergeGeometries(parts, false), p = geo.attributes.position, n = geo.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(n, i); c.set(p.getX(i) / W, 0.5, p.getZ(i) / 60).normalize();
+    v.lerp(c, 0.3).normalize();
+    if (p.getY(i) < 0) { p.setY(i, 0); v.set(v.x * 0.3, -1, v.z * 0.3).normalize(); }
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return geo;
 }
 
 // A cumulonimbus, ANVIL_H tall with its base at y = 0, x downshear and z toward the eye (the storms are always seen
@@ -366,7 +368,7 @@ export function buildClouds(count, extent, palette, sunDir, seed = 5) {
   // the cumulus: CLOUD_COUNT (at least the count asked for) over seven shapes; the first `count` by rank are what a
   // clear sky shows, the rest come in with the cover
   const total = Math.max(count, CLOUD_COUNT);
-  const geos = Array.from({ length: 7 }, () => makeCloudGeometry(rng));
+  const geos = Array.from({ length: 8 }, (_, i) => makeCloudGeometry(rng, i > 5));
   const meshes = geos.map((g) => { const m = new THREE.InstancedMesh(g, mat, Math.ceil(total / geos.length)); m.count = 0; m.frustumCulled = false; group.add(m); return m; });
   const ranks = Array.from({ length: total }, (_, i) => i);
   for (let i = total - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [ranks[i], ranks[j]] = [ranks[j], ranks[i]]; }
@@ -374,7 +376,7 @@ export function buildClouds(count, extent, palette, sunDir, seed = 5) {
   for (let i = 0; i < total; i++) {
     const s = 1.6 + rng() * 2.6;
     puffs.push({
-      mesh: meshes[i % geos.length], x: (rng() - 0.5) * extent * 2, y: 650 + rng() * 450, z: (rng() - 0.5) * extent * 2,
+      mesh: meshes[i % geos.length], x: (rng() - 0.5) * extent * 2, y: 760 + rng() * 340, z: (rng() - 0.5) * extent * 2,
       rot: rng() * Math.PI * 2, sx: s, sy: s * (0.8 + rng() * 0.3), sz: s * (0.8 + rng() * 0.4),
       drift: 2.5 + rng() * 2.5, rank: ranks[i] / total, shown: ranks[i] < count ? 1 : 0,
     });

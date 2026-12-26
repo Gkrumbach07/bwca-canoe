@@ -6,6 +6,8 @@ import { CLOCK } from './pace.js';
 import { MONTHS, monthDay, julianDay, utcOffsetHours, sunPosition, moonPosition, skyVector, daysInYear, sunTimes, siderealDeg } from './astro.js';
 import { orientStars } from './stars.js';
 import { seasonAt } from './season.js';
+import { LOOK } from './shading.js';
+import { SMALL } from './scale.js';
 
 // Time of day and the calendar. The sun and moon stand where they really would over the Boundary Waters
 // for the date and the clock; everything that depends on light is keyed on sun elevation (degrees): deep
@@ -23,7 +25,7 @@ const T = {
   // the fill stays blue right down to the horizon, with the golden hour in the key and the sky's own band
   sunColor: [0x000000, 0x000000, 0xff7a3a, 0xffb05c, 0xffc884, 0xffe6bc],
   sunInt: [0, 0, 0.6, 2.0, 2.1, 2.2],
-  hemiSky: [0x121a2a, 0x263347, 0x7088ac, 0x7898c4, 0x84a8d4, 0x82b0e2],
+  hemiSky: [0x121a2a, 0x263347, 0x7088ac, 0x78a0bc, 0x86b2cc, 0x86b8d6],
   hemiGround: [0x0b0e12, 0x1a1d1a, 0x4a3e3a, 0x6a5a50, 0x7a7462, 0x847e68], // by day the bounce off sunlit ground is warm and not small
   // the fill carries every shaded side by itself now the toon ramp's floor (a quarter of the key on any face
   // turned from the sun) is gone: about a third of the key on flat ground by day (pass 1, smooth light)
@@ -37,13 +39,13 @@ const T = {
   // blue, never lilac), into a low sun warm (orange-yellow) and bright. The far colours sit a step darker than
   // the sky's horizon so the far shore stays a shape against it. fogSky is the haze looking up; fogDesat how
   // much the mid band greys what it covers.
-  fogMid: [0x131a2a, 0x26314e, 0x7688aa, 0x94a8c6, 0xa0b4cc, 0x9fb8d0],
-  fogFar: [0x1b2639, 0x283450, 0x94a2bc, 0xbcc6d4, 0xbccad8, 0xb4cce0],
+  fogMid: [0x131a2a, 0x26314e, 0x71889e, 0x86a6b2, 0x84aeba, 0x80aebc],
+  fogFar: [0x1b2639, 0x283450, 0x94a6b8, 0xb4cace, 0xb2d0d4, 0xacd0d6],
   fogSunMid: [0x131a2a, 0x3a3858, 0xd09078, 0xf0b878, 0xe4cca0, 0xc4ccd0],
   fogSunFar: [0x1b2639, 0x4e4462, 0xe8a888, 0xffd498, 0xf2dcb8, 0xd8e0e4],
   fogSky: [0x070d18, 0x14223a, 0x3e5a86, 0x5b7fb0, 0x6b97c4, 0x74a4d2],
   fogReach: [1.25, 1.1, 0.9, 0.85, 0.95, 1.0],
-  fogDesat: [0.3, 0.4, 0.5, 0.5, 0.55, 0.6],
+  fogDesat: [0.3, 0.35, 0.35, 0.3, 0.3, 0.3],
   // the blend toward the sun-ward ramp: pow(cos(angle to the sun), sunwardPow) * sunwardAmt
   sunwardPow: [4, 3, 3, 3, 4, 6],
   sunwardAmt: [0, 0.4, 0.9, 1.0, 0.9, 0.6],
@@ -52,16 +54,16 @@ const T = {
   // and toward it the warm bands reach higher (skyLift). By day every warm stop is yellow-orange (green well above
   // blue) and every cool one cyan-blue (green above red), so no blend between them can go violet; pink and violet
   // are the sky's at dusk and night only (keys -5 and -1)
-  zenith: [0x060c1a, 0x0f1f3a, 0x2a4278, 0x3468b4, 0x3878c2, 0x2f80dc],
-  skyMid: [0x0a1224, 0x1c2d4c, 0xc49a94, 0xdcd6b4, 0xbcd2e6, 0x8cbcec],
-  horizon: [0x222f46, 0x2e3d58, 0xe49464, 0xf2bc7c, 0xeedcb8, 0xe6e4d8],
+  zenith: [0x060c1a, 0x0f1f3a, 0x2a4c78, 0x3f7ca8, 0x4a88b0, 0x4a92bc],
+  skyMid: [0x0a1224, 0x1c2d4c, 0xc49a94, 0xd6d4b4, 0xb4d0d2, 0x8fc4d6],
+  horizon: [0x222f46, 0x2e3d58, 0xe49464, 0xf0c084, 0xeedfba, 0xe4ecda],
   skyGlowAmt: [0, 0.3, 0.6, 0.3, 0.14, 0.08],
   skyGlowPow: [8, 3, 3, 4, 6, 8],
   skyLift: [0, 0.6, 1.0, 0.9, 0.5, 0.1], // how much higher the warm bands reach looking toward the sun (sky.js)
   skySun: [0x000000, 0x5a3a48, 0xff9858, 0xffd080, 0xffe4b4, 0xfff2cc],
   ground: [0x0d1210, 0x1e241e, 0x5e5a4a, 0x80765a, 0x8e9a7e, 0x9aa58a],
-  cloudTop: [0x1f2634, 0x2e3648, 0xffb080, 0xffcfa0, 0xfbe9d2, 0xfbf8f1],
-  cloudBase: [0x101522, 0x1c2434, 0x7c6a6c, 0x8c96a8, 0x9fb0cc, 0xa6bfd9],
+  cloudTop: [0x1f2634, 0x2e3648, 0xffb080, 0xffd4a4, 0xfce6c0, 0xfdeec8],
+  cloudBase: [0x101522, 0x1c2434, 0x7c6a6c, 0xa89a92, 0xc2b69c, 0xc8ba98],
   moonInt: [0.3, 0.22, 0.08, 0, 0, 0],
   stars: [1, 0.6, 0.05, 0, 0, 0],
   // the grade (post.js), in display values after the tone map: exposure, saturation, and a five-point curve
@@ -125,7 +127,7 @@ function buildTables() {
   for (const k of Object.keys(T)) if (!NUMERIC.has(k) && !CURVES.has(k)) colors[k] = T[k].map((h) => new THREE.Color(h));
   RAMPS.away.length = 0; RAMPS.sunward.length = 0; LUTS.length = 0;
   for (let k = 0; k < KEYS.length; k++) {
-    const reach = T.fogReach[k];
+    const reach = (SMALL ? 0.6 : 1) * T.fogReach[k];
     const ramp = (mid, far) => sampleRamp((s) => along(AMOUNT, s / reach), (s, c) => c.copy(mid).lerp(far, smoothstep(250, 1400, s / reach)));
     RAMPS.away.push(ramp(colors.fogMid[k], colors.fogFar[k]));
     RAMPS.sunward.push(ramp(colors.fogSunMid[k], colors.fogSunFar[k]));
@@ -151,6 +153,7 @@ export class DayCycle {
   constructor(targets, place = { lat: 47.94, lon: -91.46 }, start = null) {
     this.t = targets;
     this.place = place;
+    buildTables(); // the map's scale is known now: on the third-size map the air is thicker, so its far shores still step back
     const now = new Date();
     this.year = start?.year ?? now.getFullYear();
     this.doy = start?.doy ?? Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
@@ -261,6 +264,7 @@ export class DayCycle {
     // the stars turn with the sky about the pole (stars.js), set for the real date, clock and longitude
     if (this.t.stars) orientStars(this.t.stars, this.place.lat, siderealDeg(jd, this.place.lon));
     this._seg = segment(sun.elevation);
+    LOOK.uPaint.value.w = 1 - smoothstep(-9, -1, sun.elevation); // the painted light's night (shading.js)
     const W = this.weather ? this.weather.update(dt, this) : null; // the weather's look for this frame (weather.js)
     const c = this._c, t = this.t;
     t.sun.color.copy(this.lerpColor('sunColor', c));
