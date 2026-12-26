@@ -469,9 +469,9 @@ function makeSignature(ep, family, f, keeper, rng, over = {}) {
 }
 
 // --- the building's look -------------------------------------------------------------------------------------------
-const STAINS = { oxblood: 0x7b4a33, 'barn red': 0x8a3e2c, 'weathered grey': 0x7d776c, 'forest green': 0x3f5443, cedar: 0x9a6a43, 'log brown': 0x5e4532, ochre: 0xa8823f, 'slate blue': 0x4f6272, whitewash: 0xc9c2b0 };
-const ROOFS = { 'grey shingle': [0x55564c, 'shingle'], 'tar black': [0x3a3833, 'shingle'], 'green steel': [0x4a5a48, 'steel'], 'red steel': [0x7a3a2e, 'steel'], 'cedar shake': [0x7a6450, 'shake'] };
-const TRIMS = [0xd8ceb2, 0xe6e1d3, 0x435d49, 0x8a3e2c, 0x3a322a, 0xb8913f];
+const STAINS = { oxblood: 0x8a4a37, 'barn red': 0x8a3e2c, 'weathered grey': 0x7d776c, 'forest green': 0x3f5443, cedar: 0x9a6a43, 'log brown': 0x5e4532, ochre: 0xa8823f, 'slate blue': 0x4f6272, whitewash: 0xc9c2b0 };
+const ROOFS = { 'grey shingle': [0x55564c, 'shingle'], 'tar black': [0x3a3833, 'shingle'], 'green steel': [0x4a5a48, 'steel'], 'red steel': [0x8c3f32, 'steel'], 'cedar shake': [0x7a6450, 'shake'] };
+const TRIMS = [0xd8ceb2, 0xe9e2cf, 0x435d49, 0x8a3e2c, 0x3a322a, 0xb8913f];
 const DOORS = [0x435d49, 0x8a3e2c, 0x3a322a, 0x4f6272, 0xb8913f, 0x7b4a33];
 const LOOK_BY_KIND = {
   lodge: { stains: ['log brown', 'oxblood', 'forest green', 'cedar'], roofs: ['green steel', 'red steel', 'cedar shake'], porch: 0.8 },
@@ -686,7 +686,7 @@ const HAND = {
     } },
   25: { kind: 'lodge', keeper: 'Gus Lindgren', manner: 'gruff', priceMul: 0.95,
     sig: { family: 'cover', name: 'Moose Lake spray cover', price: 60, words: 'For Basswood when it’s blowing. Snaps down over the gunwales and keeps the chop out of your lap. Sits you steadier in a big sea.' },
-    look: { stain: 'oxblood', roof: 'red steel', trim: 0xe6e1d3, door: 0x435d49, porch: true },
+    look: { stain: 'oxblood', roof: 'red steel', trim: 0xe9e2cf, door: 0x435d49, porch: true },
     lines: {
       hello: ['Morning. Busy one. What’ll it be.', 'Yep. Moose Lake. Come in.'],
       stranger: ['Busiest landing in the Boundary Waters. Food’s there, board’s there. Get in line.'],
@@ -713,7 +713,7 @@ const HAND = {
     } },
   64: { kind: 'lodge', keeper: 'Lise Thibodeau', manner: 'keen', priceMul: 1.15,
     sig: { family: 'sail', name: 'East Bearskin downwind sail', price: 45, words: 'Two spruce poles and a square of canvas. On Clearwater with a west wind behind you it’s free miles. Don’t try it into the wind; I mean it.' },
-    look: { stain: 'barn red', roof: 'tar black', trim: 0xe6e1d3, door: 0x3a322a, porch: true },
+    look: { stain: 'barn red', roof: 'tar black', trim: 0xe9e2cf, door: 0x3a322a, porch: true },
     lines: {
       hello: ['Hey! Did you see the eagle on the way in?', 'Oh hey, you’re back! East Bearskin’s been flat all morning, so go now.'],
       stranger: ['Welcome to East Bearskin! I’m Lise, I’m here for the summer and I count loons. Food’s on the shelf, the board’s by the door.'],
@@ -759,7 +759,7 @@ const HAND = {
     } },
   36: { kind: 'river post', keeper: 'Myrna Sether', manner: 'dry', priceMul: 1.05,
     sig: { family: 'kneelers', name: 'Hog Creek kneeling pads', price: 16, words: 'Sheepskin over felt. I cut them on the kitchen table. Your knees will forgive you by Thursday.' },
-    look: { stain: 'cedar', roof: 'grey shingle', trim: 0xe6e1d3, door: 0x4f6272, porch: true },
+    look: { stain: 'cedar', roof: 'grey shingle', trim: 0xe9e2cf, door: 0x4f6272, porch: true },
     lines: {
       hello: ['Morning. The creek’s still there. I checked.', 'Back again. The mail’s late, so you’re the news.'],
       stranger: ['Thirty years at the post office in Isabella. Now I sell leeches to strangers. Food’s on the shelf. The board’s by the door.'],
@@ -777,7 +777,7 @@ const HAND = {
     } },
   49: { kind: 'lodge', keeper: 'Inga Bratvold', manner: 'warm', priceMul: 1.1,
     sig: { family: 'blanket', name: 'Bratvold wool blanket', price: 28, words: 'Wool from my sister’s sheep in Norway. Striped at the ends, the way our mother wove them.' },
-    look: { stain: 'forest green', roof: 'cedar shake', trim: 0xe6e1d3, door: 0x8a3e2c, porch: true },
+    look: { stain: 'forest green', roof: 'cedar shake', trim: 0xe9e2cf, door: 0x8a3e2c, porch: true },
     lines: {
       hello: ['God morgen! There’s lefse on the counter. Take two.', 'There you are, dear. Poplar Lake’s been calm all morning.'],
       stranger: ['Velkommen. I’m Inga. My husband built the cabins and I built everything else. Food’s on the shelf, the board’s by the door.'],

@@ -28,26 +28,69 @@ export const TRUCK = { speed: 9, accel: 1.6, wheelbase: 3.35, track: 1.86, axles
 // the pickup, in its own frame: +z forward, y up from the ground under its wheels
 function truckGeometry() {
   const b = new PropBuilder(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
-  const paint = C(0x7d3328), dark = C(0x2a2826), chrome = C(0x8b8d8e), tyre = C(0x161616), glass = C(0x26302f);
-  b.box(V(0, 0.72, -0.05), X, Y, Z, 0.97, 0.22, 2.62, TILE.PAINT, paint);            // the body's lower half
-  b.box(V(0, 1.12, 1.95), X, Y, Z, 0.95, 0.2, 0.68, TILE.PAINT, paint);               // the hood
-  b.box(V(0, 1.38, 0.55), X, Y, Z, 0.95, 0.46, 0.78, TILE.PAINT, paint);              // the cab
-  b.box(V(0, 1.5, 0.55), X, Y, Z, 0.955, 0.24, 0.7, TILE.GLASS, glass);               // its windows, round it
-  for (const s of [-1, 1]) b.box(V(0.92 * s, 1.12, -1.45), X, Y, Z, 0.05, 0.2, 1.12, TILE.PAINT, paint); // the bed's sides
-  b.box(V(0, 1.12, -2.6), X, Y, Z, 0.97, 0.2, 0.05, TILE.PAINT, paint);               // the tailgate
-  b.box(V(0, 0.62, 2.68), X, Y, Z, 1.0, 0.1, 0.06, TILE.METAL, chrome);               // the bumpers
-  b.box(V(0, 0.62, -2.7), X, Y, Z, 1.0, 0.1, 0.06, TILE.METAL, chrome);
-  b.box(V(0, 1.06, 2.64), X, Y, Z, 0.7, 0.13, 0.02, TILE.METAL, dark);                // the grille
-  for (const zw of [1.72, -1.63]) for (const s of [-1, 1]) {
-    b.cyl(V(0.82 * s, 0.4, zw), V(1.04 * s, 0.4, zw), 0.4, 0.4, 12, TILE.PLAIN, tyre, { cap0: true, cap1: true, capTile: TILE.PLAIN, capCol: tyre });
-    b.cyl(V(1.035 * s, 0.4, zw), V(1.045 * s, 0.4, zw), 0.22, 0.22, 10, TILE.METAL, chrome, { cap1: s > 0, cap0: s < 0, capTile: TILE.METAL, capCol: chrome });
+  // (the old lodge truck of the owner's second game: sage green, a cream band and roof, round lamps; the size, the wheels
+  // and the rack's bars where they were)
+  const paint = C(0x5f7f6a), cream = C(0xe8dfc6), dark = C(0x2a2b2f), chrome = C(0xc9ccc6), tyre = C(0x1b1b1c), glass = C(0x2e4048), seat = C(0x9a7a52);
+  const B = (x, y, z, hx, hy, hz, tile, col, o) => b.box(V(x, y, z), X, Y, Z, hx, hy, hz, tile, col, o);
+  const AX = [1.72, -1.63], RA = 0.5; // the axles, a wheel arch's radius
+  // the lower body, cut round the wheels: the side panels between the arches, and over each arch its curve
+  B(0, 0.62, 0.045, 0.86, 0.12, 1.1, TILE.PLAIN, dark); B(0, 0.7, 0, 0.72, 0.1, 2.6, TILE.PLAIN, dark);
+  for (const s of [-1, 1]) {
+    const x1 = 0.97 * s, side = (z0, z1) => B(0.92 * s, 0.72, (z0 + z1) / 2, 0.05, 0.22, (z1 - z0) / 2, TILE.PAINT, paint);
+    side(AX[0] + RA, 2.57); side(AX[1] + RA, AX[0] - RA); side(-2.67, AX[1] - RA);
+    for (const zw of AX) {
+      const n = 10, arc = (k, r) => V(x1, 0.42 + Math.sin((k / n) * Math.PI) * r, zw + Math.cos((k / n) * Math.PI) * r);
+      for (let k = 0; k < n; k++) {
+        const p = arc(k, RA), q = arc(k + 1, RA); if (p.y < 0.5) p.y = 0.5; if (q.y < 0.5) q.y = 0.5;
+        b.face([p, q, V(x1, 0.94, q.z), V(x1, 0.94, p.z)], TILE.PAINT, paint, { ref: V(0, 0.8, zw) });
+        b.face([p, q, V(0.6 * s, q.y, q.z), V(0.6 * s, p.y, p.z)], TILE.PLAIN, dark, { ref: V(0.8 * s, p.y * 2 - 0.42 + 0.05, zw + (p.z - zw) * 2) });
+        const o = 0.025 * s, r2 = RA + 0.045, u = arc(k, r2), v = arc(k + 1, r2); for (const w of [u, v]) if (w.y < 0.5) w.y = 0.5;
+        const lift = (w) => V(w.x + o, w.y, w.z);
+        b.face([lift(p), lift(q), lift(v), lift(u)], TILE.PAINT, cream, { ref: V(0, p.y, p.z) }); // the arch's lip
+        b.face([u, v, lift(v), lift(u)], TILE.PAINT, cream, { ref: V(x1, 0.42, zw) });
+      }
+    }
+    B(0.975 * s, 0.9, 0.05, 0.012, 0.035, 1.16, TILE.PAINT, cream); // the band along the doors
+    B(0.98 * s, 0.53, 0.05, 0.05, 0.02, 1.1, TILE.PLAIN, dark);     // the step
+    B(0.92 * s, 1.12, -1.45, 0.05, 0.2, 1.12, TILE.PAINT, paint); B(0.92 * s, 1.335, -1.45, 0.06, 0.018, 1.14, TILE.PAINT, cream); // the bed's side and its rail
+    for (const zd of [-0.13, 1.22]) B(0.957 * s, 1.0, zd, 0.004, 0.22, 0.006, TILE.PLAIN, dark);  // the door's seams
+    B(0.965 * s, 1.08, 0.02, 0.015, 0.014, 0.07, TILE.METAL, chrome);                              // its handle
+    B(1.06 * s, 1.36, 1.2, 0.07, 0.07, 0.02, TILE.PLAIN, dark);                                   // the mirror
+    for (const [z0, col, r] of [[2.625, C(0xf3ead0), 0.11]]) { b.cyl(V(0.74 * s, 1.07, z0), V(0.74 * s, 1.07, z0 + 0.045), r + 0.02, r + 0.015, 14, TILE.PLAIN, chrome, {}); b.cyl(V(0.74 * s, 1.07, z0), V(0.74 * s, 1.07, z0 + 0.04), r + 0.01, r, 14, TILE.PLAIN, col, { cap1: true, capTile: TILE.PLAIN }); }
+    B(0.86 * s, 1.02, -2.66, 0.055, 0.085, 0.012, TILE.PLAIN, C(0x9a2f26));                       // the tail lamp
+  }
+  B(0, 0.74, 2.6, 0.92, 0.2, 0.03, TILE.PAINT, paint); B(0, 0.74, -2.64, 0.92, 0.2, 0.03, TILE.PAINT, paint); // the ends
+  B(0, 1.09, 1.95, 0.95, 0.17, 0.68, TILE.PAINT, paint); B(0, 1.28, 1.93, 0.86, 0.025, 0.66, TILE.PAINT, paint); B(0, 1.31, 1.93, 0.07, 0.01, 0.64, TILE.PAINT, cream); // the hood
+  // the cab: its lower half, four posts, the panes between them leaning in to a cream roof
+  B(0, 1.11, 0.55, 0.95, 0.19, 0.78, TILE.PAINT, paint);
+  {
+    const y0 = 1.3, y1 = 1.77, lo = [0.95, 1.33, -0.23], hi = [0.84, 1.06, -0.17]; // half width, front, back at the foot and the top
+    const P = (s, e, t) => V(s * (lo[0] + (hi[0] - lo[0]) * t), y0 + (y1 - y0) * t, lo[e] + (hi[e] - lo[e]) * t), mid = V(0, 1.5, 0.5);
+    const pane = (p, q, r, u, w, tw) => { // a pane between four corners (foot, foot, top, top) in a frame w wide
+      b.face([p, q, r, u], TILE.PAINT, paint, { ref: mid });
+      const at = (f, g) => p.clone().lerp(q, f).lerp(u.clone().lerp(r, f), g), N = q.clone().sub(p).cross(u.clone().sub(p)).normalize(); if (N.dot(p.clone().sub(mid)) < 0) N.negate();
+      const c = [[w, tw], [1 - w, tw], [1 - w, 1 - tw], [w, 1 - tw]].map(([f, g]) => at(f, g).addScaledVector(N, 0.008));
+      b.face(c, TILE.GLASS, glass, { ref: mid, uvs: [[0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]] });
+    };
+    pane(P(-1, 1, 0), P(1, 1, 0), P(1, 1, 1), P(-1, 1, 1), 0.05, 0.1); pane(P(-1, 2, 0), P(1, 2, 0), P(1, 2, 1), P(-1, 2, 1), 0.14, 0.2);
+    for (const s of [-1, 1]) pane(P(s, 2, 0), P(s, 1, 0), P(s, 1, 1), P(s, 2, 1), 0.08, 0.1);
+    B(0, 1.8, 0.445, 0.88, 0.04, 0.66, TILE.PAINT, cream);
+  }
+  B(0, 0.95, -1.45, 0.87, 0.02, 1.12, TILE.WOOD, seat, { grain: 'z' });               // the bed's boards
+  B(0, 1.12, -2.6, 0.97, 0.2, 0.05, TILE.PAINT, paint); B(0, 1.335, -2.6, 0.98, 0.018, 0.06, TILE.PAINT, cream); // the tailgate
+  B(0, 0.62, 2.68, 1.0, 0.1, 0.06, TILE.METAL, chrome); B(0, 0.62, -2.7, 1.0, 0.1, 0.06, TILE.METAL, chrome);    // the bumpers
+  B(0, 1.06, 2.635, 0.56, 0.13, 0.012, TILE.PLAIN, dark); for (let k = 0; k < 4; k++) B(0, 0.965 + k * 0.063, 2.655, 0.56, 0.014, 0.012, TILE.PLAIN, chrome); // the grille
+  for (const zw of AX) for (const s of [-1, 1]) {
+    b.cyl(V(0.82 * s, 0.4, zw), V(1.0 * s, 0.4, zw), 0.4, 0.4, 20, TILE.PLAIN, tyre, { cap0: true, cap1: true, capTile: TILE.PLAIN, capCol: tyre });
+    b.cyl(V(1.0 * s, 0.4, zw), V(1.012 * s, 0.4, zw), 0.24, 0.23, 16, TILE.PLAIN, cream, { cap1: true, capTile: TILE.PLAIN });
+    b.cyl(V(1.012 * s, 0.4, zw), V(1.045 * s, 0.4, zw), 0.12, 0.07, 12, TILE.PLAIN, chrome, { cap1: true, capTile: TILE.PLAIN });
   }
   // the rack: a bar over the cab, a bar on posts at the tailgate, the canoe upside down along them
-  b.box(V(0, 1.9, 0.55), X, Y, Z, 0.95, 0.03, 0.04, TILE.METAL, dark);
-  for (const s of [-1, 1]) b.box(V(0.9 * s, 1.55, -2.45), X, Y, Z, 0.03, 0.36, 0.03, TILE.METAL, dark);
-  b.box(V(0, 1.92, -2.45), X, Y, Z, 0.95, 0.03, 0.04, TILE.METAL, dark);
+  B(0, 1.9, 0.55, 0.95, 0.03, 0.04, TILE.PLAIN, dark); for (const s of [-1, 1]) B(0.72 * s, 1.86, 0.55, 0.03, 0.03, 0.04, TILE.PLAIN, dark);
+  for (const s of [-1, 1]) B(0.9 * s, 1.55, -2.45, 0.03, 0.36, 0.03, TILE.PLAIN, dark);
+  B(0, 1.92, -2.45, 0.95, 0.03, 0.04, TILE.PLAIN, dark);
   const g = b.build();
-  const h = new PropBuilder(), shell = C(0x5b7a5a);
+  const h = new PropBuilder(), shell = C(0x9c4b3b); // (the green hull was lost on the green truck)
   buildHull(h, shell, shell.clone().offsetHSL(0, -0.05, 0.06), C(0x8a6a48), C(0xb59a6a));
   const hull = h.build();
   // the hull is built along x, gunwales up: turned over and along the truck, its gunwales on the bars

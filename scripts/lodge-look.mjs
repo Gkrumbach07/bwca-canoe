@@ -1,0 +1,160 @@
+// The outfitters' stores looked at, outside and in, by day and at dusk, and walked: from the foot of the steps, in at
+// the door, up the aisle to the counter, and E opens it. One browser, the loop stopped and stepped by hand.
+//   node scripts/lodge-look.mjs --map small --eps 25,51,38 --set out,in,dusk,walk,truck,still --out out-lodge
+// layout.json: every number of each store's layout and every obstacle round it; --same <file> fails when one has moved
+// from that run's.
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+
+const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
+const APP = process.env.APP || 'http://localhost:5322';
+const OUT = path.resolve(arg('out', 'out-lodge')), SETS = arg('set', 'out,in,dusk,walk,truck,still').split(','), MAP = arg('map', 'small');
+const EPS = arg('eps', '25,51,38').split(',').map(Number), SAME = arg('same', null);
+mkdirSync(OUT, { recursive: true });
+function findPw() {
+  if (process.env.PW) return process.env.PW;
+  const base = path.join(homedir(), '.npm/_npx');
+  for (const d of existsSync(base) ? readdirSync(base) : []) { const p = path.join(base, d, 'node_modules/playwright-core'); if (existsSync(p)) return p; }
+  return 'playwright-core';
+}
+const { chromium } = createRequire(import.meta.url)(findPw());
+const log = (...a) => console.log(new Date().toISOString().slice(11, 23), ...a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=metal', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const P = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+let errs = 0, code = 0;
+P.on('pageerror', (e) => { errs++; log('pageerror', (e.stack || e.message).slice(0, 500)); });
+P.on('console', (m) => { if (m.type() === 'error') log('console', m.text().slice(0, 240)); });
+const until = async (fn, a, ms = 120000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await P.evaluate(fn, a).catch(() => false)) return; await sleep(400); } throw new Error('timed out: ' + fn); };
+const check = (name, pass, more) => { log(pass ? 'PASS' : 'FAIL', name, more); if (!pass) code = 1; };
+const layouts = {};
+try {
+  await P.goto(`${APP}/?map=${MAP}`, { timeout: 200000, waitUntil: 'domcontentloaded' });
+  await until(() => !!(window.__game && window.__game.title && typeof window.__game.step === 'function'), null, 200000);
+  await P.evaluate(async () => { const g = window.__game, ep = g.world.entryPoints.find((e) => e.ep === 30); g.title.setPick('sandbox'); await g.title.newSeason(ep, { confirm: false }); });
+  await until(() => window.__game.title.state === 'game' && !window.__game.player.teleporting);
+  await sleep(2000);
+  await P.evaluate(async () => {
+    const g = window.__game, T = g.THREE;
+    window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; await new Promise((r) => setTimeout(r, 200));
+    g.renderer.setPixelRatio(1); g.renderer.setSize(960, 600, false); g.post.resize(960, 600); g.camera.aspect = 1.6; g.camera.updateProjectionMatrix();
+    if (g.weather) { g.weather.set('clear'); g.weather._strikeIn = 1e9; } g.wind.override = 1.5; g.wind.speed = 1.5;
+    window.__M = await import('/src/lookboard.js');
+    window.__calm = () => { g.outfitter.arrival = null; if (g.outfitter.open) g.outfitter.hide(); };
+    window.__clock = (h) => { g.day.setClock(2026, 190, h); g.day.running = false; };
+    // the walker set down at (a, b) in the store's frame, facing (da, db)
+    window.__stand = (a, c, da, dc, n = 30) => {
+      const L = window.__L, A = L.axes.a, B = L.axes.b, x = L.centre.x + A.x * a + B.x * c, z = L.centre.z + A.z * a + B.z * c, dx = A.x * da + B.x * dc, dz = A.z * da + B.z * dc;
+      g.player.input.down.clear(); g.chase.focus = null;
+      window.__M.place(g, { mode: 'walk', x, z, heading: Math.atan2(-dz, dx), drop: { x: L.dockSide.x, z: L.dockSide.z, heading: 0 } }); g.chase.setMode('third'); g.chase.snap(); g.advance(1 / 60, n);
+    };
+    // a picture from (a, y, b) to (a, y, b) of the store's frame (y over its floor)
+    window.__from = (e, l, fov) => {
+      const L = window.__L, A = L.axes.a, B = L.axes.b, w = ([a, y, c]) => new T.Vector3(L.centre.x + A.x * a + B.x * c, L.floorY + y, L.centre.z + A.z * a + B.z * c);
+      g.chase.focus = { pos: w(e), look: w(l) }; g.chase.first = true; g.camera.fov = fov || 60; g.camera.updateProjectionMatrix();
+    };
+    window.__snap = () => { g.step(1 / 60, 1); return g.renderer.domElement.toDataURL('image/jpeg', 0.88); };
+  });
+  const take = async (name, from, look, fov) => {
+    if (from) await P.evaluate(([e, l, f]) => window.__from(e, l, f), [from, look, fov]);
+    const u = await P.evaluate(() => { window.__snap(); return window.__snap(); });
+    writeFileSync(path.join(OUT, `${name}.jpg`), Buffer.from(u.split(',')[1], 'base64'));
+  };
+  const clock = async (h) => { await P.evaluate((q) => { window.__clock(q); window.__game.advance(1 / 60, 20); }, h); await sleep(2300); }; // (the glass goes by a timer every 2 s)
+  for (const ep of EPS) {
+    await P.evaluate(async (n) => {
+      const g = window.__game, e = g.world.entryPoints.find((q) => q.ep === n); window.__calm(); const pump = setInterval(() => g.advance(1 / 60, 2), 60); await Promise.race([g.player.teleport(e.x, e.z), new Promise((r) => setTimeout(r, 40000))]); clearInterval(pump); window.__calm();
+      for (let i = 0; i < 120 && !g.props.storeLayout(n); i++) { g.advance(1 / 60, 3); await new Promise((r) => setTimeout(r, 200)); }
+    }, ep);
+    await P.evaluate(async (n) => { // the ground under it as fine as it will get, the store built again over it
+      const g = window.__game; for (let i = 0; i < 25; i++) { g.advance(1 / 60, 6); await new Promise((r) => setTimeout(r, 120)); } window.__L = g.props.storeLayout(n); window.__clock(10.5); window.__stand(0, 9, 0, -1, 60); window.__calm(); await new Promise((r) => setTimeout(r, 1500)); window.__L = g.props.storeLayout(n);
+    }, ep);
+    const L = await P.evaluate((n) => {
+      const g = window.__game, L = window.__L, num = (v) => (typeof v === 'number' ? +v.toFixed(3) : Array.isArray(v) ? v.map(num) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, q]) => typeof q !== 'function').map(([k, q]) => [k, num(q)])) : v);
+      const { mesh, glass, glow, boardCanvas, boardTex, site, ...rest } = L, obs = [], seen = new Set();
+      for (const e of g.tiles.tiles.values()) for (const o of e.obstacles || []) if (!seen.has(o) && Math.hypot(o.x - L.centre.x, o.z - L.centre.z) < 16) { seen.add(o); if (!o.tree) obs.push(num(o)); }
+      const r = g.renderer.info.render; g.step(1 / 60, 1);
+      return { layout: num(rest), obs: obs.map((o) => JSON.stringify(o)).sort(), tris: mesh.geometry.attributes.position.count / 3, meshes: mesh.parent.children.length, look: L.look, draws: r.calls, all: r.triangles };
+    }, ep);
+    layouts[ep] = { layout: L.layout, obs: L.obs };
+    log('store', ep, L.layout.name, L.look, { tris: L.tris, meshes: L.meshes, obstacles: L.obs.length, stairs: L.layout.stairs });
+    if (SAME) {
+      const was = JSON.parse(readFileSync(path.resolve(SAME), 'utf8'))[ep], a = JSON.stringify(was && was.layout), c = JSON.stringify(L.layout), gone = was ? was.obs.filter((o) => !L.obs.includes(o)) : ['no store'], come = was ? L.obs.filter((o) => !was.obs.includes(o)) : [];
+      check(`${ep}: the layout and every obstacle where they were`, a === c && !gone.length && !come.length, { layout: a === c, gone: gone.slice(0, 3), come: come.slice(0, 3) });
+    }
+    if (SETS.includes('out')) {
+      await take(`${ep}-o1-front`, [2.6, 2.2, 13.5], [-0.3, 1.9, 0], 52);
+      await take(`${ep}-o2-stoveside`, [-10.5, 2.4, 7], [-1.5, 1.7, -0.5], 52);
+      await take(`${ep}-o3-woodside`, [10, 2.2, 6.5], [1.5, 1.5, -0.5], 52);
+      await take(`${ep}-o4-porch`, [2.7, 1.5, 5.5], [-1.4, 1.35, 4.1], 66);
+      await take(`${ep}-o5-behind`, [-7, 2.6, -10.5], [0, 1.7, 0], 52);
+      await take(`${ep}-o6-far`, [6, 3, 34], [0, 2.4, 0], 40);
+    }
+    const inside = async (k) => {
+      await take(`${ep}-${k}1-room`, [-0.25, 1.65, 3.5], [0.1, 1.25, -3], 70);
+      await take(`${ep}-${k}2-counter`, [0.4, 1.6, -0.9], [0.9, 1.25, -3.9], 66);
+      await take(`${ep}-${k}3-stove`, [0.0, 1.55, -1.5], [-2.6, 0.95, -3.1], 66);
+      await take(`${ep}-${k}4-food`, [-2.55, 1.5, 1.6], [-1.2, 0.85, 0.0], 66);
+      await take(`${ep}-${k}5-gear`, [0.75, 1.75, 2.0], [2.7, 1.0, -0.4], 66);
+      await take(`${ep}-${k}6-back`, [0.3, 1.6, -2.0], [-0.3, 1.45, 4], 74);
+    };
+    if (SETS.includes('in')) { await P.evaluate(() => window.__stand(0.1, 2.3, 0, -1)); await clock(10.5); await inside('i'); }
+    if (SETS.includes('still')) { // a slow look along the front and through the room: what jumps between frames 4 mm apart
+      for (const [n, e, l, d] of [['out', [2.6, 2.2, 13.5], [-0.3, 1.9, 0], [0.004, 0, 0]], ['in', [-0.25, 1.65, 3.4], [0.1, 1.25, -3], [0, 0, -0.004]]]) {
+        const r = await P.evaluate(([e0, l0, d0]) => {
+          const g = window.__game, W = 480, H = 300, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }), F = [];
+          for (let i = 0; i < 12; i++) { window.__from(e0.map((v, k) => v + d0[k] * i), l0.map((v, k) => v + d0[k] * i), 55); g.step(1 / 600, 1); if (i < 2) continue; x.drawImage(g.renderer.domElement, 0, 0, W, H); const q = x.getImageData(0, 0, W, H).data, s = new Float32Array(W * H); for (let k = 0; k < W * H; k++) s[k] = 0.3 * q[k * 4] + 0.59 * q[k * 4 + 1] + 0.11 * q[k * 4 + 2]; F.push(s); }
+          // a pixel that goes one way and back is a flicker; one that goes on is only the view moving
+          let back = 0, jump = 0, sum = 0; for (let i = 1; i < F.length - 1; i++) for (let k = 0; k < W * H; k++) { const a = F[i][k] - F[i - 1][k], q = F[i + 1][k] - F[i][k]; sum += Math.abs(a); if (a * q < 0) { const m = Math.min(Math.abs(a), Math.abs(q)); if (m > 6) back++; if (m > 20) jump++; } }
+          const n = (F.length - 2) * W * H; return { mean: +(sum / n).toFixed(3), backPpm: Math.round(back / n * 1e6), jumpPpm: Math.round(jump / n * 1e6), draws: g.renderer.info.render.calls };
+        }, [e, l, d]);
+        log('still', ep, n, r);
+      }
+      log('frame', ep, await P.evaluate(async () => { const g = window.__game, gl = g.renderer.getContext(), px = new Uint8Array(4), t = []; window.__from([2.6, 2.2, 13.5], [-0.3, 1.9, 0], 55); for (let i = 0; i < 60; i++) { const a = performance.now(); g.step(1 / 60, 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); } t.sort((p, q) => p - q); return { med: +t[30].toFixed(2), p90: +t[54].toFixed(2) }; }));
+    }
+    if (SETS.includes('dusk')) {
+      await P.evaluate(() => window.__stand(0, 9, 0, -1)); await clock(20.9);
+      await take(`${ep}-d1-front`, [2.6, 2.2, 13.5], [-0.3, 1.9, 0], 52);
+      await take(`${ep}-d2-far`, [6, 3, 34], [0, 2.4, 0], 40);
+      await P.evaluate(() => window.__stand(0.1, 2.3, 0, -1)); await sleep(300);
+      await take(`${ep}-d3-room`, [-0.25, 1.65, 3.5], [0.1, 1.25, -3], 70);
+      await take(`${ep}-d4-counter`, [0.4, 1.6, -0.9], [0.9, 1.25, -3.9], 66);
+      await P.evaluate(() => window.__stand(0, 9, 0, -1)); await clock(22.6);
+      await take(`${ep}-n1-front`, [2.6, 2.2, 13.5], [-0.3, 1.9, 0], 52);
+    }
+    if (SETS.includes('walk')) {
+      await clock(10.5);
+      const w = await P.evaluate(() => {
+        const g = window.__game, p = g.player, L = window.__L, A = L.axes.a, B = L.axes.b, inS = () => { const dx = p.x - L.centre.x, dz = p.z - L.centre.z; return [dx * A.x + dz * A.z, dx * B.x + dz * B.z]; };
+        const s = L.stairs, way = [[-0.25, 5.2], [-0.25, 3.2], [-0.15, 1.9], [-0.15, -1.3], [0.6, -1.75]], out = { at: [], ok: true };
+        window.__calm(); window.__stand(s.a, s.foot + 1.2, 0, -1, 10); g.camera.fov = 60; g.camera.updateProjectionMatrix();
+        for (const [a, c] of way) {
+          let n = 0, d = 9;
+          for (; n < 600; n++) { const [pa, pc] = inS(); d = Math.hypot(a - pa, c - pc); if (d < 0.3) break; const da = a - pa, dc = c - pc, dx = A.x * da + B.x * dc, dz = A.z * da + B.z * dc; g.chase.viewYaw = g.chase.forwardYaw = Math.atan2(-dz, dx); p.input.down.clear(); p.input.down.add('KeyW'); g.advance(1 / 60, 1); }
+          out.at.push({ to: [a, c], frames: n, off: +d.toFixed(2) }); if (d >= 0.3) { out.ok = false; break; }
+        }
+        p.input.down.clear(); out.mode = p.mode; out.inside = L.inside(p.x, p.z); out.floor = +(p.altitude - L.floorY).toFixed(3); out.pos = inS().map((v) => +v.toFixed(2));
+        g.chase.focus = null; g.chase.setMode('first'); { const dx = A.x * 0.4 - B.x, dz = A.z * 0.4 - B.z; p.heading = Math.atan2(-dz, dx); } g.chase.snap(); g.advance(1 / 60, 2); g.chase.viewYaw = p.heading; g.chase.viewPitch = -0.45; g.advance(1 / 60, 20); window.__calm(); return out;
+      });
+      await take(`${ep}-w1-at-counter`);
+      await P.keyboard.press('e'); await P.evaluate(() => window.__game.step(1 / 60, 3));
+      const open = await P.evaluate(() => ({ hot: window.__game.outfitter.hot && window.__game.outfitter.hot.key, open: !!window.__game.outfitter.open, tab: window.__game.outfitter.tab }));
+      check(`${ep}: walked in at the door to the counter, and E opens it`, w.ok && w.inside && open.open, { ...w, ...open });
+      await sleep(400); await P.screenshot({ path: path.join(OUT, `${ep}-w2-open.jpg`), type: 'jpeg', quality: 80 });
+      await P.keyboard.press('Escape'); await P.evaluate(() => { window.__game.step(1 / 60, 3); window.__calm(); });
+    }
+  }
+  if (SETS.includes('truck')) { // the truck set down on level ground before the last store, looked at from both ends
+    await clock(10.5);
+    const t = await P.evaluate(() => { const g = window.__game, T = g.outfitter.truck || g.truck, m = T.ensure(), L = window.__L, A = L.axes.a, B = L.axes.b, a = 6.5, c = 9; window.__stand(0, 12, 0, 1); const x = L.centre.x + A.x * a + B.x * c, z = L.centre.z + A.z * a + B.z * c, c2 = m.clone(); let y = -1e9; for (const [q, r] of [[0, 0], [1, 1.7], [-1, 1.7], [1, -1.7], [-1, -1.7]]) y = Math.max(y, g.tiles.groundAt(x + q, z + r)); c2.matrixAutoUpdate = true; c2.position.set(x, y, z); c2.rotation.y = Math.atan2(B.x, B.z) + 0.5; c2.visible = true; g.scene.add(c2); return { tris: m.geometry.attributes.position.count / 3, y: y - L.floorY }; });
+    log('truck', t);
+    await take('t1-truck-front', [9.5, t.y + 1.7, 14.6], [6.5, t.y + 0.95, 9], 48);
+    await take('t2-truck-side', [2.0, t.y + 1.6, 12.2], [6.5, t.y + 0.95, 9], 48);
+    await take('t3-truck-back', [2.6, t.y + 2.1, 4.2], [6.5, t.y + 0.9, 9], 48);
+  }
+  check('no page errors', errs === 0, { errs });
+} catch (e) { log('FAILED', e.stack || String(e)); code = 1; await P.screenshot({ path: path.join(OUT, 'failed.jpg'), type: 'jpeg' }).catch(() => {}); }
+writeFileSync(path.join(OUT, 'layout.json'), JSON.stringify(layouts));
+await b.close(); process.exit(code);

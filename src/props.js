@@ -17,6 +17,7 @@ import { SIGN_HEAD_UV, SIGN_GLYPH_ASPECT, signGlyphUv } from './prop-kit.js'; //
 import { tileCreeks, BROOK } from './creeks.js'; // the wetlands round: brooks, beaver dams and lodges
 import { roadExclusions, DECK, tileChains, chainsNear } from './roads.js'; // stream E3: the roads in 3D (round 5: every road, by tile)
 import { nearRoad } from './road-grade.js'; // round 4: a portage's sign kept off the roads (the truck's way)
+import { fieldstone, chimney, loftWindow, railing, slats, lanterns, glowGeometry, whenLettered, drawName, drawInner, innerRows, drawCountry, INNER, LOFT, CHIM, BRASS, STONE as FIELD } from './lodge.js'; // the look of the stores
 import { cabinExclusions, tileCabins } from './cabins.js'; // round 4 C: a few cabins at the edge
 // round 4: whether (x, z) stands on a road (its half width and pad m, the water's pieces too: the graded table has only
 // the land's)
@@ -603,44 +604,62 @@ const signCache = new Map();
 function signMaterial(name) {
   let m = signCache.get(name);
   if (m) return m;
-  const c = document.createElement('canvas'); c.width = 512; c.height = 112;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#e2d6b6'; ctx.fillRect(0, 0, 512, 112);
-  for (let i = 0; i < 26; i++) { // the board's grain under the paint, and a little weather
-    const y = (i * 41) % 112;
-    ctx.strokeStyle = `rgba(120,95,60,${0.04 + (i % 4) * 0.015})`; ctx.lineWidth = 1 + (i % 3);
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(160, y + 2, 340, y - 3, 512, y + 1); ctx.stroke();
-  }
-  ctx.strokeStyle = '#5e4429'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 496, 96);
-  ctx.fillStyle = '#35261a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  let size = 46; ctx.font = `600 ${size}px Georgia, "Times New Roman", serif`;
-  while (ctx.measureText(name).width > 464 && size > 18) { size -= 2; ctx.font = `600 ${size}px Georgia, "Times New Roman", serif`; }
-  ctx.fillText(name, 256, 58);
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 224;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  whenLettered(() => { drawName(c, name); tex.needsUpdate = true; });
   m = makeToonMaterial({ vertexColors: false, map: tex, side: THREE.DoubleSide });
   signCache.set(name, m);
   return m;
 }
 
-// the store's painted signs inside: cream letters on a green board, a material per text (the name sign's program)
-function shelfSignMaterial(text) {
-  const key = `shelf:${text}`;
-  let m = signCache.get(key);
+// the store's painted signs inside: cream letters on green boards, all on one sheet and in one mesh (signsGeometry)
+function innerSignMaterial(world) {
+  let m = signCache.get('inner');
   if (m) return m;
-  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#2f4537'; ctx.fillRect(0, 0, 512, 96);
-  ctx.strokeStyle = '#d9cfae'; ctx.lineWidth = 4; ctx.strokeRect(10, 10, 492, 76);
-  ctx.fillStyle = '#e6dcbc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  let size = 44; const font = () => `600 ${size}px Georgia, "Times New Roman", serif`;
-  ctx.font = font();
-  const spaced = text.split('').join('\u200a');
-  while (ctx.measureText(spaced).width > 440 && size > 16) { size -= 2; ctx.font = font(); }
-  ctx.fillText(spaced, 256, 51);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const c = document.createElement('canvas'); c.width = INNER.w; c.height = INNER.h;
+  const rows = innerRows(SIGNS), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  whenLettered(() => { drawInner(c, rows); drawCountry(c.getContext('2d'), 0, INNER.map[0], INNER.w, INNER.map[1], world); tex.needsUpdate = true; });
   m = makeToonMaterial({ vertexColors: false, map: tex, side: THREE.DoubleSide });
-  signCache.set(key, m);
+  m.userData.rows = rows;
+  signCache.set('inner', m);
   return m;
+}
+// flat arrays in the store's frame -> a mesh's geometry in the tile's (origin O, axes X and Z)
+function setInFrame({ position: P, normal: N, uv }, O, X, Z) {
+  const p = new Float32Array(P.length), n = new Float32Array(P.length);
+  for (let i = 0; i < P.length; i += 3) {
+    p[i] = O.x + X.x * P[i] + Z.x * P[i + 2]; p[i + 1] = O.y + P[i + 1]; p[i + 2] = O.z + X.z * P[i] + Z.z * P[i + 2];
+    n[i] = X.x * N[i] + Z.x * N[i + 2]; n[i + 1] = N[i + 1]; n[i + 2] = X.z * N[i] + Z.z * N[i + 2];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(uv), 2));
+  g.computeBoundingSphere();
+  return g;
+}
+// a flat picture facing N: its corners left top, right top, right foot, left foot, and [u0, u1, v0, v1]
+function picture(out, [a, b, c, d], [u0, u1, v0, v1]) {
+  const N = c.clone().sub(d).cross(a.clone().sub(d)).normalize();
+  for (const [q, u, v] of [[d, u0, v0], [c, u1, v0], [b, u1, v1], [d, u0, v0], [b, u1, v1], [a, u0, v1]]) { out.position.push(q.x, q.y, q.z); out.normal.push(N.x, N.y, N.z); out.uv.push(u, v); }
+}
+const flat = () => ({ position: [], normal: [], uv: [] });
+function signsGeometry(O, X, Z, world) {
+  const rows = innerSignMaterial(world).userData.rows, out = flat(), M = COUNTRY, mz = -ST.iD + 0.02;
+  for (const S of SIGNS) {
+    const [na, nb] = S.n, at = V(S.a + na * 0.002, S.y, S.b + nb * 0.002), r = V(nb, 0, -na).multiplyScalar(S.w / 2), h = S.h / 2; // r: the reader's right
+    const P = (s, y) => at.clone().addScaledVector(r, s).setY(S.y + y * h);
+    picture(out, [P(-1, 1), P(1, 1), P(1, -1), P(-1, -1)], rows.get(S.text).uv);
+  }
+  picture(out, [V(M.a0, M.y1, mz), V(M.a1, M.y1, mz), V(M.a1, M.y0, mz), V(M.a0, M.y0, mz)], [0, 1, 1 - (INNER.map[0] + INNER.map[1]) / INNER.h, 1 - INNER.map[0] / INNER.h]);
+  return setInFrame(out, O, X, Z);
+}
+// what burns after dark (lodge.js glowGeometry): its own light, in the signs' program
+let glowMat = null;
+function glowMaterial() {
+  if (glowMat) return glowMat;
+  const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 4, 4);
+  glowMat = makeToonMaterial({ vertexColors: false, map: new THREE.CanvasTexture(c), side: THREE.DoubleSide });
+  glowMat.color.set(0x000000); glowMat.emissive.set(0xffc46a); glowMat.emissiveIntensity = 1.15;
+  return glowMat;
 }
 
 // --- the outfitters' landings --------------------------------------------------------------------------------------
@@ -1123,14 +1142,14 @@ function shellBoxes() {
   return (shellOcc = out);
 }
 
-const PINE = 0xc0915c, PINE_DARK = 0x95683f, FLOOR = 0x8e6b4b, CEILING = 0xc79f6b, SHELF = 0xa97f53, IRON = 0x34322f;
+const PINE = 0xdcb486, PINE_DARK = 0x8d6440, FLOOR = 0xa98662, CEILING = 0xdcb888, SHELF = 0xc08e55, IRON = 0x35363a, BEAM = 0x6f4d32;
 const LABELS = [0x9a3b2e, 0x3e5f45, 0xd8c79a, 0x4c6178, 0xc28a3a, 0x7a4f3a, 0xb9b3a0, 0x2f3a33, 0xa85a3a, 0xc9b38a];
 const TIN = C(0xb9b6ae);
 
 // The outside of the walls: the siding (painted boards) cut round the openings, battens every 34 cm, corner boards,
 // the casings, sills and drip caps of the openings, the reveals through the wall, the sashes and their glass, the sill
-// under the walls; the soffits, the fascia and the barge boards; the backing board for the name over the door; the
-// stovepipe above the roof. The glass goes to its own builder (it casts no shadow, so the sun comes in).
+// under the walls; the soffits, the fascia and the barge boards; the backing board for the name over the door, the
+// window up in the gable and the lanterns (lodge.js; the chimney stands on the ground: buildStore). The glass goes to its own builder (it casts no shadow, so the sun comes in).
 function shellOutside(b, glass, rng) {
   const D = DEF_LOOK, stain = C(D.stain), batten = stain.clone().offsetHSL(0, 0, -0.03), trim = C(D.trim);
   WALLS.forEach((w, wi) => {
@@ -1156,7 +1175,7 @@ function shellOutside(b, glass, rng) {
         S(um, op.y1 - 0.025, gn, hu, 0.025, 0.022, TILE.PAINT, trim, 'x'); S(um, op.y0 + 0.03, gn, hu, 0.03, 0.022, TILE.PAINT, trim, 'x');
         S(um, ym, gn, 0.012, hy - 0.04, 0.016, TILE.PAINT, trim); S(um, ym, gn, hu - 0.04, 0.012, 0.016, TILE.PAINT, trim, 'x');
         glass.face([wp(w, op.u0, op.y1, gn), wp(w, op.u1, op.y1, gn), wp(w, op.u1, op.y0, gn), wp(w, op.u0, op.y0, gn)], TILE.GLASS, C(0xffffff), { ref: wp(w, um, ym, -1), uvs: [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]] });
-        S(um, op.y0 - 0.025, 0.035, hu + 0.1, 0.025, 0.05, TILE.PAINT, trim, 'x'); // sill
+        S(um, op.y0 - 0.03, 0.035, hu + 0.16, 0.03, 0.055, TILE.PAINT, trim, 'x'); // sill
         S(um, op.y0 - 0.1, 0.012, hu, 0.05, 0.012, TILE.PAINT, trim, 'x');       // apron
       } else {
         b.role = ROLE.FIX;
@@ -1165,15 +1184,14 @@ function shellOutside(b, glass, rng) {
       }
       // the casing round it, a head with a drip cap over it
       const yb = op.door ? op.y0 : op.y0 - 0.05;
-      S(op.u0 - 0.045, (yb + op.y1 + 0.1) / 2, 0.014, 0.045, (op.y1 + 0.1 - yb) / 2, 0.014, TILE.PAINT, trim);
-      S(op.u1 + 0.045, (yb + op.y1 + 0.1) / 2, 0.014, 0.045, (op.y1 + 0.1 - yb) / 2, 0.014, TILE.PAINT, trim);
-      S(um, op.y1 + 0.055, 0.016, (op.u1 - op.u0) / 2 + 0.1, 0.055, 0.016, TILE.PAINT, trim, 'x');
-      S(um, op.y1 + 0.12, 0.03, (op.u1 - op.u0) / 2 + 0.12, 0.01, 0.03, TILE.PAINT, trim, 'x');
+      S(op.u0 - 0.06, (yb + op.y1) / 2, 0.02, 0.06, (op.y1 - yb) / 2, 0.02, TILE.PAINT, trim);
+      S(op.u1 + 0.06, (yb + op.y1) / 2, 0.02, 0.06, (op.y1 - yb) / 2, 0.02, TILE.PAINT, trim);
+      S(um, op.y1 + 0.065, 0.028, (op.u1 - op.u0) / 2 + 0.16, 0.065, 0.028, TILE.PAINT, trim, 'x');
     }
     // battens every 34 cm, cut round the casings and the name board, up to the eave or under the rake
     b.role = ROLE.BATTEN;
     const blocks = w.open.map((op) => ({ u0: op.u0 - 0.12, u1: op.u1 + 0.12, y0: op.door ? -9 : op.y0 - 0.16, y1: op.y1 + 0.15 }));
-    if (wi === 0) blocks.push({ u0: ST.hW - 1.3, u1: ST.hW + 1.3, y0: 2.8, y1: 3.44 });
+    if (wi === 0) blocks.push({ u0: ST.hW - 1.3, u1: ST.hW + 1.3, y0: 2.8, y1: 3.44 }, { u0: ST.hW - LOFT.hw - 0.16, u1: ST.hW + LOFT.hw + 0.16, y0: LOFT.y0 - 0.09, y1: LOFT.y1 + 0.11 });
     for (let ub = 0.19; ub < w.len - 0.16; ub += 0.34) {
       const top = w.gable ? wtop(w, ub, false) - 0.1 : ST.eave - 0.005;
       let segs = [[ST.sill + 0.01, top]];
@@ -1202,27 +1220,22 @@ function shellOutside(b, glass, rng) {
   b.role = ROLE.TRIM;
   const top = (a) => sheath(a) + ST.th;
   for (const s of [-1, 1]) {
-    b.box(V(s * (ST.aE + 0.016), top(ST.aE) - 0.085, 0), AX, AY, AZ, 0.016, 0.085, ST.bE + 0.03, TILE.PAINT, trim, { grain: 'z' });
+    b.box(V(s * (ST.aE + 0.016), top(ST.aE) - 0.095, 0), AX, AY, AZ, 0.016, 0.095, ST.bE + 0.03, TILE.PAINT, trim, { grain: 'z' });
     const along = V(s * ST.aE, top(ST.aE) - top(0), 0), Lr = along.length(); along.normalize();
     const upv = AZ.clone().cross(along).normalize(); if (upv.y < 0) upv.negate();
-    for (const e of [-1, 1]) b.box(V(s * ST.aE / 2, (top(0) + top(ST.aE)) / 2, e * (ST.bE + 0.016)).addScaledVector(upv, -0.085), along, upv, AZ, Lr / 2 + 0.02, 0.085, 0.016, TILE.PAINT, trim, { grain: 'x' });
+    for (const e of [-1, 1]) b.box(V(s * ST.aE / 2, (top(0) + top(ST.aE)) / 2, e * (ST.bE + 0.016)).addScaledVector(upv, -0.11), along, upv, AZ, Lr / 2 + 0.02, 0.11, 0.02, TILE.PAINT, trim, { grain: 'x' });
   }
   // the backing board for the name, over the door
   b.box(V(0, 3.12, ST.hD + 0.022), AX, AY, AZ, 1.25, 0.28, 0.022, TILE.PAINT, trim, { grain: 'x' });
-  // the stovepipe above the roof: a collar on the cover, the pipe, a rain cap
-  b.role = ROLE.FIX;
-  const [pa, pb] = IN.stove.pipe, iron = C(IRON), yr = top(pa), pipeTop = ST.ridge + 0.75;
-  b.cyl(V(pa, sheath(pa) - 0.04, pb), V(pa, pipeTop, pb), 0.075, 0.075, 10, TILE.METAL, iron, {});
-  b.cyl(V(pa, yr - 0.02, pb), V(pa, yr + 0.06, pb), 0.11, 0.1, 10, TILE.METAL, iron.clone().offsetHSL(0, 0, 0.04), { cap1: true, capTile: TILE.METAL });
-  b.cyl(V(pa, pipeTop, pb), V(pa, pipeTop + 0.06, pb), 0.05, 0.05, 8, TILE.METAL, iron, {});
-  b.cyl(V(pa, pipeTop + 0.06, pb), V(pa, pipeTop + 0.17, pb), 0.17, 0.03, 10, TILE.METAL, iron, { cap0: true, capTile: TILE.METAL });
+  loftWindow(b, ST.hD, ROLE.TRIM, ROLE.FIX, trim);
+  lanterns(b, ST.hD);
 }
 
 // The inside of the shell: knotty pine boards up the walls to the ceiling (cut round the openings, their edges on the
 // casings), the casings and the window stools, the baseboards, the plank floor, the ceiling of boards between the
 // rafters, the ridge beam, the wall plates and the tie beams.
 function shellInside(b, rng) {
-  const pine = (r) => tone(PINE, r, 0.08, 0.012), groove = C(0x4a301c);
+  const pine = (r) => tone(PINE, r, 0.08, 0.012), groove = C(0x7a5534);
   WALLS.forEach((w) => {
     const n = -ST.wall, topI = (u) => wtop(w, u, true), u0w = ST.wall, u1w = w.len - ST.wall;
     const blocks = w.open.map((op) => ({ u0: op.u0 - 0.075, u1: op.u1 + 0.075, y0: op.door ? -9 : op.y0 - 0.11, y1: op.y1 + 0.09 }));
@@ -1248,7 +1261,7 @@ function shellInside(b, rng) {
           b.face(pts, TILE.SPLIT, col, { ref: wp(w, um, ya, 0), U: AY, o: wp(w, c0, 0, n), shift: sh });
         }
         // the groove at the board's edge, a dark line up it
-        if (c0 > u0w + 1e-3) { const g0 = c0 - 0.004, g1 = c0 + 0.004, yt = reach ? topI(c0) : y1; b.face([wp(w, g0, y0, n - 0.0015), wp(w, g1, y0, n - 0.0015), wp(w, g1, yt, n - 0.0015), wp(w, g0, yt, n - 0.0015)], TILE.PLAIN, groove, { ref: wp(w, c0, y0, 0) }); }
+        if (c0 > u0w + 1e-3) { const g0 = c0 - 0.004, g1 = c0 + 0.004, yt = reach ? topI(c0) : y1; b.face([wp(w, g0, y0, n - 0.006), wp(w, g1, y0, n - 0.006), wp(w, g1, yt, n - 0.006), wp(w, g0, yt, n - 0.006)], TILE.PLAIN, groove, { ref: wp(w, c0, y0, 0) }); }
       }
     }
     // the casings round the openings and the windows' stools and aprons
@@ -1298,13 +1311,22 @@ function shellInside(b, rng) {
     const A0 = ST.iW - 0.02, A1 = 0.06, p0 = V(s * A0, ceil(A0), 0), p1 = V(s * A1, ceil(A1), 0), along = p1.clone().sub(p0), L = along.length(); along.normalize();
     const upv = AZ.clone().cross(along).normalize(); if (upv.y < 0) upv.negate();
     for (let c = -ST.iD + 0.32; c < ST.iD - 0.2; c += 0.61) {
-      b.box(V((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, c).addScaledVector(upv, -0.07), along, upv, AZ, L / 2, 0.07, 0.024, TILE.WOOD, tone(0xa47a50, rng, 0.05), { grain: 'x', endTile: TILE.END });
+      b.box(V((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, c).addScaledVector(upv, -0.07), along, upv, AZ, L / 2, 0.07, 0.024, TILE.WOOD, tone(BEAM, rng, 0.04), { grain: 'x', endTile: TILE.END });
     }
     // the wall plate the rafters stand on
-    sbox(b, s * (ST.iW - 0.09), s * ST.iW, ceil(ST.iW) - 0.16, ceil(ST.iW - 0.09), -ST.iD, ST.iD, TILE.WOOD, C(0x9a7048), { grain: 'z' });
+    sbox(b, s * (ST.iW - 0.09), s * ST.iW, ceil(ST.iW) - 0.16, ceil(ST.iW - 0.09), -ST.iD, ST.iD, TILE.WOOD, C(BEAM), { grain: 'z' });
   }
-  sbox(b, -0.05, 0.05, ST.ridge - 0.025 - 0.22, ST.ridge - 0.02, -ST.iD, ST.iD, TILE.WOOD, C(0x8f6743), { grain: 'z' });
-  for (const t of IN.ties) sbox(b, -ST.iW, ST.iW, IN.tieY[0], IN.tieY[1], t - 0.05, t + 0.05, TILE.WOOD, tone(0x9c7450, rng, 0.04), { grain: 'x', endTile: TILE.END });
+  sbox(b, -0.05, 0.05, ST.ridge - 0.025 - 0.22, ST.ridge - 0.02, -ST.iD, ST.iD, TILE.WOOD, C(BEAM), { grain: 'z' });
+  for (const t of IN.ties) sbox(b, -ST.iW, ST.iW, IN.tieY[0], IN.tieY[1], t - 0.05, t + 0.05, TILE.WOOD, tone(BEAM, rng, 0.04), { grain: 'x', endTile: TILE.END });
+  // a king post on each tie up to the ridge, a strut from its foot out to the rafters either side (over the canoe)
+  for (const t of IN.ties) {
+    sbox(b, -0.06, 0.06, IN.tieY[1], ST.ridge - 0.24, t - 0.05, t + 0.05, TILE.WOOD, tone(BEAM, rng, 0.04), { grain: 'y' });
+    for (const s of [-1, 1]) {
+      const p0 = V(s * 0.05, 3.08, t), p1 = V(s * 1.15, ceil(1.15) - 0.1, t), along = p1.clone().sub(p0), L = along.length(); along.normalize();
+      const up = AZ.clone().cross(along).normalize(); if (up.y < 0) up.negate();
+      b.box(p0.clone().add(p1).multiplyScalar(0.5), along, up, AZ, L / 2, 0.045, 0.04, TILE.WOOD, tone(BEAM, rng, 0.04), { grain: 'x' });
+    }
+  }
 }
 
 // --- the goods ------------------------------------------------------------------------------------------------
@@ -1392,7 +1414,7 @@ function shelfGoods(b, kind, level, s, y0, room, ao, depth, c0, c1, rng) {
 // A double-sided shelf unit (a gondola) standing along the store at a: a kick base, the ends, a back down its middle,
 // four shelves a side with a pale price strip on their edges, a top; the goods on every shelf. Its boards go in `occ`.
 function gondola(b, g, kind, rng, occ) {
-  const { a, b0, b1, d, h } = g, hd = d / 2, wood = () => tone(SHELF, rng, 0.04), lip = C(0xd9cfb4);
+  const { a, b0, b1, d, h } = g, hd = d / 2, wood = () => tone(SHELF, rng, 0.04), lip = C(0xe0c9a0);
   sbox(b, a - hd + 0.04, a + hd - 0.04, 0, 0.1, b0 + 0.02, b1 - 0.02, TILE.WOOD, C(0x4a3b2e), { grain: 'z' });
   for (const e of [b0, b1 - 0.025]) sbox(b, a - hd, a + hd, 0, h, e, e + 0.025, TILE.WOOD, wood(), { grain: 'y', endTile: TILE.END });
   sbox(b, a - 0.012, a + 0.012, 0.1, h - 0.025, b0 + 0.025, b1 - 0.025, TILE.WOOD, tone(0x9b7450, rng, 0.04), { grain: 'z' });
@@ -1527,6 +1549,11 @@ function mapTable(b, rng, occ) {
     sbox(b, M.a0 + 0.06 + o, M.a0 + 0.3 + o, y + 0.008, y + 0.0085, M.b1 - 0.3 - o, M.b1 - 0.26 - o, TILE.PLAIN, C(0x2d4f66), { grain: 'x' });
   }
   for (let k = 0; k < 3; k++) sbox(b, M.a0 + 0.14, M.a1 - 0.14, 0.18 + k * 0.012, 0.19 + k * 0.012, M.b0 + 0.2, M.b0 + 0.62, TILE.PLAIN, C(cols[k + 1]), { grain: 'x' });
+  [0x8c3b2e, 0xd8c79c, 0x3f5c58].forEach((col, k) => {
+    const y = 0.18 + k * 0.075, a1 = M.a1 - 0.12, c1 = M.b1 - 0.14, a0 = M.a0 + 0.12 + k * 0.012, c0 = M.b1 - 0.6;
+    sbox(b, a0, a1, y, y + 0.07, c0, c1, TILE.CANVAS, tone(col, rng, 0.03), { grain: 'z' });
+    for (const u of [0.18, 0.74]) sbox(b, a0 - 0.004, a1, y - 0.001, y + 0.074, c0 + u * (c1 - c0), c0 + (u + 0.09) * (c1 - c0), TILE.CANVAS, C(k === 1 ? 0x8c3b2e : 0xe2d6b4), { grain: 'z', skip: ['-y'] });
+  });
   b.cyl(V(M.a1 - 0.12, top + 0.004, M.b0 + 0.12), V(M.a1 - 0.12, top + 0.004, M.b0 + 0.3), 0.004, 0.004, 6, TILE.PLAIN, C(0xd9a032), { cap0: true, cap1: true, capTile: TILE.PLAIN });
   occ.push(sobb(M.a0, M.a1, top - 0.04, top, M.b0, M.b1), sobb(M.a0 + 0.08, M.a1 - 0.08, 0.16, 0.18, M.b0 + 0.08, M.b1 - 0.08));
 }
@@ -1573,7 +1600,7 @@ function boardFrame(b) {
 // the counter across the back: a beadboard front on a kick, an end, a worn top, a shelf on the keeper's side; on it the
 // till, a bell, a jar of jerky, the permits, a rack of map sheets; the shelves on the back wall behind
 function counter(b, rng, occ) {
-  const K = IN.counter, top = K.h, stain = 0x6e4a30;
+  const K = IN.counter, top = K.h, stain = 0x7c4a30;
   for (let a = K.a0 + 0.03; a < K.a1 - 0.01; a += 0.09) {
     const a1 = Math.min(K.a1, a + 0.09);
     b.face([V(a, 0.1, K.b1), V(a1, 0.1, K.b1), V(a1, top - 0.045, K.b1), V(a, top - 0.045, K.b1)], TILE.WOOD, tone(stain, rng, 0.06, 0.01), { ref: V(a, 0.5, K.b0), U: AY, shift: [rng() * 3, rng() * 3] });
@@ -1581,15 +1608,16 @@ function counter(b, rng, occ) {
   }
   sbox(b, K.a0 + 0.03, K.a1, 0, 0.1, K.b1 - 0.05, K.b1 - 0.04, TILE.WOOD, C(0x3a2a20), { grain: 'x' });
   sbox(b, K.a0, K.a0 + 0.03, 0, top - 0.045, K.b0, K.b1, TILE.WOOD, tone(stain, rng, 0.04), { grain: 'y' });
-  sbox(b, K.a0 - 0.04, K.a1, top - 0.045, top, K.b0 - 0.02, K.b1 + 0.05, TILE.WOOD, C(0x8b6a4a), { grain: 'x', endTile: TILE.END });
+  sbox(b, K.a0 - 0.04, K.a1, top - 0.045, top, K.b0 - 0.02, K.b1 + 0.05, TILE.WOOD, C(0xc69a5e), { grain: 'x', endTile: TILE.END });
   sbox(b, K.a0 + 0.03, K.a1, 0.36, 0.38, K.b0, K.b1 - 0.02, TILE.WOOD, tone(stain, rng, 0.04), { grain: 'x' });
   occ.push(sobb(K.a0, K.a1, 0, top, K.b1 - 0.05, K.b1), sobb(K.a0 - 0.04, K.a1, top - 0.045, top, K.b0, K.b1 + 0.05), sobb(K.a0 + 0.03, K.a1, 0.36, 0.38, K.b0, K.b1));
   for (let a = K.a0 + 0.2; a < K.a1 - 0.25; a += 0.32 + rng() * 0.25) carton(b, a, 0.38, K.b0 + 0.18, 0.24 + rng() * 0.08, 0.2 + rng() * 0.08, 0.1 + rng() * 0.2, tone(0x9c7a52, rng, 0.06), (rng() - 0.5) * 0.12);
   // the till: a body, the sloped keys, the drawer, a little sign on top
   const ta = 2.05, tc = (K.b0 + K.b1) / 2;
-  sbox(b, ta - 0.19, ta + 0.19, top, top + 0.16, tc - 0.18, tc + 0.12, TILE.METAL, C(0x5a5650));
+  sbox(b, ta - 0.19, ta + 0.19, top, top + 0.16, tc - 0.18, tc + 0.12, TILE.PLAIN, C(0x4a5a50));
+  sbox(b, ta - 0.195, ta + 0.195, top + 0.045, top + 0.06, tc - 0.185, tc + 0.125, TILE.PLAIN, C(BRASS));
   placed(b, new THREE.Matrix4().makeRotationX(-0.5).setPosition(ta, top + 0.15, tc + 0.12), (t) => t.box(V(0, 0, 0.07), AX, AY, AZ, 0.18, 0.03, 0.08, TILE.METAL, C(0x6e6a62)));
-  sbox(b, ta - 0.17, ta + 0.17, top + 0.16, top + 0.27, tc - 0.16, tc - 0.08, TILE.METAL, C(0x5a5650));
+  sbox(b, ta - 0.17, ta + 0.17, top + 0.16, top + 0.27, tc - 0.16, tc - 0.08, TILE.PLAIN, C(0x4a5a50));
   sbox(b, ta - 0.1, ta + 0.1, top + 0.18, top + 0.25, tc - 0.08, tc - 0.075, TILE.PLAIN, C(0xd8cfa8));
   // the bell, a jar of jerky, the permits, the map sheets in a rack
   b.cyl(V(0.35, top, tc + 0.12), V(0.35, top + 0.012, tc + 0.12), 0.045, 0.045, 8, TILE.WOOD, C(0x3a2a20), { cap1: true });
@@ -1599,6 +1627,19 @@ function counter(b, rng, occ) {
   sbox(b, 1.29, 1.31, top + 0.025, top + 0.03, tc - 0.02, tc + 0.12, TILE.PLAIN, C(0x2a3a5a), { grain: 'z' });
   sbox(b, -0.48, -0.12, top, top + 0.03, tc - 0.1, tc + 0.1, TILE.WOOD, C(0x5a3a24), { grain: 'x' });
   for (let k = 0; k < 4; k++) placed(b, new THREE.Matrix4().makeRotationX(-0.25).setPosition(-0.42 + k * 0.085, top + 0.03, tc), (t) => t.box(V(0, 0.11, 0), AX, AY, AZ, 0.035, 0.11, 0.006, TILE.PLAIN, C([0xd8d4b8, 0xb9c9b0, 0xd9c79a, 0xc9d3c8][k]), { grain: 'y' }));
+  // the coffee urn and its mugs at the far end, a pie under way by the bell
+  const ua = 2.6, steel = C(0xb9bbb6), pot = C(0x35363a);
+  b.cyl(V(ua, top, tc), V(ua, top + 0.05, tc), 0.1, 0.1, 12, TILE.PLAIN, pot, { cap1: true, capTile: TILE.PLAIN });
+  b.cyl(V(ua, top + 0.05, tc), V(ua, top + 0.34, tc), 0.092, 0.092, 14, TILE.PLAIN, steel, {});
+  b.cyl(V(ua, top + 0.34, tc), V(ua, top + 0.39, tc), 0.096, 0.05, 14, TILE.PLAIN, steel.clone().offsetHSL(0, 0, 0.04), { cap1: true, capTile: TILE.PLAIN });
+  b.cyl(V(ua, top + 0.39, tc), V(ua, top + 0.415, tc), 0.018, 0.018, 6, TILE.PLAIN, pot, { cap1: true, capTile: TILE.PLAIN });
+  b.cyl(V(ua, top + 0.1, tc + 0.09), V(ua, top + 0.1, tc + 0.14), 0.012, 0.012, 6, TILE.PLAIN, pot, { cap1: true, capTile: TILE.PLAIN });
+  [[2.42, 0.17, 0x3f5c58], [2.52, 0.24, 0xe2d6b4], [2.66, 0.22, 0xb0402e]].forEach(([a, dc, col]) => {
+    b.cyl(V(a, top, tc + dc), V(a, top + 0.085, tc + dc), 0.036, 0.04, 9, TILE.PLAIN, C(col), { cap1: true, capTile: TILE.PLAIN, capCol: C(0x3a2418) });
+    sbox(b, a + 0.036, a + 0.062, top + 0.02, top + 0.065, tc + dc - 0.006, tc + dc + 0.006, TILE.PLAIN, C(col));
+  });
+  b.cyl(V(0.62, top, tc + 0.02), V(0.62, top + 0.035, tc + 0.02), 0.1, 0.13, 14, TILE.PLAIN, steel, {});
+  b.cyl(V(0.62, top + 0.034, tc + 0.02), V(0.62, top + 0.055, tc + 0.02), 0.13, 0.09, 14, TILE.PLAIN, C(0xc98f4e), { cap1: true, capTile: TILE.PLAIN, capCol: C(0xd6a05c) });
   // the shelves on the back wall behind the keeper, on brackets
   const B = IN.back;
   for (const y of [1.05, 1.45, 1.85]) {
@@ -1624,7 +1665,7 @@ function backGoods(b, y0, room, rng) {
 // pipe up through the roof, a sheet of iron on the wall behind, a box of split wood, a chair pulled up to it
 function stoveCorner(b, rng, occ) {
   const s = IN.stove, iron = C(0x3d3934), IRONT = TILE.PLAIN;
-  sbox(b, -ST.iW, -1.45, 0, 0.03, -ST.iD, -2.05, TILE.STONE, C(0x5e5a54), { grain: 'x' });
+  sbox(b, -ST.iW, -1.45, 0, 0.03, -ST.iD, -2.05, TILE.STONE, C(0x8b857c), { grain: 'x' });
   sbox(b, s.a0, s.a1, s.y0, s.y1, s.b0, s.b1, IRONT, iron, { grain: 'x' });
   sbox(b, s.a0 - 0.02, s.a1 + 0.02, s.y1, s.y1 + 0.02, s.b0 - 0.02, s.b1 + 0.02, IRONT, iron.clone().offsetHSL(0, 0, -0.03), { grain: 'x' });
   for (const [a, c] of [[s.a0 + 0.04, s.b0 + 0.04], [s.a1 - 0.04, s.b0 + 0.04], [s.a0 + 0.04, s.b1 - 0.04], [s.a1 - 0.04, s.b1 - 0.04]]) sbox(b, a - 0.02, a + 0.02, 0.03, s.y0, c - 0.02, c + 0.02, IRONT, iron, { grain: 'y' });
@@ -1641,9 +1682,12 @@ function stoveCorner(b, rng, occ) {
   b.tube([V(ka + 0.07, ky + 0.04, kc), V(ka + 0.13, ky + 0.09, kc), V(ka + 0.16, ky + 0.12, kc)], 0.014, 5, TILE.PLAIN, C(0x3d5a6a));
   const hd = []; for (let k = 0; k <= 8; k++) { const t = (k / 8) * Math.PI; hd.push(V(ka + Math.cos(t) * 0.07, ky + 0.11 + Math.sin(t) * 0.08, kc)); }
   b.tube(hd, 0.006, 4, TILE.PLAIN, C(0x2a2826));
-  // the heat shield on the wall behind it
-  sbox(b, -ST.iW, -ST.iW + 0.012, 0.12, 1.25, -3.4, -2.25, TILE.PLAIN, C(0x8d8c86), { grain: 'z' });
-  for (const [y, c] of [[0.12, -2.25], [1.25, -2.25]]) { void c; sbox(b, -ST.iW + 0.012, -ST.iW + 0.03, y - 0.01, y + 0.01, -3.4, -2.25, TILE.PLAIN, C(0x6e6d68), { grain: 'z' }); }
+  // the chimney's stone on the wall behind it, from the hearth to the plate, and a pine shelf across it
+  fieldstone(b, V(-ST.iW + 0.02, 0, -2.1), AZ.clone().negate(), AY, AX, 1.5, 2.52, rng);
+  sbox(b, -ST.iW, -ST.iW + 0.02, 0, 2.52, -2.1, -2.08, TILE.STONE, C(FIELD)); sbox(b, -ST.iW, -ST.iW + 0.02, 0, 2.52, -3.62, -3.6, TILE.STONE, C(FIELD));
+  sbox(b, -ST.iW, -ST.iW + 0.19, 1.5, 1.56, -3.55, -2.15, TILE.WOOD, C(BEAM), { grain: 'z', endTile: TILE.END });
+  b.cyl(V(-ST.iW + 0.1, 1.56, -3.35), V(-ST.iW + 0.1, 1.72, -3.35), 0.05, 0.04, 9, TILE.PLAIN, C(0x3f5c58), { cap1: true, capTile: TILE.PLAIN });
+  b.cyl(V(-ST.iW + 0.1, 1.56, -3.2), V(-ST.iW + 0.1, 1.66, -3.2), 0.04, 0.04, 9, TILE.PLAIN, C(0xb0402e), { cap1: true, capTile: TILE.PLAIN, capCol: TIN });
   // the wood box with split wood in it
   const w = IN.wood, bw = C(0x7a5a3a);
   sbox(b, w.a0, w.a1, 0, 0.42, w.b0, w.b0 + 0.02, TILE.WOOD, bw, { grain: 'x' });
@@ -1660,7 +1704,7 @@ function stoveCorner(b, rng, occ) {
 }
 // a plain kitchen chair in its own frame, facing -x (the seat's front at -x), the floor at y = 0
 function chair(t, rng) {
-  const wood = tone(0x7a5232, rng, 0.04), r = 0.2;
+  const wood = tone(0x8a5c38, rng, 0.04), r = 0.2;
   t.box(V(0, 0.45, 0), AX, AY, AZ, r, 0.02, r, TILE.WOOD, wood, { grain: 'x' });
   for (const [x, z] of [[-r + 0.03, -r + 0.03], [-r + 0.03, r - 0.03], [r - 0.03, -r + 0.03], [r - 0.03, r - 0.03]]) t.box(V(x, 0.215, z), AX, AY, AZ, 0.016, 0.215, 0.016, TILE.WOOD, wood, { grain: 'y' });
   for (const z of [-r + 0.03, r - 0.03]) t.box(V(r - 0.03, 0.7, z), AX, AY, AZ, 0.016, 0.23, 0.016, TILE.WOOD, wood, { grain: 'y' });
@@ -1676,6 +1720,7 @@ function overhead(b, rng, occ) {
   b.addBuilt(g);
   occ.push(obb(V(IN.canoe.a, IN.tieY[1] + 0.3, 0), AX, AY, AZ, 0.45, 0.3, 2.3));
   const L = IN.lamp, sTop = L.y + 0.2, sBot = L.y + 0.06, green = C(0x3f5a46), white = C(0xece6d6);
+  countryFrame(b); pike(b);
   b.cyl(V(L.a, ST.ridge - 0.25, L.b), V(L.a, sTop + 0.04, L.b), 0.004, 0.004, 4, TILE.PLAIN, C(0x2a2826), {});
   b.cyl(V(L.a, sTop, L.b), V(L.a, sTop + 0.05, L.b), 0.03, 0.025, 8, TILE.PLAIN, green, { cap1: true, capTile: TILE.PLAIN });
   const sides = 14, ring = (y, r) => Array.from({ length: sides + 1 }, (_, i) => { const t = (i / sides) * Math.PI * 2; return V(L.a + Math.cos(t) * r, y, L.b + Math.sin(t) * r); });
@@ -1690,10 +1735,30 @@ function overhead(b, rng, occ) {
   b.cyl(V(L.a, L.y + 0.075, L.b), V(L.a, L.y + 0.025, L.b), 0.03, 0.034, 8, TILE.PLAIN, C(0xfff2d0), { cap1: true, capTile: TILE.PLAIN, capCol: C(0xfff6e0) });
   void rng;
 }
+// the frame of the big map of the country, up on the back wall over the permits (the map itself: signsGeometry)
+const COUNTRY = { a0: -0.42, a1: 1.12, y0: 2.66, y1: 3.56 };
+function countryFrame(b) {
+  const M = COUNTRY, c = -ST.iD, w = C(BEAM), t = 0.06;
+  for (const [a0, a1, y0, y1] of [[M.a0 - t, M.a0, M.y0 - t, M.y1 + t], [M.a1, M.a1 + t, M.y0 - t, M.y1 + t], [M.a0, M.a1, M.y1, M.y1 + t], [M.a0, M.a1, M.y0 - t, M.y0]]) sbox(b, a0, a1, y0, y1, c, c + 0.04, TILE.WOOD, w, { grain: a1 - a0 > 0.1 ? 'x' : 'y' });
+  sbox(b, M.a0, M.a1, M.y0, M.y1, c, c + 0.012, TILE.PLAIN, C(0xd8cda4));
+}
+// a northern pike on its board, on the back wall by the stove
+function pike(b) {
+  const a = -1.42, y = 2.2, c = -ST.iD;
+  sbox(b, a - 0.52, a + 0.52, y - 0.14, y + 0.14, c, c + 0.025, TILE.WOOD, C(BEAM), { grain: 'x' });
+  const t = new PropBuilder(), green = C(0x6a7a4c), pale = C(0xcfc79a);
+  const at = (u) => V(-0.44 + 0.84 * u, 0.02 * Math.sin(u * 3), 0), R0 = (u) => (u < 0.22 ? 0.022 + u * 0.2 : u < 0.7 ? 0.066 : 0.066 - (u - 0.7) * 0.15);
+  t.tube(Array.from({ length: 11 }, (_, i) => at(i / 10)), R0, 10, TILE.PLAIN, green, { cap0: true, cap1: true });
+  const fin = (pts) => { for (const s of [-1, 1]) t.face(pts.map(([u, v]) => V(u, v, s * 0.004)), TILE.PLAIN, C(0x8a5a34), { ref: V(0, 0, -s) }); };
+  fin([[0.38, 0], [0.5, 0.1], [0.46, 0], [0.5, -0.1]]); fin([[0.2, 0.05], [0.26, 0.13], [0.33, 0.1], [0.32, 0.03]]); fin([[0.2, -0.04], [0.26, -0.12], [0.33, -0.09], [0.32, -0.03]]); fin([[-0.02, -0.05], [0.04, -0.11], [0.08, -0.05]]);
+  t.box(V(-0.02, -0.045, 0.045), AX, AY, AZ, 0.32, 0.014, 0.012, TILE.PLAIN, pale);
+  t.cyl(V(-0.33, 0.022, 0.028), V(-0.33, 0.022, 0.046), 0.009, 0.009, 6, TILE.PLAIN, C(0x1c1a16), { cap1: true, capTile: TILE.PLAIN });
+  b.addBuilt(t.build().applyMatrix4(new THREE.Matrix4().makeScale(1, 1, 0.62).setPosition(a, y, c + 0.055)));
+}
 // the boards the painted signs are on (the letters are a texture of their own, per store): the shelf units' headers
 // stand on two posts on their tops; the others are on the walls and the gear's top shelf
 function signBoards(b) {
-  const wood = C(0x5a3e28);
+  const wood = C(BEAM);
   for (const g of [IN.food, IN.tackle]) {
     const c = (g.b0 + g.b1) / 2;
     sbox(b, g.a - 0.012, g.a + 0.012, g.h + 0.02, g.h + 0.26, c - 0.58, c + 0.58, TILE.WOOD, wood, { grain: 'z' });
@@ -1718,8 +1783,15 @@ function doorway(b, rng) {
     b.box(P(w - 0.12, 1.0, n * (th / 2 + 0.03)), dir, AY, nrm, 0.02, 0.02, 0.025, TILE.METAL, C(0x8a7a5a));
   }
   b.role = ROLE.FIX;
-  sbox(b, DOOR.a - 0.62, DOOR.a + 0.62, 0, 0.012, ST.iD - 1.15, ST.iD - 0.12, TILE.CANVAS, C(0x7a4a3a), { grain: 'z' });
-  sbox(b, DOOR.a - 0.55, DOOR.a + 0.55, 0.012, 0.014, ST.iD - 1.08, ST.iD - 0.19, TILE.CANVAS, C(0x9a7a4a), { grain: 'z' });
+  { // the braided rug inside it: an oval of rings, each beside the next (none over another, so nothing fights)
+    const rc = ST.iD - 0.635, ha = 0.62, hc = 0.515, rings = [[1, 0x8c3b2e], [0.8, 0xd8c79c], [0.62, 0x3f5c58], [0.4, 0x8c3b2e], [0, 0]], n = 24;
+    const P = (k, q) => V(DOOR.a + Math.cos((k / n) * 6.28319) * ha * q, 0.012, rc + Math.sin((k / n) * 6.28319) * hc * q);
+    for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < n; k++) {
+      const [q0, col] = rings[i], q1 = rings[i + 1][0], pts = q1 ? [P(k, q0), P(k + 1, q0), P(k + 1, q1), P(k, q1)] : [P(k, q0), P(k + 1, q0), V(DOOR.a, 0.012, rc)];
+      b.face(pts, TILE.ROPE, C(col), { ref: V(DOOR.a, -1, rc), U: V(-Math.sin(((k + 0.5) / n) * 6.28319), 0, Math.cos(((k + 0.5) / n) * 6.28319)) });
+      if (!i) b.face([P(k, 1), P(k + 1, 1), P(k + 1, 1).setY(0), P(k, 1).setY(0)], TILE.ROPE, C(0x6e2e24), { ref: V(DOOR.a, 0, rc) });
+    }
+  }
   // the paddle rail inside the front wall, left of the door (as you face out), and four paddles leaning on it
   const rz = ST.iD - 0.045;
   sbox(b, -2.62, -1.12, 1.38, 1.44, rz - 0.03, rz + 0.03, TILE.WOOD, C(PINE_DARK), { grain: 'x' });
@@ -1942,10 +2014,10 @@ const STOOP_HW = 1.15; // a stoop's flight, half its width
 function porchAndSteps(b, porch, g, look, rng, occ) {
   const fw = porch ? ST.hW + 0.1 : STOOP_HW, sa = porch ? 0 : DOOR.a;
   const ys = -0.04, d = porch ? 1.8 : 1.2, a0 = sa - fw - (porch ? 0 : 0.1), a1 = sa + fw + (porch ? 0 : 0.1), s0 = ST.hD, s1 = ST.hD + d;
-  const out = { deck: [a0, a1, s0, s1], treads: [], walls: [], posts: [] }, deck = C(0x8f8576), frameC = C(0x6a6255);
+  const out = { deck: [a0, a1, s0, s1], treads: [], walls: [], posts: [] }, deck = C(0xa99a80), frameC = C(0x6a6255), trim = C(look.trim), post = trim.clone().lerp(C(0xcabfa3), 0.35);
   // the deck: planks across, on a rim joist; posts down to the ground under its front edge
   for (let s = s0 + 0.005; s < s1 - 0.02;) {
-    const w = 0.13 + rng() * 0.03, e = Math.min(s1, s + w), col = tone(0x8f8576, rng, 0.08);
+    const w = 0.13 + rng() * 0.03, e = Math.min(s1, s + w), col = tone(0xa99a80, rng, 0.07);
     const k = Math.max(1, Math.ceil((a1 - a0) / 1.6));
     for (let j = 0; j < k; j++) { const p0 = a0 + ((a1 - a0) * j) / k, p1 = a0 + ((a1 - a0) * (j + 1)) / k; sbox(b, p0, p1, ys - 0.035, ys, s, e, TILE.WOOD, col, { grain: 'x', skip: ['-y', ...(j > 0 ? ['-x'] : []), ...(j < k - 1 ? ['+x'] : [])], shift: [rng() * 3, rng() * 3] }); }
     s = e + 0.008;
@@ -1960,8 +2032,8 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
     sbox(b, a - 0.045, a + 0.045, gy, ys - 0.2, pb - 0.045, pb + 0.045, TILE.WOOD, frameC, { grain: 'y' });
   }
   // the dark under the deck
-  // a low deck is skirted with boards; a high one stands open on its posts, braced
-  if (ys - gmin < 0.75) skirt(b, [[a0 + 0.06, s0], [a0 + 0.06, s1 - 0.06], [a1 - 0.06, s1 - 0.06], [a1 - 0.06, s0]], ys - 0.19, g, rng, V((a0 + a1) / 2, 0, (s0 + s1) / 2 - 0.3));
+  // slats down to the ground round it, the dark behind them; a very high one stands open on its posts, braced
+  if (ys - gmin < 1.7) slats(b, [[a0 + 0.04, s0], [a0 + 0.04, s1 - 0.05], [a1 - 0.04, s1 - 0.05], [a1 - 0.04, s0]], ys - 0.19, g, post, V((a0 + a1) / 2, 0, (s0 + s1) / 2 - 0.3));
   else for (let k = 0; k < postsA.length - 1; k++) {
     const pa = postsA[k], qa = postsA[k + 1], pb = s1 - 0.1, top = ys - 0.22, bot = Math.max(g(pa, pb), g(qa, pb)) + 0.25;
     if (top - bot < 0.4) continue;
@@ -1972,7 +2044,16 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
   if (porch) {
     // posts up to a header, the roof sloping from the wall to it, a ceiling under, the cover by the look
     const yw = 2.6, yf = 2.3, sF = s1 + 0.2, roofY = (s) => yw + ((yf - yw) * (s - s0)) / (sF - s0), hb = s1 - 0.1, hTop = roofY(hb) - ST.th - 0.02;
-    for (const a of postsA) { sbox(b, a - 0.055, a + 0.055, ys, hTop - 0.14, hb - 0.055, hb + 0.055, TILE.WOOD, tone(0x8a7c68, rng, 0.04), { grain: 'y', endTile: TILE.END }); out.posts.push([a, hb]); }
+    for (const a of postsA) {
+      sbox(b, a - 0.055, a + 0.055, ys, hTop - 0.14, hb - 0.055, hb + 0.055, TILE.PAINT, post, { grain: 'y' }); out.posts.push([a, hb]);
+      sbox(b, a - 0.075, a + 0.075, ys, ys + 0.13, hb - 0.075, hb + 0.075, TILE.PAINT, post, { grain: 'x' }); sbox(b, a - 0.075, a + 0.075, hTop - 0.2, hTop - 0.14, hb - 0.075, hb + 0.075, TILE.PAINT, post, { grain: 'x' });
+      for (const s of [-1, 1]) { // knee braces up to the header
+        if (a + s * 0.42 < a0 - 0.05 || a + s * 0.42 > a1 + 0.05) continue;
+        const p0 = V(a + s * 0.03, hTop - 0.56, hb), p1 = V(a + s * 0.4, hTop - 0.15, hb), along = p1.clone().sub(p0), L = along.length(); along.normalize();
+        const up = AZ.clone().cross(along).normalize(); if (up.y < 0) up.negate();
+        b.box(p0.clone().add(p1).multiplyScalar(0.5), along, up, AZ, L / 2, 0.035, 0.03, TILE.PAINT, post, { grain: 'x' });
+      }
+    }
     sbox(b, a0 - 0.05, a1 + 0.05, hTop - 0.14, hTop, hb - 0.06, hb + 0.06, TILE.PAINT, C(look.trim), { grain: 'x' });
     sbox(b, a0 - 0.05, a1 + 0.05, roofY(sF) - 0.14, roofY(sF), sF, sF + 0.025, TILE.PAINT, C(look.trim), { grain: 'x' });
     const slope = V(0, yf - yw, sF - s0).normalize(), upv = V(0, slope.z, -slope.y);
@@ -1985,12 +2066,14 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
       for (let a = a0 + 0.15; a < a1; a += 0.4) b.box(V(a, mid.y + 0.012, mid.z), AX, upv, slope, 0.008, 0.012, L / 2, TILE.PLAIN, col.clone().offsetHSL(0, 0, 0.03), { grain: 'z' });
     } else b.face(roofPts, TILE.ROOF, col, { ref: V(0, 0, s0 + 1), U: AX, scale: look.roofKind === 'shake' ? 1.45 : 1 });
     b.face([V(a0 - 0.05, yf, sF), V(a1 + 0.05, yf, sF), V(a1 + 0.05, yf - ST.th, sF), V(a0 - 0.05, yf - ST.th, sF)], TILE.WOOD, col.clone().offsetHSL(0, 0, -0.06), { ref: V(0, yf, s0) });
-    for (const a of [a0 - 0.05, a1 + 0.05]) b.face([V(a, yw, s0), V(a, yf, sF), V(a, yf - ST.th - 0.12, sF), V(a, yw - ST.th - 0.12, s0)], TILE.WOOD, C(0x8a7c68), { ref: V(0, yw, s0 + 0.5) });
+    for (const a of [a0 - 0.05, a1 + 0.05]) b.face([V(a, yw, s0), V(a, yf, sF), V(a, yf - ST.th - 0.12, sF), V(a, yw - ST.th - 0.12, s0)], TILE.PAINT, trim, { ref: V(0, yw, s0 + 0.5) });
     occ.push(obb(mid.clone().addScaledVector(upv, -ST.th / 2), AX, upv, slope, (a1 - a0) / 2 + 0.05, ST.th, L / 2));
     // a bench under the front window
-    const bw = C(0x7a6a52);
-    sbox(b, 1.0, 2.45, 0.42, 0.46, s0 + 0.22, s0 + 0.58, TILE.WOOD, bw, { grain: 'x' });
-    for (const a of [1.08, 2.37]) sbox(b, a - 0.03, a + 0.03, ys, 0.42, s0 + 0.25, s0 + 0.55, TILE.WOOD, bw, { grain: 'y' });
+    const bw = C(0x6f8a78), bd = C(0x57705f);
+    for (let k = 0; k < 4; k++) sbox(b, 1.0, 2.45, 0.425, 0.46, s0 + 0.225 + k * 0.09, s0 + 0.305 + k * 0.09, TILE.PAINT, bw, { grain: 'x' });
+    for (const y of [0.56, 0.69]) sbox(b, 1.0, 2.45, y, y + 0.1, s0 + 0.19, s0 + 0.215, TILE.PAINT, bw, { grain: 'x' });
+    for (const a of [1.08, 1.72, 2.37]) sbox(b, a - 0.025, a + 0.025, ys, 0.79, s0 + 0.16, s0 + 0.19, TILE.PAINT, bd, { grain: 'y' });
+    for (const a of [1.08, 2.37]) sbox(b, a - 0.03, a + 0.03, ys, 0.425, s0 + 0.25, s0 + 0.55, TILE.PAINT, bd, { grain: 'y' });
     out.bench = [1.0, 2.45, s0 + 0.2, s0 + 0.6];
   }
   // the steps: risers of at most STEP_RISE, so the tread two up is still within the walker's step (player.js: 0.35 m)
@@ -2004,7 +2087,7 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
   const treads = rh * rises > 0.25 ? rises - 1 : 0, gFront = ys - rh * rises;
   for (let k = 1; k <= treads; k++) {
     const ty = ys - k * rh, ts = s1 + (k - 0.5) * run;
-    sbox(b, ca - sw, ca + sw, ty - 0.035, ty, ts - run / 2 - 0.01, ts + run / 2 + 0.01, TILE.WOOD, tone(0x8f8576, rng, 0.08), { grain: 'x', shift: [rng() * 3, rng() * 3] });
+    sbox(b, ca - sw, ca + sw, ty - 0.035, ty, ts - run / 2 - 0.01, ts + run / 2 + 0.01, TILE.WOOD, tone(0xa99a80, rng, 0.07), { grain: 'x', shift: [rng() * 3, rng() * 3] });
     sbox(b, ca - sw + 0.02, ca + sw - 0.02, ty - rh, ty - 0.035, ts - run / 2 + 0.005, ts - run / 2 + 0.03, TILE.WOOD, frameC, { grain: 'x' });
     out.treads.push({ a0: ca - sw, a1: ca + sw, b0: ts - run / 2, b1: ts + run / 2, y: ty });
   }
@@ -2023,16 +2106,11 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
     out.walls.push({ a: ca + side * (sw + 0.04), b: bEnd, r: NEWEL, top: last.y + RAIL_H });
     // and drawn: a post at the deck and the newel at the foot, a handrail and a mid rail between them over the walls
     // (cabins-2: the walls stood there with nothing drawn, a walker held off the flight's edge by air)
-    const pa = ca + side * (sw + 0.04), rail = tone(0x8a7c68, rng, 0.04);
+    const pa = ca + side * (sw + 0.04), rail = post;
     const yTop = ys + RAIL_H, yFoot = last.y + RAIL_H, gN = g(pa, bEnd) - 0.1, b0r = s1 + 0.04;
-    sbox(b, pa - 0.04, pa + 0.04, ys - 0.2, yTop, b0r - 0.04, b0r + 0.04, TILE.WOOD, rail, { grain: 'y', endTile: TILE.END });
-    sbox(b, pa - 0.06, pa + 0.06, gN, yFoot + 0.04, bEnd - 0.06, bEnd + 0.06, TILE.WOOD, rail, { grain: 'y', endTile: TILE.END });
-    for (const [y0, y1, h] of [[yTop, yFoot, 0.03], [yTop - 0.44, yFoot - 0.44, 0.022]]) {
-      const p0 = V(pa, y0, b0r), p1 = V(pa, y1, bEnd), along = p1.clone().sub(p0), L = along.length(); along.normalize();
-      const up = AX.clone().cross(along).normalize(); if (up.y < 0) up.negate();
-      b.box(p0.clone().add(p1).multiplyScalar(0.5), along, up, AX, L / 2, h, 0.025, TILE.WOOD, rail, { grain: 'x', endTile: TILE.END });
-    }
-    for (const t of out.treads) { const c = (t.b0 + t.b1) / 2; if (c > b0r + 0.3 && c < bEnd - 0.3 && Math.round((c - b0r) / run) % 3 === 0) sbox(b, pa - 0.025, pa + 0.025, t.y, t.y + RAIL_H - 0.03, c - 0.025, c + 0.025, TILE.WOOD, rail, { grain: 'y' }); }
+    sbox(b, pa - 0.04, pa + 0.04, ys - 0.2, yTop, b0r - 0.04, b0r + 0.04, TILE.PAINT, rail, { grain: 'y' });
+    sbox(b, pa - 0.06, pa + 0.06, gN, yFoot + 0.04, bEnd - 0.06, bEnd + 0.06, TILE.PAINT, rail, { grain: 'y' });
+    railing(b, [pa, b0r], [pa, bEnd], ys, last.y, rail, { h: RAIL_H });
   }
   if (treads) for (const side of [-1, 1]) {
     const p0 = V(ca + side * (sw - 0.03), ys - 0.06, s1), p1 = V(ca + side * (sw - 0.03), gFront - 0.05, s1 + treads * run + 0.05), along = p1.clone().sub(p0), L = along.length(); along.normalize();
@@ -2044,14 +2122,13 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
   // a railing round a deck that stands high (the gap left for the steps), and handrails down a long flight
   out.rails = [];
   if (!low) {
-    const rail = tone(0x8a7c68, rng, 0.04), ry = ys + 0.92, my = ys + 0.48;
+    const rail = post, ry = ys + 0.92;
     const runs = [[[a0 + 0.04, s0 + 0.05], [a0 + 0.04, s1 - 0.04]], [[a0 + 0.04, s1 - 0.04], [ca - sw - 0.04, s1 - 0.04]], [[ca + sw + 0.04, s1 - 0.04], [a1 - 0.04, s1 - 0.04]], [[a1 - 0.04, s1 - 0.04], [a1 - 0.04, s0 + 0.05]]];
     for (const [[pa, pc], [qa, qc]] of runs) {
       const L = Math.hypot(qa - pa, qc - pc); if (L < 0.2) continue;
-      const along = V(qa - pa, 0, qc - pc).normalize(), side = V(along.z, 0, -along.x), mid = V((pa + qa) / 2, 0, (pc + qc) / 2);
-      for (const [y, h] of [[ry, 0.03], [my, 0.022]]) b.box(mid.clone().setY(y), along, AY, side, L / 2, h, 0.025, TILE.WOOD, rail, { grain: 'x', endTile: TILE.END });
+      railing(b, [pa, pc], [qa, qc], ys, ys, rail, { h: RAIL_H });
       const n = Math.max(1, Math.round(L / 1.4));
-      for (let k = 0; k <= n; k++) { const t = k / n, x = pa + (qa - pa) * t, z = pc + (qc - pc) * t; sbox(b, x - 0.035, x + 0.035, ys, ry, z - 0.035, z + 0.035, TILE.WOOD, rail, { grain: 'y', endTile: TILE.END }); }
+      for (let k = 0; k <= n; k++) { const t = k / n, x = pa + (qa - pa) * t, z = pc + (qc - pc) * t; sbox(b, x - 0.04, x + 0.04, ys, ry + 0.03, z - 0.04, z + 0.04, TILE.PAINT, rail, { grain: 'y' }); }
       out.rails.push([Math.min(pa, qa) - 0.04, Math.max(pa, qa) + 0.04, Math.min(pc, qc) - 0.04, Math.max(pc, qc) + 0.04, ys + RAIL_H]);
     }
   }
@@ -2059,11 +2136,11 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
     if (!(walled[i] || (!low && treads >= 4))) continue;
     const a = ca + side * (sw + 0.03), p0 = V(a, ys + 0.9, s1), p1 = V(a, gFront + 0.9, s1 + treads * run), along = p1.clone().sub(p0), L = along.length(); along.normalize();
     const up = AX.clone().cross(along).normalize(); if (up.y < 0) up.negate();
-    b.box(p0.clone().add(p1).multiplyScalar(0.5), along, up, AX, L / 2 + 0.03, 0.025, 0.025, TILE.WOOD, tone(0x8a7c68, rng, 0.04), { grain: 'x', endTile: TILE.END });
-    for (const t of [0, 0.5, 1]) { const q = p0.clone().lerp(p1, t), gy = t === 1 ? gFront - 0.05 : ys - (t * treads + 0.5) * rh; sbox(b, a - 0.03, a + 0.03, gy, q.y, q.z - 0.03, q.z + 0.03, TILE.WOOD, tone(0x8a7c68, rng, 0.04), { grain: 'y' }); }
+    b.box(p0.clone().add(p1).multiplyScalar(0.5), along, up, AX, L / 2 + 0.03, 0.025, 0.025, TILE.PAINT, post, { grain: 'x' });
+    for (const t of [0, 0.5, 1]) { const q = p0.clone().lerp(p1, t), gy = t === 1 ? gFront - 0.05 : ys - (t * treads + 0.5) * rh; sbox(b, a - 0.03, a + 0.03, gy, q.y, q.z - 0.03, q.z + 0.03, TILE.PAINT, post, { grain: 'y' }); }
     if (walled[i]) { // the newel post at the foot (the walker's round end of the wall)
       const na = ca + side * (sw + 0.04), nb = s1 + treads * run - NEWEL;
-      b.cyl(V(na, g(na, nb) - 0.1, nb), V(na, gFront + rh + 0.98, nb), 0.07, 0.07, 8, TILE.WOOD, tone(0x8a7c68, rng, 0.04), { cap1: true, capTile: TILE.END });
+      b.cyl(V(na, g(na, nb) - 0.1, nb), V(na, gFront + rh + 0.98, nb), 0.07, 0.07, 8, TILE.PAINT, post, { cap1: true, capTile: TILE.PAINT });
     }
   }
   return out;
@@ -2071,23 +2148,28 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
 
 // A skirt of boards round the gap under a floor: down from y0 to a little into the ground along the polyline pts (in the
 // store's frame), facing away from `inside`, in pieces a metre or so long that follow the ground.
-function skirt(b, pts, y0, g, rng, inside, stone = false) {
+function skirt(b, pts, y0, g, rng, inside) {
   for (let i = 0; i < pts.length - 1; i++) {
-    const [a0, c0] = pts[i], [a1, c1] = pts[i + 1], L = Math.hypot(a1 - a0, c1 - c0), k = Math.max(1, Math.ceil(L / 1.0)), col = stone ? tone(0x8d877d, rng, 0.06) : tone(0x6f665a, rng, 0.05);
+    const [a0, c0] = pts[i], [a1, c1] = pts[i + 1], L = Math.hypot(a1 - a0, c1 - c0), k = Math.max(1, Math.ceil(L / 1.0)), col = tone(0x6f665a, rng, 0.05);
     for (let j = 0; j < k; j++) {
       const t0 = j / k, t1 = (j + 1) / k, pa = a0 + (a1 - a0) * t0, pc = c0 + (c1 - c0) * t0, qa = a0 + (a1 - a0) * t1, qc = c0 + (c1 - c0) * t1;
       const gp = g(pa, pc) - 0.08, gq = g(qa, qc) - 0.08;
       if (gp >= y0 && gq >= y0) continue;
-      if (stone) b.face([V(pa, Math.min(gp, y0), pc), V(qa, Math.min(gq, y0), qc), V(qa, y0, qc), V(pa, y0, pc)], TILE.STONE, col, { ref: inside, U: V(qa - pa, 0, qc - pc), scale: 0.7, shift: [rng() * 3, rng() * 3] });
-      else b.face([V(pa, Math.min(gp, y0), pc), V(qa, Math.min(gq, y0), qc), V(qa, y0, qc), V(pa, y0, pc)], TILE.WOOD, col, { ref: inside, U: AY, scale: 1.6, shift: [rng() * 3, rng() * 3] });
+      b.face([V(pa, Math.min(gp, y0), pc), V(qa, Math.min(gq, y0), qc), V(qa, y0, qc), V(pa, y0, pc)], TILE.WOOD, col, { ref: inside, U: AY, scale: 1.6, shift: [rng() * 3, rng() * 3] });
     }
   }
 }
-// what the store stands on: a skirt of boards round the crawl space under the sill, down into the ground, and a stone
-// at each corner where it meets the ground; on a bank, where the floor stands over a metre up, a fieldstone wall
-function foundation(b, g, rng, high) {
-  const hw = ST.hW - 0.05, hd = ST.hD - 0.05;
-  skirt(b, [[-hw, hd], [hw, hd], [hw, -hd], [-hw, -hd], [-hw, hd]], ST.base + 0.02, g, rng, V(0, 0, 0), high);
+// what the store stands on: a fieldstone wall round the crawl space under the sill, down into the ground (the front of it
+// under a porch, behind the slats, only a skirt of boards), and a stone at each corner where it meets the ground
+function foundation(b, g, rng, porch) {
+  const hw = ST.hW - 0.05, hd = ST.hD - 0.05, y1 = ST.base + 0.02;
+  if (porch) skirt(b, [[-hw, hd], [hw, hd]], y1, g, rng, V(0, 0, 0));
+  for (const [a, c, U, N, w] of [[-hw, hd, V(1, 0, 0), V(0, 0, 1), 2 * hw], [hw, hd, V(0, 0, -1), V(1, 0, 0), 2 * hd], [hw, -hd, V(-1, 0, 0), V(0, 0, -1), 2 * hw], [-hw, -hd, V(0, 0, 1), V(-1, 0, 0), 2 * hd]]) {
+    if (porch && N.z > 0) continue;
+    const low = (u) => g(a + U.x * u, c + U.z * u) - 0.06;
+    let y0 = y1; for (let u = 0; u <= w; u += 0.5) y0 = Math.min(y0, low(u));
+    if (y1 - y0 > 0.08) fieldstone(b, V(a, y0, c), U, AY, N, w, y1 - y0, rng, { low: (u) => low(u) - y0 });
+  }
   for (const [a, c] of [[-ST.hW, -ST.hD], [ST.hW, -ST.hD], [-ST.hW, ST.hD], [ST.hW, ST.hD]]) {
     const gy = g(a, c);
     if (gy < ST.base - 0.05) chunkStone(b, new THREE.Matrix4().makeRotationY(rng() * 6.28).scale(V(0.26, 0.22, 0.26)).setPosition(a, gy - 0.06, c), rng, tone(0x8e8780, rng, 0.08, 0.02));
@@ -2275,7 +2357,8 @@ function* buildStore(ctx, F, rng, ep, group, pieces, dock, site) {
   const b = new RoleBuilder(), occ = [...shellBoxes()];
   roofCover(b, look.roofKind, C(look.roof), rng);
   const pr = porchAndSteps(b, porch, gC, look, rng, occ);
-  foundation(b, gC, rng, -Math.min(gC(-ST.hW, ST.hD), gC(ST.hW, ST.hD), gC(0, ST.hD), gC(-ST.hW, -ST.hD), gC(ST.hW, -ST.hD)) > 1.0);
+  foundation(b, gC, rng, look.porch);
+  chimney(b, ST, (a) => sheath(a) + ST.th, gC, rng);
   const pile = woodpile(b, gC, rng, occ);
   const here = b.build();
   occlude(here, occ, { ground: (a, c) => gC(a, c), rays: 8, reach: 0.9, floor: 0.35 });
@@ -2311,13 +2394,10 @@ function* buildStore(ctx, F, rng, ep, group, pieces, dock, site) {
     sheet.receiveShadow = true; sheet.matrixAutoUpdate = false; sheet.updateMatrix(); sheet.name = `store ${ep.ep} map`;
     group.add(sheet);
   }
-  for (const S of SIGNS) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(S.w, S.h), shelfSignMaterial(S.text));
-    m.position.copy(at(S.a + S.n[0] * 0.002, S.y, S.b + S.n[1] * 0.002));
-    m.rotation.y = yawOf(X.clone().multiplyScalar(S.n[0]).addScaledVector(Z, S.n[1]));
-    m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.name = `store ${ep.ep} sign ${S.text}`;
-    group.add(m);
-  }
+  // the painted signs inside and the map of the country, one mesh; what burns after dark, shown while the glass is not
+  const signs = new THREE.Mesh(signsGeometry(O, X, Z, ctx.world), innerSignMaterial(ctx.world)), glow = new THREE.Mesh(setInFrame(glowGeometry(ST.hD, IN.lamp), O, X, Z), glowMaterial());
+  signs.name = `store ${ep.ep} signs`; glow.name = `store ${ep.ep} glow`; signs.receiveShadow = true; glow.visible = false;
+  for (const m of [signs, glow]) { m.matrixAutoUpdate = false; group.add(m); }
   // the walker: the walls (a gap at the door), the floor and the porch or stoop and each step to stand on, what stands
   // inside, the porch posts, the woodpile, the rack
   // (fb2 C, with stream E's player.js: the floor and the deck are `store`, each tread `stair` and the flight's side walls
@@ -2416,7 +2496,7 @@ function* buildStore(ctx, F, rng, ep, group, pieces, dock, site) {
       hot('maps', I.maps.a0, I.maps.a1, 0, I.maps.h + 0.06, I.maps.b0, I.maps.b1),
       hot('counter', I.counter.a0, I.counter.a1, 0, I.counter.h + 0.06, I.counter.b0, I.counter.b1),
     ],
-    boardCanvas: cv, boardTex: tex, mesh, glass,
+    boardCanvas: cv, boardTex: tex, mesh, glass, glow,
   };
   stores.set(ep.ep, L);
   notePlace(L); // round 2 markers: where the store stands, for a release outfitter-places.json was not made for
@@ -2442,12 +2522,12 @@ function buildRack(ctx, F, rng, ra, rb) {
   const tb = [rb - 1.25, rb + 1.25], pa = [ra - 0.62, ra + 0.62];
   let base = -Infinity;
   for (const s of tb) for (const a of pa) base = Math.max(base, F.G(a, s));
-  const timber = tone(0x8a7c68, rng, 0.05), lo = base + 0.66, hi = base + 1.36, top = base + 1.6;
+  const timber = tone(0xa8987c, rng, 0.05), lo = base + 0.66, hi = base + 1.36, top = base + 1.6;
   ctx.obstacles.push({ x: F.W(ra, rb)[0], z: F.W(ra, rb)[1], ux: F.Z.x, uz: F.Z.z, hx: 2.6, hz: 0.75, box: true });
   for (const s of tb) {
     for (const a of pa) {
       const g = F.G(a, s) - 0.4;
-      b.box(F.P(a, (g + top) / 2, s), F.X, F.Y, F.Z, 0.05, (top - g) / 2, 0.05, TILE.WOOD, tone(0x8a7c68, rng, 0.06), { grain: 'y', endTile: TILE.END });
+      b.box(F.P(a, (g + top) / 2, s), F.X, F.Y, F.Z, 0.05, (top - g) / 2, 0.05, TILE.WOOD, tone(0xa8987c, rng, 0.06), { grain: 'y', endTile: TILE.END });
     }
     for (const y of [lo, hi]) {
       b.box(F.P(ra, y, s + 0.075), F.X, F.Y, F.Z, 0.74, 0.065, 0.025, TILE.WOOD, timber, { grain: 'x', endTile: TILE.END });
