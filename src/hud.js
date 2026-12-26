@@ -1408,7 +1408,7 @@ export class Hud {
     else {
       // the sheet under the middle of the view (in the glance, the one you are on), and whether it is yours; in the
       // wild a lake is named only on a sheet of yours
-      const s = table ? sheetById(table.named) : sheetAt(v.cx, v.cz), mine = !!(s && sh.owned(s.id)), none = !sh.ownedSheets().length;
+      const s = table ? sheetById(table.named) : sheetAt(v.cx, v.cz), mine = !!(s && (table || look === 'whole' ? sh.owned(s.id) : sh.shown(s.id))), none = !sh.ownedSheets().length;
       const name = look !== 'owned' || mine ? w.lakeName(lakeHere()) || 'open country' : null;
       let title;
       if (table) title = s ? `The map table · ${s.title}` : 'The map table · the Boundary Waters';
@@ -1464,7 +1464,7 @@ export class Hud {
     ctx.lineCap = 'butt';
     for (const s of owned) {
       const [a, b] = toPx(s.x0, s.z0), [c, e] = toPx(s.x1, s.z1);
-      const across = (x, z) => { const n = sheetAt(x, z); return !!(n && sh.owned(n.id)); };
+      const across = (x, z) => { const n = sheetAt(x, z); return !!(n && sh.shown(n.id)); };
       // north, east, south, west; a shared edge is drawn once, from the sheet west or north of it
       const edges = [
         [a, b, c, b, across(s.cx, s.z0 - 1), false], [c, b, c, e, across(s.x1 + 1, s.cz), true],

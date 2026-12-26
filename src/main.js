@@ -65,6 +65,7 @@ import { CoopTrip } from './coop-trip.js'; // co-op phase 3, stream C: Adventure
 import { CoopNight } from './coop-night.js'; // co-op phase 3, stream A: the night together
 import { CoopSky } from './coop-sky.js'; // co-op phase 3, stream B: one sky (the host's wind, the weather's seed)
 import { CoopParties } from './coop-parties.js'; // co-op round 2: one set of parties (the host's seed and Traffic, everyone's camps)
+import { CoopMaps } from './coop-maps.js'; // co-op: shared map sheets and waypoints
 import { CoopAnim } from './coop-anim.js'; // co-op phase 3, stream B: a friend's figure does what they are doing
 import { inventory } from './inventory.js'; // fb A
 import { ITEMS, defineItem, itemDef, NEED } from './items.js'; // fb A (NEED: the fb4 join's room step)
@@ -1781,6 +1782,9 @@ async function main() {
     const updL = pointer.update.bind(pointer);
     pointer.update = (dt, shell) => { updL(dt, shell); try { locator.update(dt, shell); } catch (e) { if (!locator.warnedU) { locator.warnedU = true; console.warn('locator', e); } } };
     window.__game.locator = locator;
+    const ways = (window.__game.coopMaps = new CoopMaps(coop, { camera, hud, world, journal })); // co-op: shared sheets and waypoints (coop-maps.js), drawn after the camera too
+    const updW = pointer.update.bind(pointer);
+    pointer.update = (dt, shell) => { updW(dt, shell); try { ways.update(shell); } catch (e) { if (!ways.warned) { ways.warned = true; console.warn('coop-maps', e); } } };
   }
 
   // ==== loop tasks (2026-11-08): the late season ====

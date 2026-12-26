@@ -135,6 +135,7 @@ const NONE = new Set();
 
 class Sheets {
   constructor() {
+    this.lent = new Set(); // co-op: friends' sheets (coop-maps.js), never saved
     this.world = null; this.profile = null; this.trip = null; this.outfitter = null; this.inventory = null;
     this.version = 0;             // bumps when the sheets owned change
     this.ownedList = null;        // cached: the sheets the profile holds
@@ -190,16 +191,24 @@ class Sheets {
   // what the map draws now: 'open' | 'whole' | 'owned'
   view() { return this.open ? 'open' : this.whole ? 'whole' : 'owned'; }
   owned(id) { const s = sheetById(id); return !!(s && this.profile && this.profile.has(sheetKey(s.id))); }
+  // the sheets your map shows: yours, and in co-op the ones friends in the room lend you (coop-maps.js)
   ownedSheets() {
-    if (!this.ownedList) this.ownedList = this.profile ? SHEETS.filter((s) => this.profile.has(sheetKey(s.id))) : [];
+    if (!this.ownedList) this.ownedList = this.profile ? SHEETS.filter((s) => this.profile.has(sheetKey(s.id)) || this.lent.has(s.id)) : [];
     return this.ownedList;
+  }
+  mySheets() { return this.lent.size ? this.ownedSheets().filter((s) => this.owned(s.id)) : this.ownedSheets(); }
+  shown(id) { return this.owned(id) || this.lent.has(id); }
+  lend(ids) {
+    const next = new Set(ids.filter((id) => sheetById(id)));
+    if (next.size === this.lent.size && [...next].every((id) => this.lent.has(id))) return;
+    this.lent = next; this.ownedList = null; this.version++;
   }
   // true where the map shows its detail away from an outfitter: Sandbox, or a sheet you own (camp.js's dusk word and
   // the pin's lake name and count of portages read it)
   showsDetail(x, z) {
     if (this.open) return true;
     const s = sheetAt(x, z);
-    return !!(s && this.owned(s.id));
+    return !!(s && this.shown(s.id));
   }
 
   // the sheets the outfitter you are at sells at its map table, as a Set of ids (empty away from one)
