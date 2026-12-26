@@ -260,7 +260,6 @@ const GREENS = {
   rasp: [0x4f7a34, 0x5d8a3a, 0x6b9443, 0x587f37],
   june: [0x5b7f3c, 0x678c45, 0x4d6f33, 0x6f9148],
   cherry: [0x6a9a48, 0x76a352, 0x5e8c40, 0x82aa5a],
-  straw: [0x4f7f35, 0x5c8d3d, 0x6a9a45],
   bunch: [0x3f7034, 0x4a7d3a, 0x56893f],
   moss: [0x4d6b30, 0x5a7a36, 0x46622c],
 };
@@ -369,23 +368,39 @@ const LOOKS = {
     }
     return { plant: pl, fruit: fr };
   },
+  // (the Unity game's patch: toothed trefoils on stalks, folded along the rib, white flowers, the fruit hanging on its stem)
   strawberry(rng) {
-    const pl = new PropBuilder(), fr = [new PropBuilder(), new PropBuilder()], reds = [0xd12a2f, 0xe03a3a, 0xc8242a];
-    const n = 55 + Math.floor(rng() * 20);
+    const pl = new PropBuilder(), fr = [new PropBuilder(), new PropBuilder()], C = (h) => new THREE.Color(h), n = 26, a0 = rng() * 6.28, up = V(0, 1, 0);
+    const leafs = [0x5f8a45, 0x6f9a4a, 0x4c7a40, 0x86a955].map(C), rib = C(0x3f6a3a), stem = C(0x7c8a4c), white = C(0xf4efe2), heart = C(0xe0b63c), red = C(0xc8323a), dark = C(0x96242e), lit = C(0xe0574e), pale = C(0xe6d8b0);
+    const tri = (b, a, c, d, nr, col) => { for (const p of [a, c, d]) b.vert(p, nr, 0.5, 0.5, TILE.PLAIN, col); }, stalk = (b, a, c, r) => b.cyl(a, c, r, r * 0.8, 3, TILE.PLAIN, stem);
+    const trefoil = (at, way, len, tone) => {
+      for (let k = -1; k <= 1; k++) {
+        const d = way.clone().applyAxisAngle(up, k * 1.36).add(V(0, -0.12 - 0.12 * Math.abs(k), 0)).normalize(), s = up.clone().cross(d).normalize(), L = len * (k ? 0.95 : 1.05), tip = at.clone().addScaledVector(d, L), mid = at.clone().addScaledVector(d, L * 0.5);
+        for (const side of [1, -1]) {
+          const e = [at, ...[[0.22, 0.3], [0.45, 0.42], [0.55, 0.35], [0.76, 0.31]].map(([u, w]) => at.clone().addScaledVector(d, L * u).addScaledVector(s, side * L * w).add(V(0, L * 0.25 * w, 0))), tip], nr = V(0, 1.4, 0).addScaledVector(s, -side * 0.35).normalize(), c = side > 0 ? leafs[tone] : leafs[(tone + 2) % 4];
+          for (let j = 0; j < 5; j++) { if (side > 0) tri(pl, mid, e[j + 1], e[j], nr, c); else tri(pl, mid, e[j], e[j + 1], nr, c); }
+        }
+        const w = s.clone().multiplyScalar(L * 0.03), h = V(0, 0.0015, 0); tri(pl, at.clone().add(w).add(h), at.clone().sub(w).add(h), tip.clone().add(h), up, rib);
+      }
+    };
+    // a heart hung by its cap, pale at the shoulder, dark at the point
+    const fruit = (b, top, r, green) => {
+      const S = 7, y = [0, -0.35, -1.05, -1.75, -2.4], w = [0.35, 0.92, 1.05, 0.72, 0.12], cols = green ? [pale, white, pale, pale] : [lit, lit, red, dark], P = (i, k) => V(top.x + Math.cos((k / S) * 6.2832) * w[i] * r, top.y + y[i] * r, top.z + Math.sin((k / S) * 6.2832) * w[i] * r), N = (i, k) => V(Math.cos((k / S) * 6.2832), i <= 1 ? 0.7 : -0.35 * (i - 1), Math.sin((k / S) * 6.2832)).normalize();
+      for (let i = 0; i < 4; i++) for (let k = 0; k < S; k++) for (const [ii, kk] of [[i, k], [i, k + 1], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i + 1, k]]) b.vert(P(ii, kk), N(ii, kk), 0.5, 0.5, TILE.PLAIN, cols[i]);
+      for (let k = 0; k < 5; k++) { const a = k * 1.2566, d = V(Math.cos(a), 0, Math.sin(a)), s = V(-d.z, 0, d.x), o = top.clone().add(V(0, 0.12 * r, 0)), t = top.clone().addScaledVector(d, r * 1.25).add(V(0, -0.1 * r, 0)), m = top.clone().addScaledVector(d, r * 0.6); tri(b, o, m.clone().addScaledVector(s, r * 0.3), t, up, leafs[1]); tri(b, o, t, m.clone().addScaledVector(s, -r * 0.3), up, leafs[2]); }
+    };
     let nf = 0;
     for (let i = 0; i < n; i++) {
-      const a = rng() * 6.28, d = Math.sqrt(rng()) * 0.95, x = Math.cos(a) * d, z = Math.sin(a) * d * 0.8, y = 0.06 + rng() * 0.07;
-      const col = tone(pickR(rng, GREENS.straw), rng, 0.08, 0.02), r0 = rng() * 6.28;
-      for (let k = 0; k < 3; k++) { const t = r0 + (k / 3) * 6.28; leaf(pl, V(x, y, z), V(Math.cos(t), 0, Math.sin(t)), 0.075, 0.055, col, 0.2); }
-      if (rng() < 0.55) { // a berry or two hanging out past the leaves on its own stalk
-        for (let q = 0, m = 1 + (rng() < 0.4 ? 1 : 0); q < m; q++) {
-          const ba = rng() * 6.28, p = V(x + Math.cos(ba) * 0.085, 0.035 + rng() * 0.03, z + Math.sin(ba) * 0.085);
-          berry(fr[nf % 2], p, 0.017 + rng() * 0.005, tone(pickR(rng, reds), rng, 0.06, 0.01)); nf++;
-        }
-      } else if (rng() < 0.3) { // a white flower, five petals round a yellow eye
-        const p = V(x + 0.04, y + 0.025, z), w = new THREE.Color(0xf4f1e6), yl = new THREE.Color(0xe8c64a);
-        for (let k = 0; k < 5; k++) { const t = (k / 5) * 6.28; leaf(pl, p, V(Math.cos(t), 0, Math.sin(t)), 0.018, 0.016, w, 0); }
-        berry(pl, p.clone().add(V(0, 0.003, 0)), 0.005, yl);
+      const a = i * 2.39996 + a0, r = 0.95 * Math.sqrt((i + 0.4) / n) * (0.85 + 0.3 * rng()), at = V(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8), root = at.clone().add(V(0, -0.03, 0)), tall = 0.1 + 0.07 * rng(), leaves = 3 + Math.floor(rng() * 2.4);
+      for (let j = 0; j < leaves; j++) { const la = ((j + rng() * 0.6) / leaves) * 6.2832, o = V(Math.cos(la), 0, Math.sin(la)), top = at.clone().addScaledVector(o, 0.05 + 0.05 * rng()).add(V(0, tall * (0.7 + 0.45 * rng()), 0)); stalk(pl, root, top, 0.0026); trefoil(top, o, 0.056 + 0.022 * rng(), (i + j) % 4); }
+      if (i % 5 === 2) { // a flower, five petals round a yellow heart
+        const p = at.clone().add(V(Math.cos(a * 3) * 0.05, tall * 1.05, Math.sin(a * 3) * 0.05)), R = 0.017; stalk(pl, root, p, 0.0024);
+        for (let k = 0; k < 5; k++) { const t = k * 1.2566, o = V(Math.cos(t), 0.12, Math.sin(t)), s = V(-o.z, 0, o.x), m = p.clone().addScaledVector(o, R * 0.55), tip = p.clone().addScaledVector(o, R); tri(pl, p, m.clone().addScaledVector(s, -R * 0.42), tip, up, white); tri(pl, p, tip, m.clone().addScaledVector(s, R * 0.42), up, white); }
+        berry(pl, p.clone().add(V(0, 0.002, 0)), 0.005, heart);
+      }
+      if (i % 3 !== 1) { // a stem bent over with two to four on it
+        const f = fr[nf++ % 2], many = 2 + Math.floor(rng() * 2.2), fa = a * 1.7 + 1, o = V(Math.cos(fa), 0, Math.sin(fa)), bend = at.clone().addScaledVector(o, 0.07).add(V(0, tall * 1.12, 0)); stalk(f, root, bend, 0.0028);
+        for (let j = 0; j < many; j++) { const s = o.clone().applyAxisAngle(up, (j - (many - 1) / 2)), h = bend.clone().addScaledVector(s, 0.04 + 0.014 * j).add(V(0, -0.012 - 0.02 * rng(), 0)); stalk(f, bend, h, 0.002); fruit(f, h, 0.0135 + 0.004 * rng(), rng() < 0.1); }
       }
     }
     return { plant: pl, fruit: fr };
@@ -459,7 +474,7 @@ function shadeBy(geo, top) {
 }
 // the built looks, shared: key `${look}:${variant}:${stage}` -> { geo, plant, groups: [vertex counts] }
 const BUILT = new Map();
-function built(look, variant, stage = '') {
+export function built(look, variant, stage = '') {
   const key = `${look}:${variant}:${stage}`;
   let b = BUILT.get(key);
   if (b) return b;

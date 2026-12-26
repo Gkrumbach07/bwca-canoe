@@ -2,9 +2,9 @@ import { kv } from './store.js'; // the saves' store (IndexedDB, read into memor
 import * as THREE from 'three';
 import { clock12, esc } from './hud.js';
 import { fmtFt } from './units.js';
-import { GeoBuilder, vary } from './geobuilder.js';
-import { mulberry32, clamp, lerp, smoothstep, hash2 } from './rng.js';
-import { makeToonMaterial, smoothToon } from './rocks.js';
+import { fishTris, lureTris, bobberTris } from './catch-models.js';
+import { clamp, lerp, smoothstep, hash2 } from './rng.js';
+import { makeToonMaterial } from './rocks.js';
 import { makeLookMaterial } from './shading.js';
 import { buildRod } from './gear.js';
 import { SEATS, sheerY, floorAt } from './hull.js';
@@ -145,68 +145,27 @@ export function lightAt(hours) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Geometry. The rod (blank, cork, reel, guides) is gear.js's; the fish are one blob body with fins, built at a
-// length of one metre along +x and scaled to the catch.
-function buildBobber(rng, mat) {
-  const g = new GeoBuilder();
-  g.blob(0, 0.035, 0, 0.065, vary(0xd94c2c, rng, 0.03), rng, 0.1, 1, 0.75, 1);
-  g.blob(0, -0.02, 0, 0.06, vary(0xf2ecdc, rng, 0.03), rng, 0.1, 1, 0.7, 1);
-  g.tube(g.ring(0, 0.06, 0, 0.007, 4, rng), g.ring(0, 0.19, 0, 0.006, 4, rng), vary(0xf2ecdc, rng, 0.03), V(0, 0.12, 0));
-  const m = new THREE.Mesh(smoothToon(g.build()), mat);
-  m.castShadow = true;
-  return m;
-}
-
-function buildLure(def, rng, mat) {
-  const g = new GeoBuilder();
-  const c = vary(def.colour, rng, 0.04), hook = new THREE.Color(0x5a5a5a);
-  if (def.id === 'jig') { g.blob(0, 0, 0, 0.018, vary(0xc0392b, rng, 0.03), rng, 0.1); g.tri(V(0, -0.005, 0), V(-0.06, 0.01, -0.012), V(-0.06, 0.01, 0.012), c, V(-0.02, 0.05, 0)); }
-  else if (def.id === 'spinner') { g.blob(0, 0, 0, 0.012, hook, rng, 0.1, 1, 1.8, 1); g.blob(0.02, 0.03, 0, 0.022, c, rng, 0.1, 0.5, 1.4, 1); }
-  else if (def.id === 'spoon') g.blob(0, 0, 0, 0.03, c, rng, 0.05, 0.55, 1.6, 0.18);
-  else if (def.id === 'crankbait') { g.blob(0, 0, 0, 0.035, c, rng, 0.08, 1.5, 0.55, 0.5); g.blob(0.05, -0.012, 0, 0.012, hook, rng, 0.05, 1.2, 0.2, 1.4); }
-  else g.blob(0, 0, 0, 0.02, c, rng, 0.15, 1.8, 0.35, 0.5);
-  const m = new THREE.Mesh(smoothToon(g.build()), mat);
-  m.castShadow = false;
-  return m;
-}
-
-// one metre long along +x, centred on the body, head at +x
-function buildFish(sp, rng, mat) {
-  const g = new GeoBuilder();
-  const body = vary(sp.colour, rng, 0.04), belly = vary(sp.belly, rng, 0.03), fin = new THREE.Color(sp.colour).offsetHSL(0, -0.05, -0.12), eye = new THREE.Color(0x1a1a1a);
-  const slim = sp.name.includes('pike') ? 0.7 : sp.name.includes('crappie') ? 1.5 : 1;
-  g.blob(0, 0, 0, 0.5, body, rng, 0.06, 1, 0.26 * slim, 0.12);
-  g.blob(0.02, -0.04, 0, 0.44, belly, rng, 0.06, 1, 0.22 * slim, 0.11);
-  if (sp.name.includes('pike') || sp.name.includes('trout')) for (let i = 0; i < 7; i++) g.blob(-0.3 + i * 0.1, 0.04 + (i % 2) * 0.05, (i % 2 ? 1 : -1) * 0.06, 0.018, belly, rng, 0.1, 1.3, 0.6, 0.6);
-  g.tri(V(-0.5, 0, 0), V(-0.7, 0.17 * slim, 0), V(-0.62, 0, 0), fin, V(-0.5, 0, 1));       // tail, upper lobe
-  g.tri(V(-0.5, 0, 0), V(-0.62, 0, 0), V(-0.7, -0.17 * slim, 0), fin, V(-0.5, 0, 1));      // tail, lower lobe
-  g.tri(V(-0.5, 0, 0), V(-0.7, 0.17 * slim, 0), V(-0.62, 0, 0), fin, V(-0.5, 0, -1));
-  g.tri(V(-0.5, 0, 0), V(-0.62, 0, 0), V(-0.7, -0.17 * slim, 0), fin, V(-0.5, 0, -1));
-  g.tri(V(-0.1, 0.11 * slim, 0), V(0.18, 0.11 * slim, 0), V(0.0, 0.24 * slim, 0), fin, V(0, 0.1, 1));   // dorsal
-  g.tri(V(-0.1, 0.11 * slim, 0), V(0.18, 0.11 * slim, 0), V(0.0, 0.24 * slim, 0), fin, V(0, 0.1, -1));
-  for (const s of [-1, 1]) g.tri(V(0.2, -0.04, s * 0.1), V(0.05, -0.08, s * 0.2), V(0.02, -0.02, s * 0.1), fin, V(0.1, -0.5, s * 0.1));  // pectorals
-  for (const s of [-1, 1]) g.blob(0.38, 0.05, s * 0.075, 0.02, eye, rng, 0.05);
-  const m = new THREE.Mesh(smoothToon(g.build()), mat);
-  m.castShadow = true;
-  return m;
-}
+// Geometry. The rod (blank, cork, reel, guides) is gear.js's; the bobber, the lures and the fish are catch-models.js's: a
+// fish a metre long along +x, head first, scaled to the catch; a lure with its middle at the origin, `long` metres.
+function toonMesh(geo, mat, cast) { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; return m; }
+const LURE_LONG = { jig: 0.085, spinner: 0.095, spoon: 0.096, crankbait: 0.105, leech: 0.075 };
+function buildLure(def, mat) { const T = lureTris(def.id), [a, z] = T.spanX(); return toonMesh(T.geometry((LURE_LONG[def.id] || 0.09) / (z - a), (a + z) / 2), mat, false); }
 
 // ---------------------------------------------------------------------------------------------------------------
 export class Fishing {
   constructor({ world, player, canoe, water, ripples, audio, chase, input, day, wind, scene }) {
     Object.assign(this, { world, player, canoe, water, ripples, audio, chase, input, day, wind, scene });
     this.tuning = TUNING; this.species = SPECIES; this.lures = LURES;
-    const rng = mulberry32(17);
     const mat = makeToonMaterial();
     this.rodParts = buildRod(makeLookMaterial({}, { wrap: 0, moves: true, name: 'look-solid' }));
     this.rod = this.rodParts.root;
     canoe.rig.add(this.rod);
-    this.bobber = buildBobber(rng, mat);
+    this.bobber = toonMesh(bobberTris().geometry(), mat, true);
     this.bobber.visible = false;
     scene.add(this.bobber);
-    this.lureMeshes = LURES.map((d) => { const m = buildLure(d, rng, mat); m.visible = false; scene.add(m); return m; });
+    this.lureMeshes = LURES.map((d) => { const m = buildLure(d, mat); m.visible = false; scene.add(m); return m; });
     this.fishMeshes = {};
-    for (const id of SPECIES_IDS) { const m = buildFish(SPECIES[id], rng, mat); m.visible = false; scene.add(m); this.fishMeshes[id] = m; }
+    for (const id of SPECIES_IDS) { const m = toonMesh(fishTris(id).geometry(), mat, true); m.visible = false; scene.add(m); this.fishMeshes[id] = m; }
     this.heldFish = null;      // mesh in the hands
     this.stringerMeshes = [];  // fish hung over the port gunwale
     // the line: a sagging polyline from the tip to the water and on to the lure
@@ -1198,7 +1157,7 @@ export class Fishing {
     lm.position.copy(dangle ? end : lp);
     if (!dangle && s !== 'flying' && l.speed > 0.1) lm.rotation.set(0, Math.atan2(-(t.z - l.z), t.x - l.x), 0.3 * Math.sin(this.crank * 2));
     else if (s === 'flying') lm.rotation.set(0, Math.atan2(-l.vz, l.vx), Math.atan2(l.vy, Math.hypot(l.vx, l.vz)));
-    else lm.rotation.set(0, this.aim, -1.2);
+    else lm.rotation.set(0, this.aim, 1.2); // (hung by its eye)
     // the fish on the line, seen through the water when it is near
     if (s === 'fight' && !this.fish.snag) { // e: (a snag shows no fish)
       const f = this.fish, m = this.fishMeshes[f.species];

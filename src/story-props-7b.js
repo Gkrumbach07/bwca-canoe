@@ -5,6 +5,7 @@
 // story-props.js: origin on the ground at the foot, +y up, -z toward the water; { geo, dots, top? }. One material.
 import * as THREE from 'three';
 import { PropBuilder, TILE, chunkStone } from './prop-kit.js';
+import { dam } from './place-models.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (hex) => new THREE.Color(hex);
@@ -12,7 +13,7 @@ const COL = {
   red: C(0x9a2e24), redDull: C(0x6e3a30), cream: C(0xd8ccae), creamDull: C(0x9e9a84), metal: C(0x6a6e6a), weed: C(0x4a5a34),
   leather: C(0x5a3a22), granite: C(0x8f8a80), rock: C(0x7c776e), cut: C(0x5e5a52), bark: C(0x5a4a3a), face: C(0x8a857a),
   rot: C(0x5c4a36), rotDark: C(0x3e3226), tin: C(0x7a7a72), amber: C(0x8a5a1a), glass: C(0x4a3a1a), oil: C(0x3a3a2a),
-  water: C(0x2a3428), mud: C(0x4a3e2e), stick: C(0x6a5a44), frame: C(0x3e2e1e), paper: C(0xd8d0b8), pencil: C(0x5a5a5a),
+  water: C(0x2a3428), mud: C(0x4a3e2e), frame: C(0x3e2e1e), paper: C(0xd8d0b8), pencil: C(0x5a5a5a),
 };
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 
@@ -85,8 +86,7 @@ function beaverPond({ rng }) {
   const b = new PropBuilder(), R = 14;
   const pts = []; for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, r = R * (0.75 + rng() * 0.3); pts.push(V(Math.cos(a) * r, 0.04, Math.sin(a) * r * 0.7)); }
   for (let k = 0; k < pts.length; k++) b.face([V(0, 0.04, 0), pts[(k + 1) % pts.length], pts[k]], TILE.PLAIN, COL.water);
-  for (let k = 0; k < 14; k++) { const x = -R * 0.8 + k * (R * 1.6 / 13), z = R * 0.7 * 0.92; b.cyl(V(x, 0, z), V(x + (rng() - 0.5) * 0.6, 0.45 + rng() * 0.25, z + (rng() - 0.5) * 0.5), 0.06, 0.03, 4, TILE.BARK, k % 3 ? COL.stick : COL.mud); }
-  b.box(V(0, 0.12, R * 0.68), X, Y, Z, R * 0.82, 0.14, 0.5, TILE.PLAIN, COL.mud, { grain: 'x' });
+  dam(b, R * 1.7, 0.42, 1.4, -0.02, R * 0.68, rng, 150);
   for (let k = 0; k < 5; k++) { const x = (rng() - 0.5) * R, z = (rng() - 0.5) * R * 0.8; b.cyl(V(x, 0, z), V(x, 1.2 + rng() * 2, z), 0.1, 0.06, 5, TILE.BARK, COL.face); }
   return { geo: b.build(), dots: [] };
 }

@@ -10,6 +10,7 @@
 //   CAMP       the cabin's measures (farend.js stands its walls for the walker from these)
 import * as THREE from 'three';
 import { PropBuilder, TILE, chunkStone } from './prop-kit.js';
+import { dam } from './place-models.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const C = (hex) => new THREE.Color(hex);
@@ -27,11 +28,7 @@ export const farSeason = { fall: false };
 // the beaver dam across the creek mouth: packed sticks and mud, its crest a hand over summer water, pinned. Along x.
 function creekDam({ rng, opts = {} }) {
   const b = new PropBuilder(), W = opts.w || 12, h = 0.45;
-  chunkStone(b, new THREE.Matrix4().compose(V(0, -0.35, 0), new THREE.Quaternion(), V(W / 2, h + 0.3, 1.3)), rng, COL.mud);
-  for (let k = 0; k < 46; k++) {
-    const x = (rng() - 0.5) * W, z = (rng() - 0.5) * 1.6, a = rng() * Math.PI, L = 0.6 + rng() * 1.4;
-    b.cyl(V(x - Math.cos(a) * L / 2, h * (0.4 + rng() * 0.7), z - Math.sin(a) * L / 2), V(x + Math.cos(a) * L / 2, h * (0.3 + rng() * 0.8), z + Math.sin(a) * L / 2), 0.035, 0.025, 4, TILE.BARK, rng() < 0.3 ? COL.stickPale : COL.stick);
-  }
+  dam(b, W, h + 0.62, 2.0, -0.35, 0, rng, 130);
   return { geo: b.build(), dots: [] };
 }
 // the fall low-water step at the dam's back: bared mud and roots, flat, where a canoe has been put in many times
