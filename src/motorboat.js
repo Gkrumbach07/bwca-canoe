@@ -17,7 +17,7 @@
 //   mb.x, z, heading, v, mode ('idle' | 'run' | 'anchor' | 'trail' | 'lee' | 'stopped' | 'home' | 'lost'), lost
 //   motorboat.allowed(lake) → bool · motorboat.list() · motorboat.update(dt) · motorboat.stats()
 import * as THREE from 'three';
-import { PropBuilder, propMaterial, TILE } from './prop-kit.js';
+import { PropBuilder, movingPropMaterial, TILE } from './prop-kit.js';
 import { tripperLook } from './actors.js';
 import { setPos } from './audio-kit.js';
 
@@ -139,7 +139,7 @@ class Motorboat {
     this.x = at.x; this.z = at.z; this.y = 0; this.heading = heading; this.v = 0; this.want = 0; this.cruise = speed || this.K.speed;
     this.mode = 'idle'; this.path = null; this.pi = 0; this.onEnd = null; this.lines = []; this.home = home; this.lost = false;
     this.fns = new Map(); this.pitch = 0; this.roll = 0; this.wakeAcc = 0; this.removed = false;
-    this.mesh = new THREE.Mesh(boatGeometry(this.kind), propMaterial());
+    this.mesh = new THREE.Mesh(boatGeometry(this.kind), movingPropMaterial());
     this.mesh.name = `motorboat ${this.kind}`; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.root = new THREE.Group(); this.root.add(this.mesh); layer.scene.add(this.root);
     this.seat = driverSeat(this.kind);

@@ -2,37 +2,44 @@ import * as THREE from 'three';
 import { toCreasedNormals, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Mesher, V3, ringPts, frame, loft, applyAO, bakeLater, trianglesOf, smooth01 } from './loft.js';
 
-// A 17 ft Kevlar tandem tripper, the kind every BWCA outfitter rents: symmetric, a touch of rocker, a flat
-// shallow-arch bottom turning through a firm bilge into sides with a little tumblehome, a sheer that sweeps
-// up to rounded stems, ash gunwales, small walnut deck plates, an ash yoke with pads, a stern-quarter thwart
-// and two caned seats on hangers. The Duluth packs lie in front of and behind the yoke and a spare paddle along the port
-// side. Canoe frame: +x bow, +y up, +z starboard; the origin sits FLOAT_OFFSET above the water at rest.
+// A 17 ft tandem tripper in the Unity game's shape (2026-12-26, "Portage" CanoeMesh.cs): symmetric, full in the middle
+// and fine at the ends, a flat bottom turning through a firm bilge, a sheer that sweeps up to tall ends, stems that rise
+// round from the keel and stand nearly upright, leaning out a little at the top. Painted red outside, cream inside with
+// its ribs a shade darker, pale ash rails and decks, darker thwarts, a yoke with leather pads and two caned seats. The
+// Duluth packs lie in front of and behind the yoke. Canoe frame: +x bow, +y up, +z starboard; the origin sits FLOAT_OFFSET above the water at rest.
 
 export const HULL = {
-  L: 5.2,          // overall length (17 ft)
+  L: 5.1,          // length at the keel line's ends; the stems lean out past it (rake: 5.24 m over all, 17 ft)
   B0: 0.455,       // half beam at the widest
-  K0: -0.295,      // keel amidships (draws ~0.145 m with the paddler and the pack)
-  rocker: 0.035,   // keel rise at the ends before the stems
-  S0: 0.075,       // sheer amidships: 0.37 m deep
-  rise: 0.16,      // sheer rise to the stem tops (0.53 m above the keel)
+  K0: -0.27,       // keel amidships (draws 0.12 m with the paddler and the pack)
+  rocker: 0.05,    // keel rise at the ends, before the stems
+  stem: 0.28,      // the stems' own rise: they end in an upright edge 0.24 m tall
+  rake: 0.07,      // and lean out this far at the top
+  S0: 0.10,        // sheer amidships: 0.37 m deep
+  rise: 0.20,      // sheer rise to the stem tops (0.57 m above the keel)
   stemU: 0.80,     // where the keel starts up into the stems
   skin: 0.006,
 };
-export const HULL_COLORS = { out: 0x305542, in: 0x274533, ash: 0xc8a46f, ashDark: 0xa98757, deck: 0x6e4528, cane: 0xcbae74, caneDark: 0xa38650, pad: 0x2b2e2c };
-export const SEATS = { stern: { x: -1.66, depth: 0.27 }, bow: { x: 1.58, depth: 0.25 }, drop: 0.115 };
+// (low: the bottom, below the turn of the bilge; rib: the ribs inside; without them both take the skin's own colour a
+// shade down)
+export const HULL_COLORS = { out: 0xd95c3a, low: 0xb84a30, in: 0xe2cd9c, rib: 0xd0b67f, ash: 0xdcbd86, ashDark: 0xb98c54, deck: 0xd6b47a, cane: 0xe6d6a4, caneDark: 0xdac892, pad: 0x6b4a2e };
+// the green the player's canoe was until then: the strangers' of the story still paddle it
+const GREEN = { out: 0x305542, in: 0x274533, ash: 0xc8a46f, ashDark: 0xa98757, deck: 0x6e4528, cane: 0xcbae74, caneDark: 0xb89a62, pad: 0x2b2e2c };
+export const SEATS = { stern: { x: -1.66, depth: 0.27 }, bow: { x: 1.58, depth: 0.25 }, drop: 0.145 }; // (drop: the seat under the sheer)
 export const YOKE_X = 0.0, THWART_X = -0.92, BOW_THWART_X = 1.05;
 
 const half = HULL.L / 2;
 const C = (h) => new THREE.Color(h);
 
-export function sheerAt(u) { return HULL.S0 + HULL.rise * Math.pow(Math.abs(u), 2.2); }
+export function sheerAt(u) { return HULL.S0 + HULL.rise * Math.pow(Math.abs(u), 2.6); }
 export function keelAt(u) {
-  const a = Math.min(1, Math.abs(u)), base = HULL.K0 + HULL.rocker * a * a;
-  if (a <= HULL.stemU) return base;
-  const k = (a - HULL.stemU) / (1 - HULL.stemU);
-  return base + (sheerAt(1) - (HULL.K0 + HULL.rocker)) * Math.pow(k, 2.3);
+  const a = Math.min(1, Math.abs(u));
+  const k = Math.max(0, (a - HULL.stemU) / (1 - HULL.stemU)); // the stem: a quarter round, upright where it ends
+  return HULL.K0 + HULL.rocker * a * a * a + HULL.stem * (1 - Math.sqrt(1 - k * k));
 }
-export function halfBeam(u) { const a = Math.min(1, Math.abs(u)); return HULL.B0 * Math.pow(Math.max(0, 1 - a * a), 0.72); }
+export function halfBeam(u) { const a = Math.min(1, Math.abs(u)); return HULL.B0 * Math.pow(Math.max(0, 1 - Math.pow(a, 2.3)), 0.72); }
+// how far the ends lean out: drawn only (the skins, the rails, the decks), forward of everything that is measured
+const rakeX = (u, t) => Math.sign(u) * HULL.rake * t * smooth01(HULL.stemU, 1, Math.abs(u));
 
 // the outer half-section at station u, t from the keel (0) to the sheer (1): { y, z } with z >= 0
 export function section(u, t, out = { y: 0, z: 0 }) {
@@ -94,26 +101,41 @@ function stations(n) {
   return out;
 }
 
-// The shell, outer and inner skins: rows of 2*nt+1 points from port sheer through the keel to starboard.
-function shell(m, us, nt, col, inner) {
-  const rows = [];
-  for (const u of us) {
-    const row = [];
+// The shell, outer and inner skins: rows of 2*nt+1 points from port sheer through the keel to starboard. low: the colour
+// below the step kLow from the keel; rib: { col, on(i) } the bays between the stations i and i + 1 drawn as ribs. Where the
+// colour changes the points are doubled, so a painted edge is a clean line (the normals are made afresh across it).
+function shell(m, us, nt, col, inner, { low = null, kLow = 0, rib = null } = {}) {
+  const row = (u, c) => {
+    const out = [];
     for (let k = -nt; k <= nt; k++) {
-      const t = Math.abs(k) / nt;
-      const s = inner ? innerSection(u, t) : section(u, t);
-      row.push(m.add(V3(u * half, s.y, Math.sign(k) * s.z), col));
+      const t = Math.abs(k) / nt, s = inner ? innerSection(u, t) : section(u, t), p = V3(u * half + rakeX(u, t) * (inner ? 0.9 : 1), s.y, Math.sign(k) * s.z);
+      const cc = low && Math.abs(k) < kLow ? low : c, i = m.add(p, cc);
+      out.push({ i, lo: low && Math.abs(k) === kLow ? m.add(p, low) : i });
     }
-    rows.push(row);
-  }
-  for (let i = 0; i < rows.length - 1; i++) {
-    const a = rows[i], b = rows[i + 1];
-    for (let k = 0; k < a.length - 1; k++) {
+    return out;
+  };
+  let a = null, last = null;
+  for (let i = 0; i < us.length - 1; i++) {
+    const c = rib && rib.on(i) ? rib.col : col;
+    if (!a || c !== last) a = row(us[i], c);
+    const b = row(us[i + 1], c);
+    for (let j = 0; j < a.length - 1; j++) {
+      const k = j - nt, isLow = low && Math.max(Math.abs(k), Math.abs(k + 1)) <= kLow, g = (q) => (isLow ? q.lo : q.i);
       // outward faces for the outer skin (bow-ward rows, starboard-ward columns), inward for the inner
-      if (inner) m.quad(a[k], a[k + 1], b[k + 1], b[k]); else m.quad(a[k], b[k], b[k + 1], a[k + 1]);
+      if (inner) m.quad(g(a[j]), g(a[j + 1]), g(b[j + 1]), g(b[j])); else m.quad(g(a[j]), g(b[j]), g(b[j + 1]), g(a[j + 1]));
     }
+    a = b; last = c;
   }
-  return rows;
+}
+// the inside's stations: the ribs' edges and the bays between them, and the ends as the outside has them
+const RIB = { gap: 0.3, w: 0.07, to: 2.0 };
+function ribStations() {
+  const us = [], on = new Set(), n = Math.floor(RIB.to / RIB.gap);
+  for (const u of stations(52)) if (Math.abs(u) * half > RIB.to + 0.1) us.push(u);
+  for (let k = -n; k <= n; k++) { const x = k * RIB.gap; us.push((x - RIB.w / 2) / half, (x + RIB.w / 2) / half); if (k < n) us.push((x + RIB.gap / 2) / half); }
+  us.sort((a, b) => a - b);
+  us.forEach((u, i) => { const x = ((u + (us[i + 1] ?? 9)) / 2) * half, k = Math.round(x / RIB.gap); if (Math.abs(k) <= n && Math.abs(x - k * RIB.gap) < 0.01) on.add(i); });
+  return { us, on: (i) => on.has(i) };
 }
 
 // a lofted bar between two points: rounded-rect sections, width w across (in the `across` direction) and
@@ -132,17 +154,17 @@ function bar(m, a, b, across, w, h, col, { n = 10, steps = 6, shape = 4, off = n
 }
 
 function gunwales(m, col) {
-  const us = stations(64).filter((u) => Math.abs(u) <= 0.985);
+  const us = stations(64).filter((u) => Math.abs(u) <= 0.996);
   for (const sg of [-1, 1]) {
     const rings = [];
     for (let i = 0; i < us.length; i++) {
       const u = us[i], x = u * half;
       const s = section(u, 1);
-      const P = V3(x, s.y, sg * s.z);
+      const P = V3(x + rakeX(u, 1), s.y, sg * s.z);
       // the sheer's tangent in plan, and across it outboard
       const u2 = us[Math.min(us.length - 1, i + 1)], u1 = us[Math.max(0, i - 1)];
       const p2 = section(u2, 1), p1 = section(u1, 1);
-      const T = V3((u2 - u1) * half, p2.y - p1.y, sg * (p2.z - p1.z)).normalize();
+      const T = V3((u2 - u1) * half + rakeX(u2, 1) - rakeX(u1, 1), p2.y - p1.y, sg * (p2.z - p1.z)).normalize();
       const A = T.clone().cross(V3(0, 1, 0)).normalize().multiplyScalar(sg);
       const f = frame(T, A);
       const c = P.clone().addScaledVector(f.ex, -0.004).add(V3(0, -0.009, 0));
@@ -154,15 +176,15 @@ function gunwales(m, col) {
 
 function deckPlates(m, col) {
   for (const end of [-1, 1]) {
-    const us = [0.865, 0.9, 0.93, 0.955, 0.975, 0.99];
+    const us = [0.835, 0.87, 0.9, 0.93, 0.955, 0.975, 0.99];
     const top = [], bot = [];
     for (const u of us) {
       const s = section(u, 1), zi = Math.max(0.004, s.z - 0.026), y = s.y - 0.004;
       const rowT = [], rowB = [];
       for (const k of [-1, -0.5, 0, 0.5, 1]) {
         const crown = 0.006 * (1 - k * k);
-        rowT.push(m.add(V3(end * u * half, y + crown, k * zi), col));
-        rowB.push(m.add(V3(end * u * half, y - 0.014, k * zi), col));
+        rowT.push(m.add(V3(end * u * half + rakeX(end * u, 1), y + crown, k * zi), col));
+        rowB.push(m.add(V3(end * u * half + rakeX(end * u, 1), y - 0.014, k * zi), col));
       }
       top.push(rowT); bot.push(rowB);
     }
@@ -223,10 +245,10 @@ function seat(m, sx, depth, cols) {
 // a lighter canvas. Built standing on its own origin's middle: height along x (top +x), thickness along y
 // (the back panel, which goes against the wearer's back, +y), width along z.
 export const PACKS = {
-  gear: { H: 0.62, W: 0.5, D: 0.22, canvas: 0x7a6f4d, flap: 0x655b3e },
-  food: { H: 0.5, W: 0.42, D: 0.19, canvas: 0x96875f, flap: 0x7f7250 },
+  gear: { H: 0.62, W: 0.5, D: 0.22, canvas: 0xd9a53a, flap: 0xbf8c2c },
+  food: { H: 0.5, W: 0.42, D: 0.19, canvas: 0x5f7f86, flap: 0x4b6870 },
 };
-const PACK_LEATHER = 0x4e3322, PACK_LEATHER_DARK = 0x3d281b, PACK_BUCKLE = 0x9a9890;
+const PACK_LEATHER = 0x6b4a2e, PACK_LEATHER_DARK = 0x573a23, PACK_BUCKLE = 0x9a9890;
 const PACK_SHAPE = 3.0; // the bag's section: a soft rounded box
 
 // The bag's surface. s: 0 at the bottom, 1 at the top; side +1 the back panel, -1 the front. The section at s
@@ -357,15 +379,16 @@ export function buildHullGeometry(cols = HULL_COLORS) {
   const us = stations(52), nt = 14;
   // the skins: creased where the two sides meet sharply (the stems), smooth across the bottom
   const sm = new Mesher(), im = new Mesher();
-  shell(sm, us, nt, C(cols.out), false);
-  shell(im, us, nt, C(cols.in), true);
+  const down = (hex, k) => C(hex).multiplyScalar(k), ribs = ribStations();
+  shell(sm, us, nt, C(cols.out), false, { low: cols.low ? C(cols.low) : down(cols.out, 0.75), kLow: 6 });
+  shell(im, ribs.us, nt, C(cols.in), true, { rib: { col: cols.rib ? C(cols.rib) : down(cols.in, 0.86), on: ribs.on } });
   // the fittings: smooth parts, each its own little volume
   const fm = new Mesher();
   gunwales(fm, C(cols.ash));
   deckPlates(fm, C(cols.deck));
-  thwart(fm, YOKE_X, C(cols.ash), { yoke: true, padCol: C(cols.pad) });
-  thwart(fm, THWART_X, C(cols.ash));
-  thwart(fm, BOW_THWART_X, C(cols.ash));
+  thwart(fm, YOKE_X, C(cols.ashDark), { yoke: true, padCol: C(cols.pad) });
+  thwart(fm, THWART_X, C(cols.ashDark));
+  thwart(fm, BOW_THWART_X, C(cols.ashDark));
   const st = seat(fm, SEATS.stern.x, SEATS.stern.depth, cols);
   const bw = seat(fm, SEATS.bow.x, SEATS.bow.depth, cols);
   // (2026-12-26: a spare paddle was modelled in here, in every hull, though nobody owned it: "sometimes there are two
@@ -413,7 +436,7 @@ export function buildLidGeometry() {
   let prev = null;
   for (const u of us) {
     const s = innerSection(u, 1), y = s.y - 0.03;
-    const row = [m.add(V3(u * half, y, -s.z), col), m.add(V3(u * half, y, s.z), col)];
+    const x = u * half + rakeX(u, 1) * 0.9, row = [m.add(V3(x, y, -s.z), col), m.add(V3(x, y, s.z), col)];
     if (prev) m.quad(prev[0], row[0], row[1], prev[1]);
     prev = row;
   }
@@ -424,12 +447,13 @@ export function buildLidGeometry() {
 // p2 A: other people's canoes (actors.js). The rental fleets' three hulls, each built once (buildHullGeometry with its
 // palette) and shared by every party canoe of that colour, on the rig's own material: a dented grey aluminium Grumman
 // with aluminium gunwales and seats, a gold Kevlar tripper with ash, and the Forest Service's olive green with dark
-// gunwales. (The player's own is HULL_COLORS's green.)
+// gunwales. (The player's own is HULL_COLORS's red.)
 export const HULL_PALETTES = {
-  aluminium: { out: 0xa4a9ac, in: 0x8b9093, ash: 0x9da2a5, ashDark: 0x7d8285, deck: 0x8a8f92, cane: 0x8a8f92, caneDark: 0x6d7275, pad: 0x2b2e2c },
-  kevlar: { ...HULL_COLORS, out: 0xc0954c, in: 0xae8541 },
-  green: HULL_COLORS, // the player's own canoe as canoe.js draws it (co-op: a friend's canoe looks as it does on their screen)
-  forest: { ...HULL_COLORS, out: 0x46542f, in: 0x3b4729, ash: 0x34362f, ashDark: 0x2a2c26, deck: 0x34362f },
+  aluminium: { out: 0xa4a9ac, in: 0x999ea1, ash: 0x9da2a5, ashDark: 0x7d8285, deck: 0x8a8f92, cane: 0x8a8f92, caneDark: 0x6d7275, pad: 0x2b2e2c },
+  kevlar: { ...HULL_COLORS, out: 0xd0a24c, low: 0xb98c3e, in: 0xc79a4e, rib: 0xb88a42 },
+  red: HULL_COLORS, // the player's own canoe as canoe.js draws it (co-op: a friend's canoe looks as it does on their screen)
+  green: GREEN,
+  forest: { ...GREEN, out: 0x5a6a3a, in: 0x4b5833, ash: 0x34362f, ashDark: 0x2a2c26, deck: 0x34362f },
 };
 // The far hull: 60 triangles (the skin as six bays of four facets round from gunwale to gunwale, and a flat deck at the
 // sheer in the inside's colour, so from above it reads as an open canoe), non-indexed with flat normals and vertex
@@ -437,7 +461,7 @@ export const HULL_PALETTES = {
 export function buildFarHullGeometry(cols = HULL_COLORS) {
   const us = [-1, -0.72, -0.38, 0, 0.38, 0.72, 1], ts = [1, 0.45, 0, 0.45, 1], sides = [-1, -1, 0, 1, 1];
   const out = C(cols.out), inn = C(cols.in), pos = [], col = [];
-  const at = (u, k) => { const s = section(u, ts[k]); return [u * half, s.y, sides[k] * s.z]; };
+  const at = (u, k) => { const s = section(u, ts[k]); return [u * half + rakeX(u, ts[k]), s.y, sides[k] * s.z]; };
   const tri = (a, b, c, k) => { pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) col.push(k.r, k.g, k.b); };
   for (let i = 0; i < us.length - 1; i++) {
     for (let k = 0; k < 4; k++) { // outward, as the shell's outer skin winds

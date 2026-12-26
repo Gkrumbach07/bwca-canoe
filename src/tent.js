@@ -68,8 +68,8 @@ const STRIKE_A = [
 const STAGE_WORDS_A = ['not pitched', 'the floor staked', 'the A-poles up', 'the tent hung, no fly', 'pitched, the fly on'];
 // a hold's length as it is said: its seconds held ("about 10 s")
 export const heldWords = (phases) => `${Math.max(1, Math.round(phases.reduce((s, ph) => s + (ph.seconds || 0), 0)))} s`;
-// the fly's colour by the tent (items.js): the A-frame rust, the dome green, the four-season blue
-export const TENT_FLY = { aframe: 0xa8693f, dome: 0x5c7a55, fourseason: 0x56708a, walttent: 0x8d8462 }; // (gl-c: the old canvas tent, faded khaki)
+// the fly's colour by the tent (items.js): the A-frame canvas gold (the Unity game's tent), the dome green, the four-season blue
+export const TENT_FLY = { aframe: 0xe0a233, dome: 0x5c7a55, fourseason: 0x56708a, walttent: 0x8d8462 }; // (gl-c: the old canvas tent, faded khaki)
 // each kind's phases, words and size (props.js: half across, half along the door's way; the A-frame's vestibule)
 export const TENT_KINDS = {
   dome: { pitch: PITCH, strike: STRIKE, words: STAGE_WORDS, size: TENT_SIZE },
@@ -225,21 +225,21 @@ function aframeFootprint() {
 // an A of two poles at each end, their feet at the floor's corners and their tops crossed under the ridge, and the ridge
 // pole laid between the two crossings (sagging a touch)
 function aframePoles() {
-  const b = new PropBuilder(), metal = C(0xc3c8cc), dark = C(0x6d7276);
+  const b = new PropBuilder(), metal = C(0x9a7a52), dark = C(0x6b4a2e); // (wooden poles, lashed)
   for (const z of [-AFL, AFL]) {
     const top = V(0, aframeRidge(z / 0.98 * 1.03) - 0.02, z);
-    for (const s of [-1, 1]) b.tube([V(s * AFW * 0.98, 0.03, z), top.clone().add(V(-s * 0.03, 0.05, 0))], 0.009, 5, TILE.PLAIN, metal);
+    for (const s of [-1, 1]) b.tube([V(s * AFW * 0.98, 0.03, z), top.clone().add(V(-s * 0.03, 0.05, 0))], 0.014, 5, TILE.PLAIN, metal);
     b.cyl(top.clone().add(V(0, -0.02, -0.015)), top.clone().add(V(0, -0.02, 0.015)), 0.016, 0.016, 6, TILE.PLAIN, dark); // the crossing's clamp
   }
   const ridge = [];
   for (let i = 0; i <= 8; i++) { const z = -AFL + (2 * AFL * i) / 8; ridge.push(V(0, aframeRidge((z / AFL) * AL * 1.03) - 0.025, z)); }
-  b.tube(ridge, 0.01, 5, TILE.PLAIN, metal);
+  b.tube(ridge, 0.014, 5, TILE.PLAIN, metal);
   return b.build();
 }
 // the canvas hung from the ridge: two walls down to the floor's edges, a short sidewall at the foot of each, the back
 // end closed and the front end with its door (zipped, a darker panel), a little inside the fly
 function aframeInner() {
-  const b = new PropBuilder(), canvas = C(0xe2c98a), wall = C(0xd6bd80), floor = C(0x6b6a5a), door = C(0xcdb377), zip = C(0x5d5444);
+  const b = new PropBuilder(), canvas = C(0xecca86), wall = C(0xe2ba70), floor = C(0x55573f), door = C(0xd0902c), zip = C(0x5d5444);
   const inside = V(0, 0.32, 0), top = (z) => aframeRidge((z / AFL) * AL * 1.03) - 0.06, SW = 0.16; // a sidewall's height
   const n = 6;
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) {

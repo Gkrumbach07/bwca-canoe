@@ -11,7 +11,7 @@
 // `?roads=off` (no roads): never drawn. window.__game.truck in the rigs.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PropBuilder, propMaterial, TILE, buildHull } from './prop-kit.js';
+import { PropBuilder, movingPropMaterial, TILE, buildHull } from './prop-kit.js';
 import { routeOf, deckAt } from './roads.js';
 import { trailheadLayout, LOT_R } from './trailhead.js';
 import { yardOf } from './props.js';
@@ -101,7 +101,7 @@ export class Truck {
   }
   ensure() {
     if (this.mesh) return this.mesh;
-    const m = new THREE.Mesh(truckGeometry(), propMaterial());
+    const m = new THREE.Mesh(truckGeometry(), movingPropMaterial());
     m.name = 'truck'; m.castShadow = true; m.receiveShadow = true; m.visible = false; m.matrixAutoUpdate = false;
     m.onAfterRender = () => { this.drawn++; };
     this.scene.add(m);

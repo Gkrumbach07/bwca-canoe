@@ -17,7 +17,7 @@ export const PADDLE = {
   grip: 0.017,       // the T's crossbar centre below the top
   lower: 0.63,       // the lower hand, down the shaft
 };
-export const PADDLE_COLORS = { shaft: 0xc9a46c, blade: 0xbd935c, tip: 0x3a2a1d, grip: 0xb48c58 };
+export const PADDLE_COLORS = { shaft: 0xc9a46c, blade: 0xcf9550, tip: 0xc8452e, grip: 0xb48c58 }; // (the red tip: the Unity game's paddle)
 // content C: each paddle its own look (items.js ash, bentshaft, carbon; an outfitter's carved ottertail by its family):
 // the laminate darker in the shaft and pale in the blade, the carbon near black, the ottertail cherry. kit.js swaps the
 // paddler's paddle to the one in use; stream D draws a lying paddle from these (feature-detected)
@@ -49,13 +49,13 @@ export function paddleMesher(colors = PADDLE_COLORS) {
     for (const [y, rx, rz] of sec) rings.push(ringPts(V3(0, y, 0), V3(1, 0, 0), V3(0, 0, 1), 10, [rx, rz], { col: shaft }));
     // the blade: lens sections with a ridge down the middle
     const L = PADDLE.length - PADDLE.throat - 0.004;
-    const vs = [0.03, 0.09, 0.18, 0.3, 0.45, 0.6, 0.74, 0.85, 0.92, 0.955, 0.98, 0.993];
+    const vs = [0.03, 0.09, 0.18, 0.3, 0.45, 0.6, 0.74, 0.8, 0.801, 0.86, 0.92, 0.955, 0.98, 0.993];
     for (const v of vs) {
       const y = -PADDLE.throat - v * L;
       const rise = Math.sin(Math.min(1, v / 0.3) * Math.PI / 2);
       const w = 0.104 * (0.42 + 0.58 * rise) * (v > 0.3 ? Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.3) / 0.7, 3.2))) : 1);
       const ridge = 0.0115 - 0.0065 * v, edge = 0.0022;
-      const col = v > 0.94 ? tipC : bladeC;
+      const col = v > 0.8 ? tipC : bladeC;
       const pts = [];
       const n = 14;
       for (let k = 0; k < n; k++) {

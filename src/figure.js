@@ -4,8 +4,8 @@ import { Mesher, V3, ringPts, frame, loft, applyAO, bakeLater, trianglesOf, smoo
 // The paddler: one skinned mesh over a 27-bone rig, built procedurally from lofted rings so there are no
 // separate pieces and no cracks at the joints. The torso is a single loft from the crotch to the crown of the
 // head (shirt, collar, neck, jaw, skull); the arms run from inside the shoulders to curled fists with thumbs;
-// the legs from inside the pelvis to the trouser cuffs over hiking boots. A PFD shell and its shoulder straps
-// ride the torso with the same weights. Elbows and knees have half-rotation helper bones and each forearm a
+// the legs from inside the pelvis to the trouser cuffs over hiking boots. A PFD shell
+// rides the torso with the same weights. Elbows and knees have half-rotation helper bones and each forearm a
 // twist bone, so a bent joint keeps its volume and a turned wrist does not wring. The hat is a rigid mesh on
 // the head bone. About 1.80 m tall, 7.5 heads. Bind pose: standing, facing +x, feet at y = 0, +z the right.
 //
@@ -13,9 +13,10 @@ import { Mesher, V3, ringPts, frame, loft, applyAO, bakeLater, trianglesOf, smoo
 // is simply its rotation from the bind pose. Poser.rot / aim / arm / leg set them top-down.
 
 export const FIGURE_COLORS = {
-  skin: 0xd6a07a, shirt: 0x4d6577, cuff: 0x667e90, pants: 0x6b6a4d, belt: 0x3a2c20,
-  pfd: 0xd65428, pfdDark: 0x8f3517, strap: 0x2a2a2a, boot: 0x5a3e29, sole: 0x2a221c, lace: 0x3b2a1c,
-  hair: 0x3c2b1f, beard: 0x5b412d, hat: 0x9d8b61, band: 0x4a3a28,
+  // (2026-12-26, the Unity game's paddler: a cream shirt, a navy life vest, a straw hat with a red band)
+  skin: 0xd6a07a, shirt: 0xece6d6, cuff: 0xf7f2e6, pants: 0x6b6650, belt: 0x6b4a2e,
+  pfd: 0x2b3a4a, pfdDark: 0x40566c, strap: 0x2a2a2a, boot: 0x5a3b28, sole: 0x2a221c, lace: 0x3b2a1c,
+  hair: 0x4a3222, beard: 0xc48c68, hat: 0xd2b983, band: 0xc8452e,
 };
 const C = (h) => new THREE.Color(h);
 
@@ -69,8 +70,8 @@ function torsoSpec(headScale) {
   const T = [
     [0.80, 0, 0.05, 0.06, 0.06], [0.84, 0, 0.085, 0.1, 0.12], [0.9, 0, 0.102, 0.115, 0.158], [0.97, 0, 0.1, 0.108, 0.16],
     [1.015, 0, 0.098, 0.1, 0.152], [1.03, 0, 0.099, 0.1, 0.15], [1.045, 0, 0.098, 0.098, 0.147], [1.08, 0, 0.097, 0.096, 0.145],
-    [1.16, 0, 0.104, 0.096, 0.15], [1.25, 0, 0.118, 0.102, 0.16], [1.33, 0, 0.122, 0.104, 0.165], [1.4, 0, 0.105, 0.1, 0.163],
-    [1.445, 0, 0.082, 0.088, 0.133], [1.485, 0.005, 0.062, 0.07, 0.085], [1.508, 0.008, 0.052, 0.058, 0.06], [1.54, 0.01, 0.05, 0.054, 0.054],
+    [1.16, 0, 0.104, 0.096, 0.15], [1.25, 0, 0.118, 0.102, 0.16], [1.33, 0, 0.122, 0.104, 0.17], [1.4, 0, 0.108, 0.102, 0.182],
+    [1.44, 0, 0.088, 0.092, 0.18], [1.466, 0.002, 0.074, 0.08, 0.15], [1.488, 0.005, 0.063, 0.07, 0.098], [1.508, 0.008, 0.052, 0.058, 0.06], [1.54, 0.01, 0.05, 0.054, 0.054],
     [1.57, 0.014, 0.053, 0.053, 0.056],
   ];
   const H = [[1.6, 0.034, 0.068, 0.06, 0.064], [1.622, 0.026, 0.094, 0.08, 0.075], [1.655, 0.017, 0.104, 0.093, 0.083], [1.69, 0.01, 0.101, 0.099, 0.088],
@@ -99,30 +100,19 @@ function buildMesh(cols, res = 1, { pfd = true } = {}) {
   const col = Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, C(v)]));
   const n = (k) => Math.max(4, Math.round(k * res));
   const spec = torsoSpec(1.1);
-  // --- the PFD shell over the shirt, and its shoulder straps: built last, so its triangles end the index and the figure
+  // --- the PFD shell over the shirt: built last, so its triangles end the index and the figure
   // can take it off by drawing the range before them (r4 body: fig.setPfd)
   const pfdShell = () => {
-    const rows = [[1.04, 0.003, 'pfdDark'], [1.052, 0.024, 'pfdDark'], [1.065, 0.025, 'pfd'], [1.15, 0.027, 'pfd'], [1.25, 0.029, 'pfd'], [1.33, 0.027, 'pfd'], [1.372, 0.022, 'pfd'], [1.386, 0.018, 'pfdDark'], [1.394, 0.003, 'pfdDark']];
+    // a vest up to the collar: the arms come out through its sides, a pale yoke over the shoulders, a zip down the front
+    const rows = [[1.035, 0.002, 'pfd'], [1.045, 0.02, 'pfd'], [1.062, 0.027, 'pfd'], [1.15, 0.03, 'pfd'], [1.25, 0.031, 'pfd'], [1.33, 0.029, 'pfd'], [1.375, 0.026, 'pfd'], [1.38, 0.026, 'pfdDark'],
+      [1.41, 0.02, 'pfdDark'], [1.44, 0.016, 'pfdDark'], [1.468, 0.014, 'pfdDark'], [1.49, 0.011, 'pfdDark'], [1.494, 0.001, 'pfdDark']];
     const rings = [];
     for (const [y, add, c] of rows) {
       const [, cx, rf, rb, rz] = torsoAt(spec, y);
-      const colAt = (th) => (Math.abs(Math.sin(th)) < 0.13 && Math.cos(th) > 0 && c === 'pfd' ? col.pfdDark : col[c]);
-      rings.push(ringPts(V3(cx, y, 0), V3(1, 0, 0), V3(0, 0, 1), n(20), (th) => [(Math.cos(th) >= 0 ? rf : rb) + add, rz + add * 0.85], { shape: 2.5, col: colAt, w: (th, p) => torsoWeights(y, p.z) }));
+      const colAt = (th) => (Math.abs(Math.sin(th)) < 0.13 && Math.cos(th) > 0 ? col.pfdDark : col[c]);
+      rings.push(ringPts(V3(cx, y, 0), V3(1, 0, 0), V3(0, 0, 1), n(20), (th) => [(Math.cos(th) >= 0 ? rf : rb) + add, rz + add * (y < 1.39 ? 0.85 : 0.4)], { shape: y < 1.4 ? 2.5 : 2.3, col: colAt, w: (th, p) => torsoWeights(y, p.z) }));
     }
     loft(m, rings);
-    // straps: over the shoulders from the front panel to the back
-    for (const sg of [-1, 1]) {
-      const pts = [[0.118, 1.372], [0.085, 1.43], [0.035, 1.468], [-0.025, 1.47], [-0.075, 1.44], [-0.11, 1.372]];
-      const rr = [];
-      for (let i = 0; i < pts.length; i++) {
-        const [x, y] = pts[i], p = V3(x, y, sg * 0.098);
-        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-        const t = V3(b[0] - a[0], b[1] - a[1], 0).normalize();
-        const f = frame(t, V3(0, 0, 1));
-        rr.push(ringPts(p, f.ex, f.ey, 6, [0.026, 0.006], { shape: 3, col: col.pfdDark, w: torsoWeights(Math.min(y, 1.46), sg * 0.12) }));
-      }
-      loft(m, rr, { capStart: true, capEnd: true });
-    }
   };
   // --- the torso, neck and head: one loft
   {
@@ -132,7 +122,7 @@ function buildMesh(cols, res = 1, { pfd = true } = {}) {
         const front = Math.cos(th);
         if (y < 1.02) return col.pants;
         if (y < 1.05) return col.belt;
-        if (y < 1.49) return col.shirt;
+        if (y < 1.51) return col.shirt;
         if (y < 1.59) return col.skin;
         if (y < 1.665 && front > 0.2) return col.beard;           // a short beard on the jaw
         if (y > 1.645 && front < -0.1) return col.hair;           // hair at the back under the hat
@@ -169,10 +159,12 @@ function buildMesh(cols, res = 1, { pfd = true } = {}) {
     const sh = V3(0, 1.425, sg * 0.185);
     const bn = (k) => B[k + s];
     const spec2 = [
-      [-0.055, 0.048, 'shirt', [['chest', 0.5, true], ['clav', 0.5]]],
-      [-0.02, 0.056, 'shirt', [['clav', 0.55], ['arm', 0.45]]],
-      [0.02, 0.06, 'shirt', [['clav', 0.3], ['arm', 0.7]]],
-      [0.07, 0.056, 'shirt', [['arm', 1]]],
+      // (the shoulder a round cap, not a cut-off tube standing over the collarbone)
+      [-0.052, 0.016, 'shirt', [['chest', 0.5, true], ['clav', 0.5]]],
+      [-0.044, 0.034, 'shirt', [['chest', 0.3, true], ['clav', 0.7]]],
+      [-0.024, 0.049, 'shirt', [['clav', 0.55], ['arm', 0.45]]],
+      [0.012, 0.0575, 'shirt', [['clav', 0.3], ['arm', 0.7]]],
+      [0.06, 0.0565, 'shirt', [['arm', 1]]],
       [0.16, 0.05, 'shirt', [['arm', 1]]],
       [0.255, 0.046, 'shirt', [['arm', 0.6], ['elbow', 0.4]]],
       [LU, 0.044, 'shirt', [['elbow', 1]]],
@@ -247,7 +239,7 @@ function buildMesh(cols, res = 1, { pfd = true } = {}) {
   return m;
 }
 
-// the hat: a bush hat with a soft crown and a wide drooping brim, in head-bone space
+// the hat: straw, a firm crown with a band and a wide, nearly level brim, in head-bone space
 function buildHat(cols) {
   const m = new Mesher();
   const hat = C(cols.hat), band = C(cols.band);
@@ -262,11 +254,12 @@ function buildHat(cols) {
     return pts;
   };
   // crown: from inside the brim up to a pinched top
-  const crown = [ring(base - 0.004, 0.106, 0.096, band), ring(base + 0.022, 0.104, 0.094, band), ring(base + 0.024, 0.103, 0.093, hat), ring(base + 0.07, 0.097, 0.087, hat), ring(base + 0.092, 0.088, 0.078, hat), ring(base + 0.1, 0.062, 0.054, hat, 0, 0.012), ring(base + 0.098, 0.02, 0.016, hat, 0, 0.012)];
+  const crown = [ring(base - 0.004, 0.107, 0.097, band), ring(base + 0.029, 0.104, 0.094, band), ring(base + 0.03, 0.102, 0.092, hat), ring(base + 0.07, 0.095, 0.085, hat), ring(base + 0.096, 0.087, 0.077, hat, 0, 0.004),
+    ring(base + 0.106, 0.074, 0.064, hat, 0, 0.007), ring(base + 0.104, 0.04, 0.034, hat, 0, 0.008)];
   loft(m, crown, { capEnd: true });
   // brim: top surface out to the edge, round the rim, and the underside back in under the crown
-  const brim = [ring(base + 0.003, 0.105, 0.095, hat), ring(base + 0.0, 0.14, 0.13, hat, 0.004), ring(base - 0.004, 0.185, 0.172, hat, 0.012), ring(base - 0.009, 0.19, 0.177, hat, 0.015),
-    ring(base - 0.013, 0.186, 0.173, hat, 0.014), ring(base - 0.009, 0.14, 0.13, hat, 0.005), ring(base - 0.006, 0.07, 0.062, hat)];
+  const brim = [ring(base + 0.003, 0.105, 0.095, hat), ring(base + 0.002, 0.14, 0.128, hat, 0.002), ring(base, 0.19, 0.174, hat, 0.007), ring(base - 0.005, 0.196, 0.18, hat, 0.009),
+    ring(base - 0.01, 0.191, 0.175, hat, 0.008), ring(base - 0.007, 0.14, 0.128, hat, 0.003), ring(base - 0.005, 0.07, 0.062, hat)];
   const idx = brim.map((r) => m.ring(r));
   for (let i = 0; i < idx.length - 1; i++) m.bridge(idx[i], idx[i + 1]);
   m.fan(idx[idx.length - 1], V3(cx, base - 0.006, 0), hat, null);
@@ -317,9 +310,12 @@ class Joint {
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const _aa = new THREE.Vector3(), _ad = new THREE.Vector3(), _ap = new THREE.Vector3(), _aw = new THREE.Vector3();
+const _ln = new THREE.Vector3(), _ls = new THREE.Vector3();
 export class Poser {
   constructor(joints) {
     this.j = joints;
+    const held = () => ({ on: false, d: new THREE.Vector3(), e: new THREE.Vector3(), roll: 0 }); // the last frame's hand, elbow and roll (arm's rate)
+    this.held = { L: held(), R: held() };
     // aim frames: bind direction and side for the limbs
     const set = (n, d0, s0) => { const J = joints[n]; J.d0 = d0.clone().normalize(); J.s0 = s0.clone(); J.q0inv = basisQ(J.d0, J.s0, new THREE.Quaternion()).invert(); };
     for (const s of ['L', 'R']) {
@@ -356,13 +352,17 @@ export class Poser {
   }
   // an arm to a grip: the fist's centre at `target`, its grip axis (the held bar, thumb side) along `axis`.
   // palmHint picks which way the palm faces (the axis flips to suit); pole is where the elbow goes.
-  arm(s, target, axis, pole, palmHint = null) {
+  // For a grip held from frame to frame (the paddle): fingers, the way they would lie for choice, and rate, the most the
+  // hand, the elbow and the forearm's roll turn this frame (rad) about the grip and the arm's line: the fist stays on the
+  // bar exactly, and nothing swings round in one frame where the arm folds or lies along the bar.
+  arm(s, target, axis, pole, palmHint = null, fingers = null, rate = Infinity) {
     const sg = s === 'L' ? -1 : 1, mirror = -sg; // palm = mirror * (d x a)
-    const sh = this.j['arm' + s].p;
+    const sh = this.j['arm' + s].p, H = this.held[s];
     const a = _aa.copy(axis).normalize();
     const d = _ad.subVectors(target, sh); d.addScaledVector(a, -d.dot(a));
     if (d.lengthSq() < 1e-8) d.set(0, -1, 0);
     d.normalize();
+    const fing = fingers ? fingers.clone().addScaledVector(a, -fingers.dot(a)).multiplyScalar(0.6) : null;
     const palm = _ap.crossVectors(d, a).multiplyScalar(mirror);
     if (palmHint && palm.dot(palmHint) < 0) { a.negate(); palm.negate(); }
     const wrist = _aw, elbow = this.elbow[s];
@@ -370,17 +370,42 @@ export class Poser {
       wrist.copy(target).addScaledVector(d, -FIST).addScaledVector(palm, -PALM);
       this.short[s] = solveJoint(sh, wrist, LU, LF, pole, elbow);
       // the hand continues the forearm, turned square to the bar
-      d.subVectors(target, elbow); d.addScaledVector(a, -d.dot(a)).normalize();
+      d.subVectors(target, elbow); if (fing) d.normalize(); d.addScaledVector(a, -d.dot(a)); if (fing) d.add(fing); d.normalize();
       palm.crossVectors(d, a).multiplyScalar(mirror);
+    }
+    const slow = H.on && rate < Infinity;
+    if (slow) {
+      // from the last frame's fingers, square to the bar as it lies now
+      const was = H.d.addScaledVector(a, -H.d.dot(a));
+      if (was.lengthSq() > 1e-4) { was.normalize(); const t = Math.atan2(_v.crossVectors(was, d).dot(a), was.dot(d)); if (Math.abs(t) > rate) { d.copy(was).applyAxisAngle(a, Math.sign(t) * rate); palm.crossVectors(d, a).multiplyScalar(mirror); } }
     }
     wrist.copy(target).addScaledVector(d, -FIST).addScaledVector(palm, -PALM);
     this.short[s] = solveJoint(sh, wrist, LU, LF, pole, elbow);
+    if (rate < Infinity) {
+      const line = _v2.subVectors(wrist, sh).normalize(), out = _v3.subVectors(elbow, sh), along = out.dot(line); out.addScaledVector(line, -along);
+      const len = out.length();
+      if (slow && len > 1e-4) {
+        const was = H.e.addScaledVector(line, -H.e.dot(line));
+        if (was.lengthSq() > 1e-4) { was.normalize(); const t = Math.atan2(_v.crossVectors(was, out).dot(line), was.dot(out)); if (Math.abs(t) > rate) { out.copy(was).applyAxisAngle(line, Math.sign(t) * rate).multiplyScalar(len); elbow.copy(sh).addScaledVector(line, along).add(out); } }
+      }
+      if (len > 1e-4) H.e.copy(out).normalize();
+      H.d.copy(d);
+    }
     this._limb('arm' + s, 'elbow' + s, 'fore' + s, sh, elbow, wrist, pole);
     // the twist bone takes half the turn from the forearm to the hand
     const fd = new THREE.Vector3().subVectors(wrist, elbow).normalize();
     const sf = this._side.clone();
     const sh2 = a.clone().negate().addScaledVector(fd, a.dot(fd)); // the hand's equivalent of the forearm's side
-    if (sh2.lengthSq() > 1e-8) { sh2.normalize(); const mid = sf.clone().add(sh2); if (mid.lengthSq() > 1e-6) sf.copy(mid.normalize()); }
+    if (sh2.lengthSq() > 1e-8) {
+      // the roll carries on from the last frame's past the half turn, where the shorter way round changes sides
+      let roll = Math.atan2(_v.crossVectors(sf, sh2).dot(fd), sf.dot(sh2));
+      if (slow) {
+        if (Math.abs(roll - H.roll) > Math.PI) { const o = roll - Math.sign(roll - H.roll) * 2 * Math.PI; if (Math.abs(o) < 4.2) roll = o; }
+        roll = H.roll + Math.max(-2 * rate, Math.min(2 * rate, roll - H.roll));
+      }
+      H.roll = roll; sf.applyAxisAngle(fd, roll / 2);
+    }
+    H.on = rate < Infinity;
     this.aim('twist' + s, fd, sf);
     this.aim('hand' + s, d, a);
     return this.short[s];
@@ -393,9 +418,13 @@ export class Poser {
     if (side.lengthSq() < 1e-8) side.subVectors(pole, s).addScaledVector(line, -_v3.subVectors(pole, s).dot(line));
     side.normalize();
     // the arm's bind side points where the elbow points (back); the leg's where the knee points (front)
-    this._side = side.clone();
-    this.aim(upper, _v3.subVectors(mid, s), side);
-    this.aim(lower, _v3.subVectors(end, mid), side);
+    // each bone's own side lies in the plane of the bend, square to the bone: a limb folded tight keeps it (the one side
+    // for both had come out behind the forearm there, and the forearm turned over)
+    const n = _ln.crossVectors(side, line), ud = _v3.subVectors(mid, s).normalize();
+    this.aim(upper, ud, _ls.crossVectors(ud, n));
+    const ld = _v3.subVectors(end, mid).normalize();
+    this._side = new THREE.Vector3().crossVectors(ld, n);
+    this.aim(lower, ld, this._side);
     _q.copy(this.j[upper].q).slerp(this.j[lower].q, 0.5);
     this.rot(helper, _q.clone());
   }
@@ -450,7 +479,7 @@ export function buildFigure(mat, cols = FIGURE_COLORS) {
   hat.castShadow = true; hat.receiveShadow = true;
   bones.head.add(hat);
   const poser = new Poser(joints);
-  // r4 body: the life jacket on or off (its shell and straps are the index's last triangles: the range before them is
+  // r4 body: the life jacket on or off (its shell is the index's last triangles: the range before them is
   // drawn without it; one mesh either way, no program added)
   let pfdOn = true;
   const setPfd = (on) => { on = !!on; if (on === pfdOn) return; pfdOn = on; geo.setDrawRange(0, on ? Infinity : pfdAt); };

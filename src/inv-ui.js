@@ -699,7 +699,7 @@ function drawFireRing(c) {
   c.beginPath(); c.moveTo(45, 66); c.quadraticCurveTo(44, 48, 52, 36); c.quadraticCurveTo(58, 52, 56, 66); c.closePath(); fill(c, '#f2c34a');
 }
 function drawTentUp(c) {
-  shape(c, [8, 86, 50, 14, 92, 86]); fill(c, '#a8693f'); stroke(c);
+  shape(c, [8, 86, 50, 14, 92, 86]); fill(c, '#e0a233'); stroke(c);
   shape(c, [38, 86, 50, 50, 62, 86]); fill(c, '#3a2a1c'); stroke(c, 1.6);
   shape(c, [50, 14, 50, 6]); stroke(c, 2.4, PAL.woodD); shape(c, [4, 88, 96, 88]); stroke(c, 2, '#5a4a36');
 }

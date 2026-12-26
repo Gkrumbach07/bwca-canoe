@@ -17,7 +17,7 @@
 //          pk: packs, d: [x, z, h] the beached canoe or null }. Phase 3 round 2: y, the height stood on as the sender's
 //          screen has it (the feet's on foot: a rock, a deck; the water's level afloat or swimming); d: [x, z, h, y, qx,
 //          qy, qz, qw] with the canoe set down as it lies there (its pivot's height and turn); hull and an empty d left out
-//          (a missing one is 'green' and none). Drawn BACK_MS behind the sender's own timeline (its ts
+//          (a missing one is 'red' and none). Drawn BACK_MS behind the sender's own timeline (its ts
 //          against the arrival, the lowest offset seen), interpolated; past the newest, extrapolated by velocity for up
 //          to EXTRAP_MS, then held (the name dims).
 //   clock  1 Hz, the host's: { year, doy, hours, rate, running }. A guest sets its own from it, moved on by half the
@@ -168,7 +168,7 @@ class Remote {
     this.coop = coop; this.id = id; this.name = clean(name) || 'A friend'; this.host = !!host; this.lookRaw = look;
     const A = coop.g.actors, L = lookOf(look);
     this.person = A.person({ key: `coop:${id}`, look: L, name: this.name });
-    this.boat = A.boat({ key: `coop:boat:${id}`, hull: 'green', crew: [this.person], packs: 1 });
+    this.boat = A.boat({ key: `coop:boat:${id}`, hull: 'red', crew: [this.person], packs: 1 });
     this.boat.hide();
     this.buf = []; this.offset = null; this.seen = null; this.stale = true; this.drawnAt = null;
     this.corr = { x: 0, z: 0 }; this.last = null; // the glide that hides a catch-up (below)
@@ -232,7 +232,7 @@ class Remote {
     s.x += this.corr.x; s.z += this.corr.z;
     const P = this.person, B = this.boat;
     P.noPfd = !!s.np; // round 4 join: no life jacket lent yet (actors.js)
-    const hull = typeof s.hull === 'string' && HULL_PALETTES[s.hull] ? s.hull : 'green';
+    const hull = typeof s.hull === 'string' && HULL_PALETTES[s.hull] ? s.hull : 'red';
     if (B.hullColour !== hull && HULL_PALETTES[hull]) { B.hullColour = hull; if (B.near) B.near.dress(this.coop.g.actors, hull, B.near.packsShown, false); }
     B.packs = Number.isInteger(s.pk) ? Math.max(0, Math.min(2, s.pk)) : 1;
     // round 2: y, the height they stand on (the feet's ground, a rock's top, a deck; the water's level afloat or swimming)
@@ -576,7 +576,7 @@ export class Coop {
       // (round 2: the side only when it is the left, the power only when there is some: a friend's screen takes 1 and 0)
       ...(st.side === -1 ? { sd: -1 } : null), ...(Number.isFinite(st.power) && st.power >= 0.005 ? { pw: r2(st.power) } : null),
       // (round 2, to keep the pose small: hull is left out, canoe.js drawing the player's own canoe in HULL_COLORS whatever the
-      // kit, and a friend's screen takes 'green' when none is given; pk only when not the one pack it takes then)
+      // kit, and a friend's screen takes 'red' when none is given; pk only when not the one pack it takes then)
       ...(pk !== 1 ? { pk } : null),
       ...(cap ? { ov: 1 } : null),
     };

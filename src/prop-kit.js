@@ -241,16 +241,18 @@ function makeAtlas() {
 // the fill desaturated and lifted so the shade side of granite reads cool grey, not navy).
 export const PROP_FILL = { saturation: 0.4, lift: 1.3 };
 export const WEATHERED = new THREE.Color(0x8e8a80); // wood the paint has worn off
-let material = null;
-export function propMaterial() {
-  if (material) return material;
+let material = null, moving = null;
+export function propMaterial() { return (material ||= makePropMaterial(false)); }
+// the same for what is carried, thrown or driven: the painted light's brush is fixed in the world and would swim over it
+export function movingPropMaterial() { return (moving ||= makePropMaterial(true)); }
+function makePropMaterial(moves) {
   if (!atlas) atlas = makeAtlas();
   const u = {
     uPropAtlas: { value: atlas.tex }, uPropMean: { value: atlas.mean }, uPropGain: { value: atlas.gain },
     uWeathered: { value: WEATHERED }, uPropFill: { value: new THREE.Vector2(PROP_FILL.saturation, PROP_FILL.lift) },
   };
-  material = makeLookMaterial({}, {
-    wrap: 0, name: 'look-prop',
+  const material = makeLookMaterial({}, {
+    wrap: 0, moves, name: 'look-prop',
     compile: (shader) => {
       Object.assign(shader.uniforms, u);
       shader.vertexShader = shader.vertexShader
@@ -486,6 +488,24 @@ export function chunkStone(b, matrix, rng, tint) {
   const g = t.build();
   g.applyMatrix4(matrix);
   b.addBuilt(g);
+  return b;
+}
+
+// The same stone rounded off (the Unity game's fire ring): a squashed dome with its sides pulled about, one smooth surface,
+// paler on top, in one clean colour. The same unit frame. About 90 triangles.
+export function boulder(b, matrix, rng, tint) {
+  const S = 10, rows = [[0, 0.9], [0.22, 1], [0.5, 0.95], [0.74, 0.74], [0.87, 0.42]], a1 = rng() * 6.28, a2 = rng() * 6.28, a3 = rng() * 6.28, lean = (rng() - 0.5) * 0.25;
+  const pos = [], idx = [];
+  for (const [y, r] of rows) for (let k = 0; k < S; k++) {
+    const t = (k / S) * Math.PI * 2, rr = r * (0.92 + 0.12 * Math.cos(t + a1) + 0.09 * Math.cos(2 * t + a2) + 0.05 * Math.cos(3 * t + a3 + y * 2));
+    pos.push(Math.cos(t) * rr + lean * y, y + 0.05 * y * Math.cos(t + a2), Math.sin(t) * rr * 0.72);
+  }
+  const top = pos.length / 3; pos.push(lean * 0.9, 0.92, 0);
+  for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < S; k++) { const p = i * S + k, q = i * S + ((k + 1) % S); idx.push(p, p + S, q, q, p + S, q + S); }
+  for (let k = 0; k < S; k++) { const o = (rows.length - 1) * S; idx.push(o + k, top, o + ((k + 1) % S)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.applyMatrix4(matrix); g.computeVertexNormals();
+  const P = g.getAttribute('position'), N = g.getAttribute('normal'), p = V(0, 0, 0), n = V(0, 0, 0), c = new THREE.Color();
+  for (const i of idx) { p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); b.vert(p, n, 0, 0, TILE.PLAIN, c.copy(tint).multiplyScalar(0.74 + 0.32 * Math.min(1, pos[i * 3 + 1] / 0.8))); }
   return b;
 }
 
