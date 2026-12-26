@@ -167,7 +167,7 @@ export class Throwing {
     p.addScaledVector(v, dt); b.ang += b.spin * dt; b.t += dt;
     if (!w.isReady(p.x, p.z)) { this.rest(b); return; }
     // whoever is in the way (only the thrower's game says so)
-    if (b.mine && sp > 1.5) { const E = damageOf(b.id, b.kg, sp, b.point); for (const fn of this.hitters) if (fn(b, x0, y0, z0, p.x, p.y, p.z, E)) { this.thud(p, b.arrow ? 1 : b.kg, 'body'); if (b.arrow && this.bow && this.bow.strike(b)) return; v.multiplyScalar(-0.15); v.y = 0.8; b.point = false; break; } }
+    if (b.mine && sp > 1.5) { const E = damageOf(b.id, b.kg, sp, b.point); for (const fn of this.hitters) if (fn(b, x0, y0, z0, p.x, p.y, p.z, E)) { this.thud(p, b.arrow ? 1 : b.kg, 'body'); if (this.sign) this.sign.wound(b); if (b.arrow && this.bow && this.bow.strike(b)) return; v.multiplyScalar(-0.15); v.y = 0.8; b.point = false; break; } }
     if (!b.near || Math.hypot(p.x - b.nx, p.z - b.nz) > 2.5) { b.near = this.tiles.treesNear(p.x, p.z, 4.5); b.nx = p.x; b.nz = p.z; }
     for (const t of b.near) {
       let nx = 0, nz = 0, over = 0;
@@ -315,7 +315,7 @@ export class Throwing {
   inHands(test) { for (const h of this.inventory.hands) { const c = h && h.container && this.inventory.cont(h.container); if (c && (c.item === 'inhand' || c.item === 'woodarms')) { const e = c.grid.find((q) => test(q.id, q)); if (e) return { c, e }; } } return null; }
   use() {
     const inv = this.inventory, p = this.player;
-    if (p.mode !== 'walk' || (this.bow && (this.bow.up || this.bow.make()))) return;
+    if (p.mode !== 'walk' || (this.bow && (this.bow.up || this.bow.make())) || (this.smoking && this.smoking.make())) return; // (what two hands can make of what is in them: bow.js, smoke.js)
     const st = this.inHands((id) => id === 'wood:branch' || id === 'pole');
     if (st && this.blade()) {
       hold.begin({ key: 'Mouse0', keys: ['Mouse0'], id: 'sharpen', label: 'Sharpening the stick', phases: [{ name: 'A point on it', doing: 'Whittling a point', seconds: 2.4 }], at: 0, near: { x: p.x, z: p.z, r: 1.2 },

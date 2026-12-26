@@ -55,7 +55,7 @@ const AT_KEYS = ['x', 'y', 'z', 'heading', 'fuel', 'grate', 'ring', 'tree', 'lim
 const NAMES = { pack3: 'pack', pack4: 'pack', packdry: 'dry bag', barrel30: 'barrel', barrel60: 'barrel', bucket: 'bucket', tacklebox: 'tackle box', stringer: 'stringer', mapcase: 'map case', pile: 'things', firefuel: 'fire', grate: 'grate' };
 // a tab's name, as the book names our own around us (inv-ui.js AROUND_NAMES): no owner's name on anything in the world
 const TAB = { pack3: 'Duluth pack', pack4: 'Duluth pack', packdry: 'Dry bag', barrel30: 'Barrel', barrel60: 'Barrel', bucket: 'Bucket', tacklebox: 'Tackle box', stringer: 'Stringer', mapcase: 'Map case' };
-const STAY = new Set(['firefuel', 'grate', 'woodarms', 'crate', 'pile', 'pockets', 'inhand']); // never picked up whole
+const STAY = new Set(['rack', 'firefuel', 'grate', 'woodarms', 'crate', 'pile', 'pockets', 'inhand']); // never picked up whole
 const BARREL_NAME = { barrel30: 'small blue barrel', barrel60: 'big blue barrel' }; // (hang.js's words)
 const nameOf = (item) => NAMES[item] || String((itemDef(item) || {}).short || (itemDef(item) || {}).name || 'pack').toLowerCase();
 const before = (a, b) => { const x = Number(a), y = Number(b); return Number.isFinite(x) && Number.isFinite(y) ? x < y : String(a) < String(b); }; // (one order on every screen)
@@ -1012,7 +1012,7 @@ export class CoopShare {
     const nb = window.__game && window.__game.nearby, ch = g.chores;
     const open = (c) => { if (nb && typeof nb.openHere === 'function') nb.openHere(c.id); };
     for (const f of this.friends.values()) for (const c of f.mirror.containers) {
-      if (c.where !== 'ground' || !c.at || c.item === 'firefuel' || c.item === 'grate' || this.taking(c.id)) continue;
+      if (c.where !== 'ground' || !c.at || c.item === 'firefuel' || c.item === 'grate' || c.item === 'rack' || this.taking(c.id)) continue; // (a rack: smoke.js)
       if (near.flat(c.at.x, c.at.z) > near.reach) continue;
       const y = Number.isFinite(c.at.y) ? c.at.y : p.groundAt(c.at.x, c.at.z);
       const wood = !!(ch && ch.woodOnly(c)), pile = c.item === 'pile';

@@ -107,7 +107,9 @@ const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 const seedOf = (s) => { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 // bears out of the den: late April to October
 const seasonK = (doy) => Math.max(0.1, smooth(105, 125, doy) * (1 - smooth(290, 310, doy)));
-const isFood = (e) => { if (!e || e.box) return false; const d = itemDef(e.id); return !!(d && FOOD_KINDS.includes(d.kind)); };
+const RAW = /^(game:|fillet:game$)/; // a carcass and raw meat: food to it, and it smells them from far off (RAW_K)
+const RAW_K = 3, RAW_MOST = 0.4;
+const isFood = (e) => { if (!e || e.box) return false; if (RAW.test(e.id)) return true; const d = itemDef(e.id); return !!(d && FOOD_KINDS.includes(d.kind)); };
 const perServing = (d) => Math.max(0.02, (d && d.eat && Number.isFinite(d.eat.food) ? d.eat.food : 0.08));
 // what an entry is worth to eat: its servings left, all of its stack
 function valueOf(e) {
@@ -365,6 +367,7 @@ class Bear {
     const a = this.activityAt(x, z);
     let p = BEAR.chance * a.k * seasonK(this.day.doy);
     if (!this.s.nights) p *= BEAR.first;
+    if (this.inv && this.exposed(x, z, { asleep: true }).some((g) => g.items.some((q) => RAW.test(q.e.id)))) return Math.min(RAW_MOST, p * RAW_K);
     return Math.min(BEAR.most, p);
   }
 
