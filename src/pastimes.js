@@ -205,15 +205,15 @@ export class Pastimes {
     const P = this.parts; for (const k in P) P[k].begin(); for (const q of this.spots) P[q.k].push(frameMatrix(_M, q.x, q.y, q.z, q.s, 0, 0)); for (const k in P) P[k].end();
     const live = new Set(); for (const q of this.all()) { if (hypot(q.ax - p.x, q.az - p.z) > (q.k === 'line' ? 45 : 90) || !this.world.isReady(q.ax, q.az)) continue; live.add(q.id); let m = this.meshes.get(q.id); if (!m) this.meshes.set(q.id, (m = this.make(q))); const f = m.getObjectByName('float'); if (f) { const on = !q.by && this.onLine(q); f.position.y = this.world.levelAt(q.bx, q.bz, 3) - m.position.y + 0.01 * sin(this.t * 1.7) - (on ? 0.05 * max(0, sin(this.t * 2.3)) * (sin(this.t * 0.7) > 0.2 ? 1 : 0) : 0); } }
     for (const [id, m] of this.meshes) if (!live.has(id)) { this.scene.remove(m); m.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); this.meshes.delete(id); }
-    this.friendsLie(); this.heavens(dt, shell); const t = this.t; this.answers = this.answers.filter((a) => { if (t < a.t) return true; a.f(); return false; });
+    this.heavens(dt, shell); const t = this.t; this.answers = this.answers.filter((a) => { if (t < a.t) return true; a.f(); return false; });
     if (this.game && this.game.G) this.other(dt);
     const c = this.coop; if (c && c.live) { const now = JSON.stringify(this.mine.l.map((q) => [q.id])) + (c.remotes ? c.remotes.size : 0); if (now !== this.told) { this.told = now; c.send({ t: 'past', l: this.mine.l.slice(0, 12).map((q) => ({ id: q.id, k: q.k, ax: r2(q.ax), az: r2(q.az), ar: r2(q.ar || 0), bx: r2(q.bx), bz: r2(q.bz), br: r2(q.br || 0) })) }); } }
   }
 
-  // a friend who sits where a hammock hangs lies back in it on this screen too
+  // a friend who sits where a hammock hangs lies back in it on this screen too (after actors.js has posed them)
   friendsLie() {
-    this.lying = 0; if (this.lain) { for (const g of this.lain) g.rotation.set(0, g.rotation.y, 0); this.lain = null; } const R = this.coop && this.coop.remotes; if (!R || !R.size) return; const hams = this.all().filter((q) => q.k === 'hammock'); if (!hams.length) return;
-    for (const r of R.values()) { const who = r.person, g = who && who.group, a = r.anim; if (!g || !a || !Number.isFinite(a.sit)) continue; const q = hams.find((h) => hypot((h.ax + h.bx) / 2 - g.position.x, (h.az + h.bz) / 2 - g.position.z) < 0.9); if (!q) continue; const k = 0.92, hy = a.sit - g.position.y + 0.1, h = g.rotation.y; g.rotation.set(0.05 * sin(this.t * 1.5), h, k); g.position.y += hy * (1 - cos(k)); g.position.x += cos(h) * hy * sin(k); g.position.z -= sin(h) * hy * sin(k); g.updateMatrixWorld(true); (this.lain = this.lain || []).push(g); this.lying++; }
+    this.lying = 0; const R = this.coop && this.coop.remotes; if (!R || !R.size) return; const hams = this.all().filter((q) => q.k === 'hammock'); if (!hams.length) return;
+    for (const r of R.values()) { const who = r.person, g = who && who.bind && who.bind.kind === 'foot' && who.bind.root, a = r.anim; if (!g || !a || !Number.isFinite(a.sit)) continue; const q = hams.find((h) => hypot((h.ax + h.bx) / 2 - g.position.x, (h.az + h.bz) / 2 - g.position.z) < 0.9); if (!q) continue; if (g.rotation.z) { this.lying++; continue; } const k = 0.92, hy = a.sit - g.position.y + 0.1, h = g.rotation.y; g.rotation.set(0.05 * sin(this.t * 1.5), h, k); g.position.y += hy * (1 - cos(k)); g.position.x += cos(h) * hy * sin(k); g.position.z -= sin(h) * hy * sin(k); g.updateMatrixWorld(true); this.lying++; }
   }
 
   // --- calls, and who answers ------------------------------------------------------------------------------------------------------

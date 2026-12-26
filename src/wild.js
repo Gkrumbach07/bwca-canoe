@@ -76,8 +76,9 @@ const songster = (voice, rate) => ({
 // --- the ones on the water --------------------------------------------------------------------------------------------------
 function follow(a, dt, C) { // a duckling in its mother's wake, in single file
   const m = C.list.find((q) => q.id === a.lead); if (!m || !m.trail || m.trail.length < 2) return false;
-  const T = m.trail, q = T[max(0, T.length - 1 - 2 * a.i)], dx = q.x - a.x, dz = q.z - a.z, d = hypot(dx, dz); a.state = m.state === 'patter' ? 'patter' : 'swim'; if (d > 20) { a.x = q.x; a.z = q.z; }
-  a.speed = 0; if (d > 0.2) go(a, dt, min(d * 1.8, a.state === 'patter' ? 5 : 1.4), dx, dz, 6); a.sink = 0.006 * sin(clock() * 5 + a.i * 2); return true;
+  const T = m.trail; let q = T[max(0, T.length - 1 - 2 * a.i)]; const mx = q.x - m.x, mz = q.z - m.z, far = hypot(mx, mz), len = 0.7 + a.i * 0.6; if (far > len) q = { x: m.x + mx / far * len, z: m.z + mz / far * len }; // (never strung out, so a friend's brood lies where yours does)
+  const dx = q.x - a.x, dz = q.z - a.z, d = hypot(dx, dz); a.state = m.state === 'patter' ? 'patter' : 'swim'; if (d > 20) { a.x = q.x; a.z = q.z; }
+  a.speed = 0; if (d > 0.2) go(a, dt, min(d * 1.8, a.state === 'patter' || d > 4 ? 5 : 1.4), dx, dz, 6); a.sink = 0.006 * sin(clock() * 5 + a.i * 2); return true;
 }
 
 export const MINDS = {
