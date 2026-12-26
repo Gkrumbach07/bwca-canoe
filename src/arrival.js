@@ -51,7 +51,7 @@ export class Arrival {
     if (L.flow === 'landlocked') return 'No stream in, no stream out.';
     if (L.flow === 'headwater') return 'The water starts here: a stream out, none in.';
     if (acres > 2000) return 'Big water. Mind the wind.';
-    if (tea) return `Water ${/^[a-z]/.test(tea) ? tea : tea.toLowerCase()}.`;
+    if (tea) return { clear: 'Clear water.', 'light tea': 'Water the colour of light tea.', 'tea-brown': 'Tea-brown water.', 'dark bog water': 'Dark bog water.' }[tea] || '';
     return '';
   }
   fill(L, ids, kicker) {

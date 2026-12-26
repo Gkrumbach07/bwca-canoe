@@ -76,6 +76,7 @@ body.paper-open #air > div:not(#marks) { visibility: hidden; }
 #arrive .fish span { display: inline-flex; align-items: center; gap: 5px; }
 #arrive .fish svg { width: 30px; height: 15px; }
 #arrive .odd { font: italic 17px/1.3 var(--serif); color: var(--ink-soft); }
+#air:has(#arrive.show) #place { visibility: hidden; } /* one name at a time */
 #air.lines #arrive { bottom: 204px; }
 #air.rod #arrive, #air.catch #arrive, body.talking #arrive { visibility: hidden; }
 /* the journal lines sit on the bottom row only while nothing is being said; the action line owns that row, so
