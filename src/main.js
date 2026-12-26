@@ -128,6 +128,7 @@ import { starter } from './starter.js'; // the start round: each outfitter's fir
 import { walt } from './walt.js'; // gl-c: the notebook in the old tent
 import { guide } from './guide.js'; // r3: the registry of what is on the go (the journal's Tasks, the tracker, the locator)
 import { tracker } from './tracker.js'; // r3 B: the task pop-ups on the left
+import './ink.css'; // paper and ink, over every other sheet: keep it the last import
 
 const palette = { zenith: 0x4c8fd8, horizon: 0xd6e6f2, ground: 0x9aa58a, sun: 0xffe9c4, fog: 0xc6dbe9, cloudTop: 0xfbf8f1, cloudBase: 0xa6bfd9 };
 

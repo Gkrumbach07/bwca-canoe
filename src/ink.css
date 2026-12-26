@@ -1,0 +1,73 @@
+/* Paper and ink (the owner, 2026-12-26: "port and migrate over the new graphics"): the Unity game's screens' style laid over
+   this game's own. The same screens, the same places, the same keys: cream torn paper, dark ink, one red, poster capitals
+   for names, the pencil hand for what someone wrote. Loaded last (main.js); hud.css and the rest keep the layout. */
+html:root { /* (html: over index.html's own, wherever the build puts the sheet) */
+  --paper: #f2e8d5; --paper-deep: #e6d9bf; --paper-card: #f5ecdb; --paper-note: #f5ecdb; --edge: #d5c4a2; --edge-deep: #bfae8b;
+  --ink: #2b2a33; --ink-soft: #5f5a5e; --ink-faint: #8d8683; --map-red: #c8452e; --pencil: #45434c;
+  --pp-sheet: #f0e6d1; --pp-panel: #e6d9bf; --pp-panel-deep: #d5c4a2; --pp-brown: #2b2a33; --pp-brown-deep: #2b2a33;
+  --poster: Jost, Futura, "Avenir Next", "Century Gothic", "Trebuchet MS", sans-serif;
+}
+
+/* --- slips: the action line, a hint, a place's name, a lake's card, a catch, what somebody says ------------------------- */
+#prompt, #hint, #place, #arrive, #catch, #talk .convo, #talk .bark .box, #etip {
+  --cream: var(--ink); --cream-86: var(--ink); --cream-72: var(--ink-soft); --cream-65: var(--ink-soft); --cream-50: var(--ink-faint);
+  --gold: #a8431f; --moss: #4c7a3a; --sky: #2d5f80; --ember: #c8452e;
+  color: var(--ink); text-shadow: none; background: none; box-shadow: none; border: 9px solid transparent; border-image: url('./torn.svg') 24 fill / 14px / 5px round; border-radius: 0; }
+:is(#prompt, #hint, #talk .convo, #talk .bark .box) kbd { min-width: 26px; padding: 1px 7px 2px; border: 1.5px solid var(--ink); border-bottom-width: 3px; border-radius: 5px; color: var(--ink); background: rgba(255, 252, 243, .55); }
+#prompt { padding: 3px 10px; bottom: 44px; font: 500 18px/1.35 var(--sans); }
+#prompt .hint.feel { color: var(--ink-soft); }
+#hint, #hint.body, #hint.danger, body > #hint.incard { padding: 1px 8px; background: none; box-shadow: none; color: var(--ink); text-shadow: none; }
+#hint .words { color: var(--ink); }
+#hint.danger .words { color: #a5301c; font-weight: 700; }
+
+/* a place's name: poster capitals over a ruled line with its red diamond */
+#place { padding: 8px 20px 12px; gap: 6px; width: max-content; bottom: 112px; }
+#place > .rule { order: 1; }
+#place .kicker { font-size: 11.5px; color: var(--ink-soft); }
+#place .name { font: 700 38px/1.05 var(--poster); letter-spacing: .09em; text-transform: uppercase; }
+#air #place.minor .name { font-size: 28px; }
+#place .sub { order: 2; font: 500 22px/1.15 var(--pencil-font); color: var(--pencil); }
+#place .sub:empty, #place .kicker:empty { display: none; }
+#place > .rule, .ink-rule { position: relative; width: 100%; min-width: 150px; height: 1.5px; margin: 5px 0 4px; background: linear-gradient(90deg, var(--ink) calc(50% - 10px), transparent calc(50% - 10px) calc(50% + 10px), var(--ink) calc(50% + 10px)); }
+#place > .rule::after, .ink-rule::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; background: var(--map-red); transform: translate(-50%, -50%) rotate(45deg); }
+#place:has(.sub:empty) > .rule { display: none; }
+
+#arrive { padding: 8px 14px 8px 6px; }
+#arrive canvas { border-color: var(--ink); }
+#arrive .name { font: 700 27px/1.08 var(--poster); letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; }
+#arrive .facts { font: 500 16px/1.35 var(--sans); }
+#arrive .odd { font: 500 22px/1.15 var(--pencil-font); color: var(--pencil); }
+#catch { padding: 6px 12px 6px 8px; }
+#catch .name { font: 700 24px/1.05 var(--poster); letter-spacing: .07em; text-transform: uppercase; }
+#etip { padding: 2px 5px; }
+
+/* --- talk: a slip each, the tail a corner of the same paper ------------------------------------------------------------- */
+#talk .bark .box { padding: 0 7px 2px; max-width: 380px; }
+#talk .bark .box::after { bottom: -20px; border-top-color: var(--paper); }
+#talk .bark .say { color: var(--ink); }
+#talk .who .name, #talk .convo .head .name { font: 700 13.5px/1.3 var(--poster); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); }
+#talk .who .role, #talk .convo .head .role, #talk .convo .you, #talk .convo .foot, #talk .convo .say.wait { color: var(--ink-soft); }
+#talk .convo { padding: 10px 34px 8px; }
+#talk .convo .opt { color: var(--ink); }
+#talk .convo .opt:hover { background: rgba(43, 42, 51, .08); }
+#talk .convo .opt em { color: #a8431f; }
+#talk .convo .opt.dim span { color: var(--ink-faint); }
+#talk .convo .opt.bye span { color: var(--ink-soft); }
+
+/* --- sheets and headings -------------------------------------------------------------------------------------------------- */
+.paper h2, :is(.pp-spread, .pp) .pp-page h2, #journal .side.p h2 { font-family: var(--poster); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.paper h2 { font-size: 27px; line-height: 1.12; }
+:is(.pp-spread, .pp) .pp-page h2 { font-size: 22px; }
+#journal .side.p h2 { font-size: 20px; }
+#journal .side.m .mb-index h2 { font-size: 27px; }
+#outfitter.paper.st-counter > header h2, #shelf.paper > header h2, #shelf header h2, #card header h2 { font-size: 27px; letter-spacing: .07em; }
+.stamp { border-radius: 4px; }
+.stamp.outline { border-color: var(--ink); border-bottom-width: 3px; }
+.paper kbd { border-color: var(--ink-soft); border-bottom-width: 2.5px; border-radius: 4px; }
+#air > :not(#prompt, #hint) kbd, .shell-card kbd { border-bottom-width: 3px; border-radius: 5px; }
+
+/* --- the title and the pause card ------------------------------------------------------------------------------------------ */
+.shell-card h1, #loading h1 { font-family: var(--poster); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.shell-card h1 { font-size: clamp(44px, 6.2vw, 74px); line-height: 1.02; }
+#settings-card h1, #controls-card h1 { font-size: 42px; }
+#readout .name { font: 700 30px/1.05 var(--poster); letter-spacing: .07em; text-transform: uppercase; }
