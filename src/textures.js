@@ -305,11 +305,11 @@ function paintCluster(ctx, w, h, rng, o) {
 const lin = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), srgb = (l) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055);
 const tonesOf = (tip, list) => list.map((t) => `rgb(${[16, 8, 0].map((k) => Math.round(srgb(Math.min(1, lin((t >> k) & 255) / lin((tip >> k) & 255))))).join(',')})`);
 const TONES = {
-  spruce: tonesOf(0xa8bf6e, [0x12302f, 0x1d423c, 0x3f6440, 0xa8bf6e]),
-  fir: tonesOf(0x9fbc70, [0x143430, 0x21493e, 0x456c42, 0x9fbc70]),
-  black: tonesOf(0x8fa868, [0x112c2c, 0x1b3c39, 0x36573e, 0x8fa868]),
-  pine: tonesOf(0xaec06a, [0x1b3f3c, 0x2f5a4e, 0x557a48, 0xaec06a]),
-  leaf: tonesOf(0xbcc868, [0x3d6a4a, 0x5f8c48, 0x8fae52, 0xbcc868]),
+  spruce: tonesOf(0xa8bf6e, [0x163a3a, 0x27544c, 0x5c8248, 0xa8bf6e]),
+  fir: tonesOf(0x9fbc70, [0x1a3f3a, 0x2c5c4c, 0x608648, 0x9fbc70]),
+  black: tonesOf(0x8fa868, [0x153636, 0x234b46, 0x4c7044, 0x8fa868]),
+  pine: tonesOf(0xaec06a, [0x1f4743, 0x376650, 0x6c8f4c, 0xaec06a]),
+  leaf: tonesOf(0xbcc868, [0x4a7c4c, 0x769c4a, 0xa2b856, 0xbcc868]),
 };
 // a value of the older needle sprites (0.4 dark .. 1 lit) as a tone between them
 const toned = (tones, v) => tones[v < 0.52 ? 0 : v < 0.72 ? 1 : v < 0.88 ? 2 : 3];
@@ -330,7 +330,7 @@ function paintSpire(ctx, w, h, rng, { tones, tiers, env, droop = 0.35, lit = 1 }
   for (let i = 40; i >= 0; i--) { const t = 1 - i / 40; ctx.lineTo(cx - half * env(t) * (0.42 + 0.2 * rng()), y(t)); }
   ctx.closePath(); ctx.fill();
   const bough = (t, side, L, back) => {
-    const y0 = y(t), dr = droop * (1.1 - 0.5 * t) + SPREAD(rng) * 0.08, th = (h / tiers) * (0.75 + 0.4 * rng()) * (0.55 + 0.45 * (1 - t));
+    const y0 = y(t), dr = droop * (1.1 - 0.5 * t) + SPREAD(rng) * 0.08, th = (h / tiers) * (1.0 + 0.9 * rng()) * (0.55 + 0.45 * (1 - t));
     const px = (u) => cx + side * L * u, top = (u) => y0 + L * dr * (u ** 1.3) - L * 0.12 * u * u, low = (u) => top(u) + th * (1 - u) ** 0.6 * (0.9 + 0.5 * u);
     const N = Math.max(5, Math.round(L / (w * 0.028)));
     ctx.fillStyle = tones[back ? 0 : 1]; ctx.beginPath(); ctx.moveTo(cx, y0 - th * 0.2);
@@ -338,20 +338,21 @@ function paintSpire(ctx, w, h, rng, { tones, tiers, env, droop = 0.35, lit = 1 }
     for (let i = N - 1; i >= 0; i--) { const u = i / N; ctx.lineTo(px(u + 0.45 / N), low(u) + th * (0.25 + 0.35 * rng())); ctx.lineTo(px(u), low(u) - th * 0.12); }
     ctx.closePath(); ctx.fill();
     if (back) return;
-    for (let i = 0, n = Math.round(N * 1.5); i < n; i++) { // the half light, then the lit dabs on the outer half
+    for (let i = 0, n = Math.round(N * 1.8); i < n; i++) { // the half light, then the lit dabs on the outer half
       const u = 0.12 + 0.86 * rng(), a = (side > 0 ? 0 : Math.PI) + side * (0.45 + 0.5 * rng());
       dab(ctx, px(u), top(u) + th * (0.1 + 0.45 * rng()), a, w * 0.034, w * 0.0085, tones[2]);
     }
-    for (let i = 0, n = Math.round(N * 0.85 * lit); i < n; i++) {
+    for (let i = 0, n = Math.round(N * 0.8 * lit); i < n; i++) {
       const u = 0.4 + 0.58 * rng() ** 0.7, a = (side > 0 ? 0 : Math.PI) + side * (0.3 + 0.45 * rng());
       dab(ctx, px(u), top(u) + th * 0.1 * rng(), a, w * 0.036, w * 0.0085, tones[3]);
     }
   };
   for (let i = 0; i < tiers; i++) {
-    const t = (i + 0.35 + SPREAD(rng) * 0.25) / tiers;
+    const at0 = (i + 0.35) / tiers;
     for (const side of rng() < 0.5 ? [1, -1] : [-1, 1]) {
+      const t = Math.max(0.004, at0 + SPREAD(rng) * 0.6 / tiers); // each side's boughs at their own heights: no stack of plates
       bough(Math.min(0.985, t + 0.4 / tiers), side, half * env(t) * (0.7 + 0.25 * rng()), true);
-      bough(t, side, half * env(t) * (0.8 + 0.2 * rng() - (rng() < 0.12 ? 0.25 : 0)), false);
+      bough(t, side, half * env(t) * (0.7 + 0.3 * rng() ** 0.6 - (rng() < 0.12 ? 0.2 : 0)), false);
     }
   }
   ctx.fillStyle = tones[1]; ctx.beginPath(); ctx.moveTo(cx - w * 0.012, y(0.93)); ctx.lineTo(cx, y(1)); ctx.lineTo(cx + w * 0.012, y(0.93)); ctx.fill();
@@ -365,9 +366,9 @@ function paintMass(ctx, n, L, wd, tones, rng, at) {
 }
 
 const PAINT = {
-  spire(ctx, w, h, rng) { paintSpire(ctx, w, h, rng, { tones: TONES.spruce, tiers: 23, env: (t) => Math.min(1, 0.78 + 1.6 * t) * (1 - t) ** 0.88 + 0.015 }); },
-  spireFir(ctx, w, h, rng) { paintSpire(ctx, w, h, rng, { tones: TONES.fir, tiers: 17, env: (t) => Math.min(1, 0.85 + t) * (1 - t) ** 0.95 + 0.015, droop: 0.16, lit: 1.2 }); },
-  spireThin(ctx, w, h, rng) { paintSpire(ctx, w, h, rng, { tones: TONES.black, tiers: 25, env: (t) => (0.62 + 0.38 * Math.sin(t * 9) * (1 - t) + (t > 0.8 && t < 0.93 ? 0.2 : 0)) * Math.min(1, (1 - t) * 3.2) ** 0.8 + 0.02, droop: 0.6, lit: 0.7 }); },
+  spire(ctx, w, h, rng) { paintSpire(ctx, w, h, rng, { tones: TONES.spruce, tiers: 34, env: (t) => Math.min(1, 0.78 + 1.6 * t) * (1 - t) ** 0.88 + 0.015 }); },
+  spireFir(ctx, w, h, rng) { paintSpire(ctx, w, h, rng, { tones: TONES.fir, tiers: 25, env: (t) => Math.min(1, 0.85 + t) * (1 - t) ** 0.95 + 0.015, droop: 0.16, lit: 1.2 }); },
+  spireThin(ctx, w, h, rng) { paintSpire(ctx, w, h, rng, { tones: TONES.black, tiers: 34, env: (t) => (0.62 + 0.38 * Math.sin(t * 9) * (1 - t) + (t > 0.8 && t < 0.93 ? 0.2 : 0)) * Math.min(1, (1 - t) * 3.2) ** 0.8 + 0.02, droop: 0.6, lit: 0.7 }); },
   // a pine's clump from the side: a low cloud of needles, flat underneath, its top caught by the light, ragged ends
   plate(ctx, w, h, rng) {
     const base = h * 0.66, lobes = [[0.2, 0.5], [0.38, 0.82], [0.56, 1], [0.74, 0.74], [0.87, 0.42]].map(([x, k]) => [w * (x + SPREAD(rng) * 0.03), k]);

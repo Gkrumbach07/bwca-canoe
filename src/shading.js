@@ -127,6 +127,7 @@ varying vec3 vViewPosition;
 ${varyingWrap ? 'varying float vLookWrap;' : ''}
 float lookSky = 1.0;
 float lookEdge = 0.0;   // a material's own push on the bands' edges (a leaf's dab), in bands
+vec3 lookShade = vec3( 1.0 );   // what a material's colour keeps out of the sun (a lit dab goes out in the shade)
 float lookCast = 1.0;   // the sun's cast shadow here, 1 lit
 float lookFar = 0.0;    // 1 while the light is the sun or the moon
 float lookLit = 0.0;    // how much of it the surface took
@@ -150,7 +151,7 @@ void RE_Direct_Look( const in IncidentLight directLight, const in vec3 geometryP
 void RE_IndirectDiffuse_Look( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   reflectedLight.indirectDiffuse += irradiance * lookSky * BRDF_Lambert( material.diffuseColor );
   ${PAINT ? `// a coloured thing in shade keeps its hue: that much of the sky's light on it counts as white (grey stone stays cool)
-  vec3 a = paintNight( material.diffuseColor );
+  vec3 a = paintNight( material.diffuseColor ) * mix( lookShade, vec3( 1.0 ), lookLit );
   float mx = max( a.r, max( a.g, a.b ) ), col = saturate( ( mx - min( a.r, min( a.g, a.b ) ) ) / max( mx, 1e-4 ) * 1.6 - 0.2 );
   reflectedLight.indirectDiffuse *= a / max( material.diffuseColor, vec3( 1e-4 ) );
   reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, a * lookLum( reflectedLight.indirectDiffuse ) / max( lookLum( a ), 1e-4 ), uPaint.z * col * ( 1.0 - lookLit ) * ( 1.0 - uPaint.w ) );` : ''}

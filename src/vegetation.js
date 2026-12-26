@@ -1162,7 +1162,7 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
 `;
 // in main, once the sprite is read: how much this leaf lets through
 const glowAt = `
-  if ( vCardUv.x >= 0.0 ) { leafCard = 1.0; lookEdge = ( cardTex.g - 0.55 ) * 1.1; } // the lit dabs take the light first, the deep ones last
+  if ( vCardUv.x >= 0.0 ) { leafCard = 1.0; lookEdge = ( cardTex.g - 0.5 ) * 1.1; lookShade = mix( vec3( 1.0 ), vec3( 0.42, 0.6, 0.85 ), smoothstep( 0.3, 0.9, cardTex.g ) ); } // the lit dabs take the light first, the deep ones last
   if ( vCardUv.x >= 0.0 ) leafGlow = mix( 0.2, 1.0, vCardOpen ) * ( 0.4 + 0.6 * ( 1.0 - smoothstep( cardCut, 1.0, cardTex.a ) ) ) * mix( 1.0, 0.4, smoothstep( uLeafGlow.z, uLeafGlow.w, vCardDist ) );`;
 
 // Every pass says whether the target it draws into has samples (uCardCover, see cardCut): set as each card mesh is
