@@ -238,7 +238,9 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
   const WATER = -FLOAT_OFFSET;
   // Returns the blade's middle, the shaft direction (grip to blade) and the power face for a phase t on side s, blending
   // a forward J-stroke, a wide sweep (sw) and a back stroke (rv).
-  const CATCH = 0.8, EXIT = -0.04, DEPTH = 0.27;
+  // (2026-12-26: catch to exit in front of the body, out at the hip, the hands never nearer the chest than a forearm: it had
+  // run on behind the seat, the elbows folded shut and swinging round at every recovery)
+  const CATCH = 0.92, EXIT = 0.28, DEPTH = 0.27, JTURN = 0.6;
   const hw = (x) => outerAt(SEAT_X + x, WATER).z;  // the hull's half-width at the waterline under x
   function strokePose(t, s, J, sw, rv, out) {
     const pw = t < 0.38, jp = t >= 0.38 && t < 0.5;
@@ -247,41 +249,42 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
     if (pw) {
       const sp = t / 0.38, k = sp * 0.75 + 0.25 * ease(sp);
       x = lerp(CATCH, EXIT, k); y = WATER - DEPTH; z = hw(x) + 0.17;
-      gx = lerp(-0.06, 0.14, sp); gz = lerp(0.32, 0.27, sp);
+      gx = lerp(-0.22, 0.2, sp); gz = lerp(0.36, 0.3, sp);
       nx = -1; nz = 0;
     } else if (jp) {
       const sj = (t - 0.38) / 0.12, e = ease(sj);
       x = EXIT - 0.07 * e; y = WATER - DEPTH + 0.06 * e; z = hw(x) + 0.17 + 0.13 * e * J;
-      gx = lerp(0.14, 0.19, e); gz = lerp(0.28, 0.2, e * J);
-      const a = 1.2 * J * e; nx = -Math.cos(a); nz = Math.sin(a);
+      gx = lerp(0.2, 0.28, e); gz = lerp(0.3, 0.42, e * J);
+      const a = JTURN * J * e; nx = -Math.cos(a); nz = Math.sin(a);
     } else {
       // a low recovery: the blade skims forward just clear of the water, the shaft laid out over the side
       // and the top hand down in front of the chest, then up again square for the catch
       const sr = (t - 0.5) / 0.5, lift = smooth(0, 0.26, sr), drop = smooth(0.72, 1.0, sr);
       x = lerp(EXIT - 0.07, CATCH, ease(sr));
-      y = WATER - DEPTH + 0.06 + 0.43 * lift - 0.49 * drop;
-      z = hw(x) + 0.17 + 0.13 * J * (1 - smooth(0, 0.6, sr)) + 0.16 * lift * (1 - drop);
-      gx = lerp(0.19, -0.06, ease(sr)) + 0.18 * Math.sin(Math.PI * sr);
-      gz = lerp(lerp(0.2, 1.1, lift), 0.32, drop);
-      // feathered: the edge leads forward, then square again for the catch
-      const a0 = 1.2 * J, f = smooth(0, 0.18, sr), back = smooth(0.7, 0.93, sr);
-      const ja = lerp(a0, Math.PI / 2, f);
+      y = WATER - DEPTH + 0.06 + 0.4 * lift - 0.46 * drop;
+      z = hw(x) + 0.17 + 0.13 * J * (1 - smooth(0, 0.6, sr)) + 0.46 * smooth(0, 0.45, sr) * (1 - smooth(0.5, 1, sr));
+      gx = lerp(0.28, -0.22, ease(sr));
+      gz = lerp(lerp(lerp(0.3, 0.42, J), 1.1, smooth(0, 0.45, sr)), 0.36, smooth(0.5, 1, sr)); // (the blade swings wide, the grip stays before the chest)
+      // feathered: the edge leads forward, then square again for the catch; turned the way the top hand can follow, the
+      // thumb back toward the chest (2026-12-26: the other way the wrist went past its end and the hand turned over)
+      const a0 = JTURN * J, f = smooth(0, 0.34, sr), back = smooth(0.62, 0.95, sr);
+      const ja = lerp(a0, -Math.PI / 2, f);
       const a = lerp(ja, 0, back);
       nx = -Math.cos(a); nz = Math.sin(a);
     }
     // a sweep: wide and shallow, out round the side
     if (sw > 0) {
       let sx, sy, sz, sgx, sgz;
-      if (t < 0.5) { const sp = t / 0.5; sx = lerp(CATCH + 0.05, EXIT - 0.3, ease(sp)); sy = WATER - 0.16; sz = hw(sx) + 0.17 + 0.34 * Math.sin(Math.PI * sp); sgx = lerp(-0.3, 0.2, sp); sgz = 0.26 + 0.62 * Math.sin(Math.PI * sp); }
-      else { const sr = (t - 0.5) / 0.5; sx = lerp(EXIT - 0.3, CATCH + 0.05, ease(sr)); sy = WATER - 0.2 + 0.46 * smooth(0, 0.25, sr) - 0.46 * smooth(0.75, 1, sr); sz = hw(sx) + 0.24 + 0.05 * Math.sin(Math.PI * sr); sgx = lerp(0.2, -0.3, ease(sr)) + 0.2 * Math.sin(Math.PI * sr); sgz = lerp(lerp(0.3, 1.0, smooth(0, 0.25, sr)), 0.3, smooth(0.75, 1, sr)); }
+      if (t < 0.5) { const sp = t / 0.5; sx = lerp(CATCH + 0.03, EXIT - 0.26, ease(sp)); sy = WATER - 0.16; sz = hw(sx) + 0.17 + 0.34 * Math.sin(Math.PI * sp); sgx = lerp(-0.3, 0.44, sp); sgz = 0.26 + 0.62 * Math.sin(Math.PI * sp); }
+      else { const sr = (t - 0.5) / 0.5; sx = lerp(EXIT - 0.26, CATCH + 0.03, ease(sr)); sy = WATER - 0.2 + 0.46 * smooth(0, 0.25, sr) - 0.46 * smooth(0.75, 1, sr); sz = hw(sx) + 0.17 + 0.42 * smooth(0, 0.3, sr) * (1 - smooth(0.7, 1, sr)); sgx = lerp(0.44, -0.3, ease(sr)); sgz = lerp(lerp(0.3, 1.0, smooth(0, 0.25, sr)), 0.3, smooth(0.75, 1, sr)); }
       x = lerp(x, sx, sw); y = lerp(y, sy, sw); z = lerp(z, sz, sw); gx = lerp(gx, sgx, sw); gz = lerp(gz, sgz, sw);
     }
     // back-paddling: the same path run the other way, the back face pushing
     if (rv > 0) {
-      let bx, by, bz, bgx, bnx;
-      if (t < 0.5) { const sp = t / 0.5; bx = lerp(EXIT - 0.02, CATCH - 0.05, ease(sp)); by = WATER - 0.22; bz = hw(bx) + 0.17; bgx = lerp(0.14, -0.28, sp); bnx = 1; }
-      else { const sr = (t - 0.5) / 0.5; bx = lerp(CATCH - 0.05, EXIT - 0.02, ease(sr)); by = WATER - 0.18 + 0.46 * smooth(0, 0.22, sr) - 0.5 * smooth(0.76, 1, sr); bz = hw(bx) + 0.23; bgx = lerp(-0.28, 0.14, ease(sr)); bnx = sr > 0.2 && sr < 0.8 ? 0.2 : 1; }
-      x = lerp(x, bx, rv); y = lerp(y, by, rv); z = lerp(z, bz, rv); gx = lerp(gx, bgx, rv); nx = lerp(nx, bnx, rv); nz = lerp(nz, 0, rv);
+      let bx, by, bz, bgx;
+      if (t < 0.5) { const sp = t / 0.5; bx = lerp(EXIT - 0.02, CATCH - 0.05, ease(sp)); by = WATER - 0.22; bz = hw(bx) + 0.17; bgx = lerp(0.2, -0.25, sp); }
+      else { const sr = (t - 0.5) / 0.5; bx = lerp(CATCH - 0.05, EXIT - 0.02, ease(sr)); by = WATER - 0.18 + 0.46 * smooth(0, 0.22, sr) - 0.5 * smooth(0.76, 1, sr); bz = hw(bx) + 0.17 + 0.46 * smooth(0, 0.45, sr) * (1 - smooth(0.5, 1, sr)); bgx = lerp(-0.25, 0.2, ease(sr)); }
+      x = lerp(x, bx, rv); y = lerp(y, by, rv); z = lerp(z, bz, rv); gx = lerp(gx, bgx, rv); nx = lerp(nx, -1, rv); nz = lerp(nz, 0, rv); // (the same face aft: nobody turns the paddle over to back up)
     }
     out.B.set(x, y, s * z);
     const gy = Math.sqrt(Math.max(0.1, PADDLE.centre * PADDLE.centre - gx * gx - gz * gz));
@@ -305,7 +308,7 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
     return out;
   }
   // paddle motion state: the shown pose (smoothed), and the switch across when the side changes
-  const pad = { B: V(0.6, 0.15, 1), D: V(0, 0, 1), N: V(0, 1, 0), side: 1, sw: 1, from: null, top: { L: 0, R: 1 } };
+  const pad = { B: V(0.6, 0.15, 1), D: V(0, 0, 1), N: V(0, 1, 0), side: 1, sw: 1, from: null, top: { L: 1, R: 0 } };
   const tgt = { B: V(), D: V(), N: V(), G: V() }, rest = { B: V(), D: V(), N: V(), G: V() };
   const blend = { sweep: 0, rev: 0, J: 1 };
 
@@ -326,11 +329,11 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
     if (pad.sw < 1) {
       pad.sw = Math.min(1, pad.sw + dt / 0.6);
       const u = ease(pad.sw);
-      // a high crossing point: the shaft level across the hull in front of the chest
-      const mid = { B: V(0.5, 0.42, s * 0.55), D: V(0.05, -0.18, s).normalize(), N: V(0, 1, 0) };
-      const a = pad.from;
+      // across in front: the grip held before the chest while the blade swings over the bow
+      const mid = { G: V(0.5, 0.42, 0), D: V(1.5, 0.12, 0), N: V(0, 1.5, 0) };
+      const a = pad.from; a.G = a.B.clone().addScaledVector(a.D, -PADDLE.centre); tgt.G.copy(tgt.B).addScaledVector(tgt.D, -PADDLE.centre);
       const b1 = (k) => { const q = V(); q.copy(a[k]).multiplyScalar((1 - u) * (1 - u)).addScaledVector(mid[k], 2 * u * (1 - u)).addScaledVector(tgt[k], u * u); return q; };
-      tgt.B.copy(b1('B')); tgt.D.copy(b1('D')).normalize(); tgt.N.copy(b1('N'));
+      const G = b1('G'); tgt.D.copy(b1('D')).normalize(); tgt.N.copy(b1('N')); tgt.B.copy(G).addScaledVector(tgt.D, PADDLE.centre);
       tgt.N.addScaledVector(tgt.D, -tgt.N.dot(tgt.D)).normalize();
     }
     const k = damp(18, dt);
@@ -344,7 +347,7 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
   // the hands on the paddle: top hand round the T, lower hand on the shaft; during a switch the hands slide
   // past each other, the moving one lifted clear of the shaft
   const GRIP_D = PADDLE.grip, LOW_D = PADDLE.lower;
-  function paddleHands(chestP) {
+  function paddleHands(dt) {
     const G = V().copy(pad.B).addScaledVector(pad.D, -PADDLE.centre);
     const X = V().crossVectors(V().copy(pad.D).negate(), pad.N).normalize(); // the T's crossbar
     for (const h of ['L', 'R']) {
@@ -352,13 +355,16 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
       const d = lerp(LOW_D, GRIP_D, top);
       const target = G.clone().addScaledVector(pad.D, d);
       const mid = 4 * top * (1 - top);
-      if (mid > 0.01) target.addScaledVector(pad.N, (h === 'L' ? 1 : -1) * 0.07 * mid).addScaledVector(X, 0.03 * mid);
+      if (mid > 0.01) target.addScaledVector(pad.N, (h === 'L' ? 1 : -1) * 0.04 * mid).addScaledVector(X, 0.03 * mid);
       const onT = smooth(0.55, 0.9, top);
-      const axis = V().copy(pad.D).lerp(X, onT).normalize();
-      const hint = V().subVectors(chestP, target).normalize().lerp(pad.D, onT);
+      // which way each hand holds is given, never found out from the frame (it had turned over, thumb for little finger,
+      // twice a stroke): the lower hand's thumb up the shaft, the top hand's along the T toward the middle, palm down on it
       const sg = h === 'L' ? -1 : 1, sh = J['arm' + h].p;
-      const pole = V(sh.x - 0.35 + 0.25 * top, sh.y - 0.45, sh.z + sg * (0.45 + 0.1 * top));
-      P.arm(h, target, axis, pole, hint);
+      const axis = V().copy(pad.D).negate().lerp(X.clone().multiplyScalar(-sg), onT).normalize();
+      // the elbows: the lower one back, the top one hanging down and out: never the way the arm itself reaches, where
+      // they would swing round; the fingers forward, and over the shaft
+      const pole = V(sh.x - lerp(1, 0.3, top), sh.y - lerp(0.1, 1, top), sh.z + sg * lerp(0.35, 0.5, top));
+      P.arm(h, target, axis, pole, null, V(0.8, -0.3, lerp(sg * 0.5, -sg * 0.3, top)), dt * 14);
     }
   }
 
@@ -432,7 +438,7 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
     state.grip.copy(toRig(body, G)); state.blade.copy(toRig(body, pad.B));
     state.gripT.copy(state.grip); state.bladeT.copy(state.blade);
     if (fz) { rodArms(body, fz); return; }
-    paddleHands(J.chest.p);
+    paddleHands(dt);
   }
 
   return { SEAT_X, SEAT_TOP, pad, blend, strokePose, restPose, paddleTargets, paddleHands, keepInReach, kneelLegs, pose };
@@ -475,20 +481,23 @@ export function makeGait(body) {
   let mireK = 0;   // the wetlands underfoot (player.js state.mire, 0..1), eased: each boot pulled up out of the muck (a higher
                    // knee, a slower step), the body rolling over the foot that takes it and the arms a little out for balance
   const loco = { init: false, phase: 0, hipY: HIP_H - 0.1, hipW: NaN, hipYaw: 0, stepping: false, moving: false, mw: 0, feet: {}, rigPos: V(), h: 0, grade: 0, tilt: 0, want: HIP_H - 0.05 };
-  for (const h of ['L', 'R']) loco.feet[h] = { pos: V(), yaw: 0, lift: V(), liftYaw: 0, target: V(), targetYaw: 0, swing: false, s: 0, dur: 0.3, cyc: -1, planted: 1, clear: 0.05, slope: 0, pitch: 0 };
+  for (const h of ['L', 'R']) loco.feet[h] = { pos: V(), yaw: 0, lift: V(), liftYaw: 0, target: V(), targetYaw: 0, swing: false, s: 0, dur: 0.3, cyc: -1, planted: 1, clear: 0.05, slope: 0, sl: 0, pitch: 0 };
   const toWorld = (local, out = V()) => { const h = rig.rotation.y, c = Math.cos(h), s = Math.sin(h); return out.set(rig.position.x + local.x * c + local.z * s, rig.position.y + local.y, rig.position.z - local.x * s + local.z * c); };
   const toLocal = (world, out = V()) => { const h = rig.rotation.y, c = Math.cos(h), s = Math.sin(h), dx = world.x - rig.position.x, dz = world.z - rig.position.z; return out.set(dx * c - dz * s, world.y - rig.position.y, dx * s + dz * c); };
   const restLocal = (h, hipYaw = 0, out = V()) => { const sg = h === 'L' ? -1 : 1; return out.set(Math.sin(hipYaw) * sg * 0.115, 0, Math.cos(hipYaw) * sg * 0.115); };
   const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   function plantAt(f, world, yaw) {
-    f.pos.copy(world); f.pos.y = ground(world.x, world.z); f.yaw = yaw;
+    f.pos.copy(world); f.pos.y = ground(world.x, world.z); f.yaw = yaw; f.slope = slopeAt(world, yaw);
+  }
+  // the ground's tilt under a sole from heel to ball (a ledge between the two no steeper than an ankle bends)
+  function slopeAt(world, yaw) {
     const fx = Math.cos(yaw), fz = -Math.sin(yaw);
     const gh = ground(world.x - fx * HEEL, world.z - fz * HEEL), gb = ground(world.x + fx * BALL, world.z + fz * BALL);
-    f.slope = Math.atan2(gb - gh, HEEL + BALL);
+    return Math.max(-0.6, Math.min(0.6, Math.atan2(gb - gh, HEEL + BALL)));
   }
   function initFeet() {
     loco.init = true; loco.phase = 0; loco.stepping = false; loco.moving = false;
-    for (const h of ['L', 'R']) { const f = loco.feet[h]; plantAt(f, toWorld(restLocal(h)), rig.rotation.y + (h === 'L' ? 0.08 : -0.08)); f.swing = false; f.s = 0; f.cyc = -1; f.planted = 1; }
+    for (const h of ['L', 'R']) { const f = loco.feet[h]; plantAt(f, toWorld(restLocal(h)), rig.rotation.y + (h === 'L' ? 0.08 : -0.08)); f.sl = f.slope; f.swing = false; f.s = 0; f.cyc = -1; f.planted = 1; }
     loco.hipY = ground(rig.position.x, rig.position.z) - rig.position.y + HIP_H - 0.02; loco.hipW = NaN;
     loco.rigPos.copy(rig.position); loco.h = rig.rotation.y;
   }
@@ -710,8 +719,10 @@ export function makeGait(body) {
         let pt = s < 0.3 ? lerp(-0.55, -0.2, s / 0.3) : s < 0.85 ? lerp(-0.2, 0.18, (s - 0.3) / 0.55) : lerp(0.18, 0.22, (s - 0.85) / 0.15);
         pt *= amp * (backF ? -0.6 : 1);
         f.pitch = pt;
-        ankleAt(f.pos, f.yaw, pt + f.slope * s, ankles[k]);
-        footFrameQ(f.yaw, pt + f.slope * s, fq[k]);
+        // the sole turns from the ground it left to the ground it comes down on as it goes (it had jumped at both ends)
+        f.sl += (slopeAt(f.target, f.targetYaw) * smooth(0.4, 1, s) - f.sl) * damp(20, dt);
+        ankleAt(f.pos, f.yaw, pt + f.sl, ankles[k]);
+        footFrameQ(f.yaw, pt + f.sl, fq[k]);
         tq[k].copy(fq[k]);
       } else {
         // planted: heel strike, flat, heel off (the other way on a back-step), the toes kept on the ground; standing, flat
@@ -720,9 +731,10 @@ export function makeGait(body) {
         let pt = sig < 0.12 ? 0.22 * (1 - sig / 0.12) : sig < 0.6 ? 0 : -0.55 * Math.pow((sig - 0.6) / 0.4, 1.4);
         pt *= amp * (backF ? -0.6 : 1) * loco.mw;
         f.pitch = pt;
-        ankleAt(f.pos, f.yaw, pt + f.slope, ankles[k]);
-        footFrameQ(f.yaw, pt + f.slope, fq[k]);
-        if (pt < 0) footFrameQ(f.yaw, f.slope, tq[k]); else tq[k].copy(fq[k]);
+        f.sl += (f.slope - f.sl) * damp(20, dt);
+        ankleAt(f.pos, f.yaw, pt + f.sl, ankles[k]);
+        footFrameQ(f.yaw, pt + f.sl, fq[k]);
+        if (pt < 0) footFrameQ(f.yaw, f.sl, tq[k]); else tq[k].copy(fq[k]);
       }
     }
     return { v, sp, hustle, jog, moving, mw: loco.mw, backF, mx, mz, fs, phase: loco.phase, amp, air: false, tuck: 0 };
@@ -799,6 +811,12 @@ export function makeGait(body) {
     for (const [k, sg] of [['L', -1], ['R', 1]]) {
       const a = toLocal(ankles[k], V());
       const f = loco.feet[k], yl = f.yaw - rig.rotation.y;
+      // off the ground or down on it: the leg comes over from where it was in a moment (it had been there in one frame)
+      if (!f.at) f.at = { p: a.clone(), q: fq[k].clone(), t: tq[k].clone(), air: loco.air, k: 0, fp: V(), fq: new THREE.Quaternion(), ft: new THREE.Quaternion() };
+      const A = f.at;
+      if (A.air !== loco.air) { A.air = loco.air; if (A.p.distanceTo(a) < 0.9) { A.k = 1; A.fp.copy(A.p); A.fq.copy(A.q); A.ft.copy(A.t); } }
+      if (A.k > 0) { A.k = Math.max(0, A.k - dt / 0.16); const w = ease(A.k); a.lerp(A.fp, w); fq[k].slerp(A.fq, w); tq[k].slerp(A.ft, w); }
+      A.p.copy(a); A.q.copy(fq[k]); A.t.copy(tq[k]);
       const hip = J['thigh' + k].p;
       const pole = V((hip.x + a.x) / 2 + Math.cos(yl) * 0.6, (hip.y + a.y) / 2, (hip.z + a.z) / 2 - Math.sin(yl) * 0.6 + sg * 0.05);
       P.leg(k, a, pole, fq[k], tq[k]);
@@ -828,7 +846,10 @@ export function makeGait(body) {
       const elbow = sh.clone().addScaledVector(du, 0.315);
       const target = elbow.clone().addScaledVector(df, 0.265 + 0.07);
       const pole = elbow.clone().add(V(-0.3, 0, sg * 0.05).applyQuaternion(cq));
-      P.arm(k, target, V(1, 0, -sg * 0.15).applyQuaternion(cq), pole, V(0, 0, -sg).applyQuaternion(cq));
+      // (the thumb forward of the forearm however it is bent: straight ahead always, it lay along a runner's forearm and the
+      // hand spun)
+      const th = sw + bend * (1 - 0.7 * held);
+      P.arm(k, target, V(Math.cos(th), Math.sin(th), -sg * 0.15).applyQuaternion(cq), pole, V(0, 0, -sg).applyQuaternion(cq));
     }
   }
 

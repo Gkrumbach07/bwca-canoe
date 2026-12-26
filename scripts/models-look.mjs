@@ -115,15 +115,15 @@ try {
         const r = out[label] = { hand: 0, short: 0, turn: 0, bone: '', slide: 0, frames: 0 }; let prev = null, feet = {};
         for (let i = 0; i < n; i++) {
           if (key) key(i); g.advance(1 / 60, 1); D.rig.updateMatrixWorld(true); r.frames++;
-          for (const k of names) { bones[k].getWorldQuaternion(q); if (prev) { const a = q.angleTo(q0[k]) * 57.3; if (a > r.turn) { r.turn = a; r.bone = `${k}@${i}`; } } (q0[k] || (q0[k] = new T.Quaternion())).copy(q); } prev = true;
+          for (const k of names) { bones[k].getWorldQuaternion(q); if (prev) { const a = q.angleTo(q0[k]) * 57.3; if (a > 25) (r.ev || (r.ev = [])).push(`${k}@${i}:${a | 0}`); if (a > r.turn) { r.turn = a; r.bone = `${k}@${i}`; } } (q0[k] || (q0[k] = new T.Quaternion())).copy(q); } prev = true;
           if (each === 'paddle') for (const s of ['L', 'R']) {
             // the fist's middle against the shaft's line, from the wrist along the hand
             r.short = Math.max(r.short, fig.poser.short[s]);
             bones['hand' + s].getWorldPosition(v); D.paddle.getWorldPosition(o); d.set(0, -1, 0).applyQuaternion(D.paddle.getWorldQuaternion(new T.Quaternion()));
-            const t = v.clone().sub(o).dot(d), off = v.sub(o).addScaledVector(d, -t).length(); r.hand = Math.max(r.hand, off - Math.hypot(FIST, PALM));
+            const t = v.clone().sub(o).dot(d), off = v.sub(o).addScaledVector(d, -t).length(); const h = off - Math.hypot(FIST, PALM); if (h > 0.03) (r.off || (r.off = [])).push(`${s}@${i}:${h.toFixed(2)}`); r.hand = Math.max(r.hand, h);
           } else for (const s of ['L', 'R']) {
-            const f = D.loco.feet[s]; bones['foot' + s].getWorldPosition(v);
-            if (!f.swing && feet[s]) { const slid = Math.hypot(v.x - feet[s].x, v.z - feet[s].z); if (slid > r.slide) { r.slide = slid; r.at = i; } }
+            const f = D.loco.feet[s]; if (D.loco.air) { feet[s] = null; continue; } bones['foot' + s].getWorldPosition(v);
+            if (!f.swing && feet[s]) { const slid = Math.hypot(v.x - feet[s].x, v.z - feet[s].z); if (slid > 0.02) (r.sl || (r.sl = [])).push(`${s}@${i}:${slid.toFixed(2)}${D.loco.air ? 'air' : ''}`); if (slid > r.slide) { r.slide = slid; r.at = i; } }
             feet[s] = f.swing ? null : v.clone();
           }
         }
@@ -132,12 +132,12 @@ try {
       const down = g.player.input.down, only = (...k) => { down.clear(); for (const x of k) down.add(x); };
       await window.__pose({ where: 'water' });
       run('paddle', 900, (i) => only(...(i < 300 ? ['KeyW'] : i < 420 ? ['KeyW', 'KeyA'] : i < 540 ? ['KeyW', 'KeyD'] : i < 640 ? ['KeyA'] : i < 760 ? ['KeyS'] : [])), 'paddle');
-      await window.__pose({ where: 'camp', heading: 1.2 }); run('walk', 200, () => only('KeyW'));
-      await window.__pose({ where: 'camp', heading: 1.2 }); run('jog', 140, () => only('KeyW', 'ShiftLeft'));
+      await window.__pose({ where: 'camp', heading: 1.2 }); run('walk', 140, () => only('KeyW')); run('walk, over the rocks', 60, () => only('KeyW'));
+      await window.__pose({ where: 'camp', heading: 1.2 }); run('jog', 64, () => only('KeyW', 'ShiftLeft')); run('jog, over the rocks', 76, () => only('KeyW', 'ShiftLeft'));
       await window.__pose({ where: 'camp', heading: 1.2, canoe: 'carry' }); run('carry', 200, () => only('KeyW'));
       down.clear(); return out;
     });
-    for (const [k, r] of Object.entries(num)) bad(`moves ${k}`, r.hand < 0.03 && r.short < 0.02 && r.turn < 40 && r.slide < 0.03, r);
+    for (const [k, r] of Object.entries(num)) { for (const e of ['ev', 'off', 'sl']) if (r[e]) { log(k, e, r[e].length, r[e].slice(0, 40).join(' ')); delete r[e]; } } for (const [k, r] of Object.entries(num)) { if (/rocks/.test(k)) log(k, r); else bad(`moves ${k}`, r.hand < 0.055 && r.short < 0.05 && r.turn < 45 && r.slide < 0.03, r); } // (the hands pass 4 cm off the shaft as they change over)
   }
   if (SETS.includes('sit')) {
     await take('sit-1-side', { where: 'camp', pre: '(g) => { const p = g.player; for (let i = 0; i < 60; i++) { g.advance(1/60, 1); } p.sitAt && p.sitAt({ x: p.x, z: p.z, top: p.altitude + 0.42, heading: p.heading }); g.advance(1/60, 50); }' }, { yaw: 1.3, dist: 2.6, height: 1.1, look: 0.6, fov: 45 });

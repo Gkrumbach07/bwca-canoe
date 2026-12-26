@@ -310,9 +310,12 @@ class Joint {
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const _aa = new THREE.Vector3(), _ad = new THREE.Vector3(), _ap = new THREE.Vector3(), _aw = new THREE.Vector3();
+const _ln = new THREE.Vector3(), _ls = new THREE.Vector3();
 export class Poser {
   constructor(joints) {
     this.j = joints;
+    const held = () => ({ on: false, d: new THREE.Vector3(), e: new THREE.Vector3(), roll: 0 }); // the last frame's hand, elbow and roll (arm's rate)
+    this.held = { L: held(), R: held() };
     // aim frames: bind direction and side for the limbs
     const set = (n, d0, s0) => { const J = joints[n]; J.d0 = d0.clone().normalize(); J.s0 = s0.clone(); J.q0inv = basisQ(J.d0, J.s0, new THREE.Quaternion()).invert(); };
     for (const s of ['L', 'R']) {
@@ -349,13 +352,17 @@ export class Poser {
   }
   // an arm to a grip: the fist's centre at `target`, its grip axis (the held bar, thumb side) along `axis`.
   // palmHint picks which way the palm faces (the axis flips to suit); pole is where the elbow goes.
-  arm(s, target, axis, pole, palmHint = null) {
+  // For a grip held from frame to frame (the paddle): fingers, the way they would lie for choice, and rate, the most the
+  // hand, the elbow and the forearm's roll turn this frame (rad) about the grip and the arm's line: the fist stays on the
+  // bar exactly, and nothing swings round in one frame where the arm folds or lies along the bar.
+  arm(s, target, axis, pole, palmHint = null, fingers = null, rate = Infinity) {
     const sg = s === 'L' ? -1 : 1, mirror = -sg; // palm = mirror * (d x a)
-    const sh = this.j['arm' + s].p;
+    const sh = this.j['arm' + s].p, H = this.held[s];
     const a = _aa.copy(axis).normalize();
     const d = _ad.subVectors(target, sh); d.addScaledVector(a, -d.dot(a));
     if (d.lengthSq() < 1e-8) d.set(0, -1, 0);
     d.normalize();
+    const fing = fingers ? fingers.clone().addScaledVector(a, -fingers.dot(a)).multiplyScalar(0.6) : null;
     const palm = _ap.crossVectors(d, a).multiplyScalar(mirror);
     if (palmHint && palm.dot(palmHint) < 0) { a.negate(); palm.negate(); }
     const wrist = _aw, elbow = this.elbow[s];
@@ -363,17 +370,42 @@ export class Poser {
       wrist.copy(target).addScaledVector(d, -FIST).addScaledVector(palm, -PALM);
       this.short[s] = solveJoint(sh, wrist, LU, LF, pole, elbow);
       // the hand continues the forearm, turned square to the bar
-      d.subVectors(target, elbow); d.addScaledVector(a, -d.dot(a)).normalize();
+      d.subVectors(target, elbow); if (fing) d.normalize(); d.addScaledVector(a, -d.dot(a)); if (fing) d.add(fing); d.normalize();
       palm.crossVectors(d, a).multiplyScalar(mirror);
+    }
+    const slow = H.on && rate < Infinity;
+    if (slow) {
+      // from the last frame's fingers, square to the bar as it lies now
+      const was = H.d.addScaledVector(a, -H.d.dot(a));
+      if (was.lengthSq() > 1e-4) { was.normalize(); const t = Math.atan2(_v.crossVectors(was, d).dot(a), was.dot(d)); if (Math.abs(t) > rate) { d.copy(was).applyAxisAngle(a, Math.sign(t) * rate); palm.crossVectors(d, a).multiplyScalar(mirror); } }
     }
     wrist.copy(target).addScaledVector(d, -FIST).addScaledVector(palm, -PALM);
     this.short[s] = solveJoint(sh, wrist, LU, LF, pole, elbow);
+    if (rate < Infinity) {
+      const line = _v2.subVectors(wrist, sh).normalize(), out = _v3.subVectors(elbow, sh), along = out.dot(line); out.addScaledVector(line, -along);
+      const len = out.length();
+      if (slow && len > 1e-4) {
+        const was = H.e.addScaledVector(line, -H.e.dot(line));
+        if (was.lengthSq() > 1e-4) { was.normalize(); const t = Math.atan2(_v.crossVectors(was, out).dot(line), was.dot(out)); if (Math.abs(t) > rate) { out.copy(was).applyAxisAngle(line, Math.sign(t) * rate).multiplyScalar(len); elbow.copy(sh).addScaledVector(line, along).add(out); } }
+      }
+      if (len > 1e-4) H.e.copy(out).normalize();
+      H.d.copy(d);
+    }
     this._limb('arm' + s, 'elbow' + s, 'fore' + s, sh, elbow, wrist, pole);
     // the twist bone takes half the turn from the forearm to the hand
     const fd = new THREE.Vector3().subVectors(wrist, elbow).normalize();
     const sf = this._side.clone();
     const sh2 = a.clone().negate().addScaledVector(fd, a.dot(fd)); // the hand's equivalent of the forearm's side
-    if (sh2.lengthSq() > 1e-8) { sh2.normalize(); const mid = sf.clone().add(sh2); if (mid.lengthSq() > 1e-6) sf.copy(mid.normalize()); }
+    if (sh2.lengthSq() > 1e-8) {
+      // the roll carries on from the last frame's past the half turn, where the shorter way round changes sides
+      let roll = Math.atan2(_v.crossVectors(sf, sh2).dot(fd), sf.dot(sh2));
+      if (slow) {
+        if (Math.abs(roll - H.roll) > Math.PI) { const o = roll - Math.sign(roll - H.roll) * 2 * Math.PI; if (Math.abs(o) < 4.2) roll = o; }
+        roll = H.roll + Math.max(-2 * rate, Math.min(2 * rate, roll - H.roll));
+      }
+      H.roll = roll; sf.applyAxisAngle(fd, roll / 2);
+    }
+    H.on = rate < Infinity;
     this.aim('twist' + s, fd, sf);
     this.aim('hand' + s, d, a);
     return this.short[s];
@@ -386,9 +418,13 @@ export class Poser {
     if (side.lengthSq() < 1e-8) side.subVectors(pole, s).addScaledVector(line, -_v3.subVectors(pole, s).dot(line));
     side.normalize();
     // the arm's bind side points where the elbow points (back); the leg's where the knee points (front)
-    this._side = side.clone();
-    this.aim(upper, _v3.subVectors(mid, s), side);
-    this.aim(lower, _v3.subVectors(end, mid), side);
+    // each bone's own side lies in the plane of the bend, square to the bone: a limb folded tight keeps it (the one side
+    // for both had come out behind the forearm there, and the forearm turned over)
+    const n = _ln.crossVectors(side, line), ud = _v3.subVectors(mid, s).normalize();
+    this.aim(upper, ud, _ls.crossVectors(ud, n));
+    const ld = _v3.subVectors(end, mid).normalize();
+    this._side = new THREE.Vector3().crossVectors(ld, n);
+    this.aim(lower, ld, this._side);
     _q.copy(this.j[upper].q).slerp(this.j[lower].q, 0.5);
     this.rot(helper, _q.clone());
   }
