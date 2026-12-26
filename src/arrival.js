@@ -81,7 +81,8 @@ export class Arrival {
     j.next = now + 90;
     const w = this.world, { L, R } = j, r = L.river ? null : lakeBox(w, j.ids, L.cx, L.cz, Math.min(30000 * HS, R * 4 + 600 * HS));
     const b = (r && r.box) || { x0: L.cx - R, z0: L.cz - R, x1: L.cx + R, z1: L.cz + R }, cv = this.el.querySelector('canvas');
-    const d = drawRegion(cv, w, { ...b, margin: 0.16 }, { names: false, roads: false, docks: false, boundary: false, pmas: false, build: 1, k: 0.75,
+    const d = drawRegion(cv, w, { ...b, margin: 0.16 }, { names: false, roads: false, docks: false, boundary: false, pmas: false, build: 1, k: 0.75, ink: explored.world ? explored.lakes : null, inkV: explored.lakeV, // (the lake you are on inked, as on your map)
+     
       markers: w.campsites.filter((c) => !c.past && j.ids.has(c.lake)).map((c) => ({ x: (c.fire || c).x, z: (c.fire || c).z, kind: 'dot', color: '#c0392b', r: 3.2 })) });
     const ready = d.ready && (!r || r.ready), late = now - j.t0 > WAIT * 1000;
     if (held) return;
