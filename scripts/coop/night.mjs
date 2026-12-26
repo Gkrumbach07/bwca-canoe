@@ -234,3 +234,4 @@ try {
 } finally {
   for (const b of browsers) await b.close().catch(() => {});
 }
+if (!results.length || results.some((r) => !r.pass)) { process.exitCode = 1; console.log('FAILED:', results.filter((r) => !r.pass).map((r) => r.name).join(' | ') || 'nothing ran'); }
