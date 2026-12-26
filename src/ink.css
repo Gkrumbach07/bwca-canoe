@@ -79,3 +79,85 @@ html:root { /* (html: over index.html's own, wherever the build puts the sheet) 
 body:has(#journal.show) #strip { left: auto !important; right: 56px !important; transform: none !important; }
 #journal .book-tabs { gap: 4px; }
 #journal .book-tab { padding-left: 15px; padding-right: 15px; }
+
+/* --- the pack, the shelves and the fire's card on paper (the owner, 2026-12-26: the Unity game's pack page): the same grids in the same
+   places, ink lines on cream instead of canvas and dark wells, a pale ground under each kind of thing. The colours come from
+   inv-ui.css's own variables, turned over inside these three; the few it writes out are answered here -------------------- */
+html :is(#journal .side.p, #shelf .sh-mine, #card .cd-mine, #card .cd-thing) {
+  --mat: var(--paper); --mat-deep: var(--edge); --well: #e8dcc0; --well-line: rgba(43, 42, 51, .09); --leather: #dccba4; --leather-deep: #3a3740; --brass: #a8781f;
+  --cream: var(--ink); --cream-86: #3a3840; --cream-72: var(--ink-soft); --cream-65: var(--ink-soft); --gold: #b1451f; --moss: #4c7a3a;
+  background-color: var(--paper); background-image: none; color: var(--ink); }
+html #journal .side.p { box-shadow: 0 0 0 1px var(--edge-deep); }
+html :is(#shelf .sh-mine, #card .cd-mine) { border: 1.5px solid var(--edge-deep); box-shadow: none; }
+html #card .cd-thing { background: none; }
+html :is(.pk-head, .pk-foot, .mn-here, .pk-well, .nb-needs) { border-color: var(--edge-deep); }
+html :is(.ig-nm, .ig-qty, .slot-nm, .lg-nm, .cf-nm) { text-shadow: 0 0 2px #f5ecdb, 0 0 2px #f5ecdb, 0 0 3px #f5ecdb; }
+/* the frames: one ink line, no wells */
+html :is(.ig, .slot-frame, .lg) { border-width: 1.5px; border-color: var(--leather-deep); box-shadow: none; }
+html .ig { border-width: 2px; } /* (its box counts in the layout: as it was) */
+html :is(.slot.empty .slot-frame) { border: 2px dashed var(--edge-deep); background: rgba(230, 217, 191, .45); }
+html :is(.slot-frame, .lg) { border-width: 2px; border-radius: 6px; }
+html .slot-none { color: var(--ink-faint); }
+html .slot-frame.on { box-shadow: 0 0 0 2px var(--gold); }
+html .lg:hover { border-color: var(--gold); }
+html .ct-head, html .ct.nested .ct-head, html .ct.pile .ct-head, html .ct.pieces .ct-head { background: #dccba4; box-shadow: none; border: 2px solid var(--leather-deep); border-bottom: none; border-radius: 7px 7px 0 0; padding: 4.5px 8.5px 5.5px; }
+html .ct.pile .ct-head { background: #d5d5b0; } html .ct.pieces .ct-head { background: #e3d9c2; }
+html .ct-head .kg { color: var(--ink-soft); }
+/* what a thing is: its pale ground */
+html .ig-item { border-color: rgba(43, 42, 51, .16); background: #ddd0b2; }
+html .ig-item:is(.k-meal, .k-snack, .k-food) { background: #ecd3b4; }
+html .ig-item:is(.k-lure, .k-bait) { background: #ecdf9f; }
+html .ig-item.k-fish { background: #bfd8d2; }
+html .ig-item.k-map { background: #e6dfc0; }
+html .ig-item:is(.k-tool, .k-gear) { background: #c9d6bd; }
+html .ig-item:is(.k-container, .box) { background: #dcc8a2; }
+html .ig-item:is(.k-forage, .k-firewood) { background: #d3d9ab; }
+html .ig-item:hover { background: #f7e3b0; border-color: var(--gold, #b1451f); }
+html .ig-bar { background: rgba(43, 42, 51, .28); } html .ig-bar em { background: #3f86ad; }
+/* the tabs: a paper tab on an ink line */
+html .ctabs { border-bottom: 2px solid var(--leather-deep); }
+html .ctab, html .ctab:is(.k-keeping, .k-around, .k-canoe) { background: none; border-color: transparent; color: var(--ink-soft); box-shadow: none; }
+html .ctab:hover { filter: none; color: var(--ink); background: rgba(220, 203, 164, .45); }
+html .ctab.on, html .ctab.on:is(.k-keeping, .k-around, .k-canoe) { background: #dccba4; border-color: var(--leather-deep); color: var(--ink); box-shadow: none; }
+html .tabpage { scrollbar-color: var(--edge-deep) transparent; }
+/* the canoe from above: the red hull */
+html .cf-hull .o { fill: #c8452e; stroke: #2b2a33; } html .cf-hull .i { fill: #e9c9ae; } html .cf-hull .t { stroke: #c39a58; }
+html .cf { background-image: linear-gradient(rgba(120, 50, 30, .13) 1px, transparent 1px), linear-gradient(90deg, rgba(120, 50, 30, .13) 1px, transparent 1px); }
+html .cf-thing { background: rgba(242, 232, 213, .9); box-shadow: none; } html .cf-thing.top { background: #f5ecdb; box-shadow: 0 4px 9px rgba(60, 40, 20, .35); }
+html .cf-thing.on { box-shadow: 0 0 0 1.5px var(--gold); } html .cf-thing.dz-ok { background: #c4dba9; }
+/* things to do near you: the fire, the water */
+html :is(.nb, #card .cd-thing .nb) { background: rgba(230, 217, 191, .5); box-shadow: inset 0 0 0 1.5px var(--edge-deep); color: var(--ink); }
+html .nb-head, html .nb:is(.k-fire, .k-canoe, .k-water) .nb-head { background: #d5d5b0; box-shadow: inset 0 -1.5px 0 var(--edge-deep); }
+html .nb.k-fire .nb-head { background: #edc3a4; } html .nb:is(.k-canoe, .k-water) .nb-head { background: #bcd3da; }
+html .nb-pic { filter: none; }
+html .nb-meter .bar, html .fp-bar { box-shadow: inset 0 0 0 1px var(--edge-deep); }
+html .nb-slot.s-fuel .ig { background-color: #e0cda8; } html .nb-slot.s-grate .ig { background-color: #dcd8cc; } html .nb-slot.s-ash .ig, html .nb-ash { background-color: #cfcac0; box-shadow: none; }
+html .nb-act { background: #f5ecdb; box-shadow: none; border-color: var(--leather-deep); border-bottom-width: 3px; padding-bottom: 5.5px; }
+html .nb-act:hover { filter: none; background: #f7e3b0; }
+html .nb-act.off { border: 1.5px dashed var(--edge-deep); border-bottom-width: 3px; background: none; }
+html .nb-act:is(.down, .going) { background: #f3cf9c; box-shadow: 0 0 0 1.5px var(--gold); }
+html .nb-ring .tr { stroke: rgba(43, 42, 51, .2); }
+html :is(.nb .chip, .mine .chip) { border-color: var(--edge-deep); background: rgba(245, 236, 219, .8); color: var(--ink); }
+html .nb-state { background: rgba(245, 236, 219, .7); box-shadow: inset 0 0 0 1px var(--edge); }
+html .needs { --nd-ink: var(--ink); --nd-soft: var(--ink-soft); --nd-box: var(--ink-soft); --nd-well: rgba(255, 252, 243, .7); }
+html .needs li.ok .tk::after { border-color: #2f5a22; }
+html .fp-chip { background: rgba(245, 236, 219, .8); border-color: var(--edge-deep); color: var(--ink); } html .fp-chip.k-wet { border-color: #5d8fb0; color: #23506b; } html .fp-lead { color: #a8431f; }
+/* the shelf: thin boards on the same paper, a price hung under each thing */
+html #shelf:is(.look-shelf, .look-pegs, .look-table) .sh-stock { background: var(--paper-card); box-shadow: none; border-color: var(--edge-deep); }
+html #shelf .ig-board { height: 7px; background: #b98549; border: 1.5px solid #5a3a20; box-sizing: border-box; box-shadow: none; }
+html #shelf .ig-shelf .ig-item { background: transparent; border-color: transparent; }
+html #shelf .ig-shelf .ig-item:hover { background: rgba(247, 227, 176, .75); border-color: var(--ink-soft); }
+html #shelf.look-pegs .ig-shelf .ig-item { background: #fbf5e6; border-color: var(--edge-deep); box-shadow: none; }
+html .ig-price { background: #fbf5e6; border-color: var(--ink-soft); box-shadow: none; rotate: none; font: 600 14px/1.15 var(--sans); color: var(--ink); }
+html .ig-item.dear .ig-price { color: #b3321c; }
+/* the thing in the hand, on its way */
+html .ig-ghost { background: rgba(245, 236, 219, .75); border-color: #2b2a33; box-shadow: 0 8px 18px rgba(60, 40, 20, .35); } html .ig-ghost.thing { background: rgba(245, 236, 219, .85); }
+/* the store's screens and the shelf: sheets of the same paper under a ruled heading, no wood, no painted sign */
+html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) { background: var(--paper); border: 1.5px solid var(--edge-deep); border-radius: 4px; box-shadow: 0 18px 50px rgba(20, 14, 6, .5); }
+html #outfitter.paper.st-counter::after { display: none; }
+html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) > header { --cream: var(--ink); --cream-86: var(--ink-soft); --cream-72: var(--ink-soft); --cream-50: var(--ink); --gold: #a8431f;
+  background: none; border: none; border-bottom: 2px solid var(--ink); border-radius: 0; box-shadow: none; padding: 6px 4px 12px; color: var(--ink); }
+html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) > header:is(::before, ::after) { display: none; }
+html :is(#outfitter.paper.st-counter, #outfitter.paper.st-board, #shelf.paper) > header h2 { text-shadow: none; }
+html #outfitter.paper.st-counter :is(.sidemap, .desk) { box-shadow: 0 2px 5px rgba(60, 40, 20, .22); }
+html #outfitter.paper.st-counter .sidemap { transform: none; }
