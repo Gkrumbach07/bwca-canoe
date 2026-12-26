@@ -105,8 +105,8 @@ export class Pastimes {
     return !!h('stick:dough');
   }
   // two trees a hammock apart with you between them, or near enough to it
-  pair() {
-    const p = this.player, l = this.tiles.treesNear(p.x, p.z, 4.6).filter((t) => !t.shape && !t.box && !t.log && !t.stump && t.r > 0.06 && t.r < 0.7); let best = null, bs = 1e9;
+  pair(p = this.player) {
+    const l = this.tiles.treesNear(p.x, p.z, 4.6).filter((t) => !t.shape && !t.box && !t.log && !t.stump && t.r > 0.06 && t.r < 0.7); let best = null, bs = 1e9;
     for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j], d = hypot(a.x - b.x, a.z - b.z); if (d < 2.7 || d > 5.8) continue; const m = hypot((a.x + b.x) / 2 - p.x, (a.z + b.z) / 2 - p.z) + abs(d - 3.8) * 0.4; if (m >= bs || m > 2.8) continue; const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2; if (l.some((t) => t !== a && t !== b && hypot(t.x - cx, t.z - cz) < 0.8 + t.r)) continue; bs = m; best = [a, b]; }
     return best;
   }
@@ -212,8 +212,8 @@ export class Pastimes {
 
   // a friend who sits where a hammock hangs lies back in it on this screen too
   friendsLie() {
-    this.lying = 0; const R = this.coop && this.coop.remotes; if (!R || !R.size) return; const hams = this.all().filter((q) => q.k === 'hammock'); if (!hams.length) return;
-    for (const r of R.values()) { const who = r.person, g = who && who.root, a = r.anim; if (!g || !a || !Number.isFinite(a.sit)) continue; const q = hams.find((h) => hypot((h.ax + h.bx) / 2 - g.position.x, (h.az + h.bz) / 2 - g.position.z) < 0.9); if (!q) continue; const k = 0.92, hy = a.sit - g.position.y + 0.1, h = g.rotation.y; g.rotation.set(0.05 * sin(this.t * 1.5), h, k); g.position.y += hy * (1 - cos(k)); g.position.x += cos(h) * hy * sin(k); g.position.z -= sin(h) * hy * sin(k); g.updateMatrixWorld(true); this.lying++; }
+    this.lying = 0; if (this.lain) { for (const g of this.lain) g.rotation.set(0, g.rotation.y, 0); this.lain = null; } const R = this.coop && this.coop.remotes; if (!R || !R.size) return; const hams = this.all().filter((q) => q.k === 'hammock'); if (!hams.length) return;
+    for (const r of R.values()) { const who = r.person, g = who && who.group, a = r.anim; if (!g || !a || !Number.isFinite(a.sit)) continue; const q = hams.find((h) => hypot((h.ax + h.bx) / 2 - g.position.x, (h.az + h.bz) / 2 - g.position.z) < 0.9); if (!q) continue; const k = 0.92, hy = a.sit - g.position.y + 0.1, h = g.rotation.y; g.rotation.set(0.05 * sin(this.t * 1.5), h, k); g.position.y += hy * (1 - cos(k)); g.position.x += cos(h) * hy * sin(k); g.position.z -= sin(h) * hy * sin(k); g.updateMatrixWorld(true); (this.lain = this.lain || []).push(g); this.lying++; }
   }
 
   // --- calls, and who answers ------------------------------------------------------------------------------------------------------
