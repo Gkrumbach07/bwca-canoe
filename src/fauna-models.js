@@ -20,12 +20,12 @@ export function body(s, rows, n, paint, opts = { capStart: true, capEnd: true })
 }
 
 // A wing reaching out along +z from the shoulder at the origin: rows [z, leading edge x, chord, thickness],
-// `top` above and `under` below, `tipAt` a colour change toward the tip; `fingers` primaries splayed past the
+// `top` above and `under` below, `tipTop` and `tipUnder` their colours past `tipFrom`; `fingers` primaries splayed past the
 // last row (an eagle's or a raven's), else the wing closes to `tip`.
-function wing(rows, { top, under, tipTop = null, tipFrom = Infinity, fingers = 0, fingerLen = 0.2, fingerW = 0.03, tip = null, n = 6 }) {
+function wing(rows, { top, under, tipTop = null, tipUnder = null, tipFrom = Infinity, fingers = 0, fingerLen = 0.2, fingerW = 0.03, tip = null, n = 6 }) {
   const s = new Shape();
   const paint = (th, p) => {
-    const up = Math.sin(th) >= 0, c = (up ? (tipTop && p.z > tipFrom ? tipTop : top) : under).clone();
+    const up = Math.sin(th) >= 0, far = p.z > tipFrom, c = (up ? (far && tipTop) || top : (far && tipUnder) || under).clone();
     return [c];
   };
   const rings = rows.map(([z, lead, chord, thick]) => s.ring(V3(lead - chord / 2, 0, z), Z, X, n, chord / 2, thick, paint));
@@ -240,12 +240,16 @@ export function mooseModels() {
 // ---------------------------------------------------------------------------------------------------------
 // Birds of the open sky, one builder: a body lofted from tail to bill, a tail fan, two wings (separate, so they
 // flap and fold; a folded wing is the same wing turned back along the flank and shortened) and the legs they stand on.
+// The eagle, the gull and the raven carry the second game's bodies: the eagle's head a clean white cap (`head`, a mass
+// of its own, so its edge is sharp) with a big hooked beak, the tails long fans and the raven's a wedge, the gull's
+// wingtips dipped in black. That game's wings are flat planks that vanish edge on and cannot fold: ours stay.
 
-export function bird({ rows, colourAt, bill, billColour, tail, tailColour, wingRows, wingOpts, legs = null, s = 1 }) {
+export function bird({ rows, colourAt, head = null, bill, billColour, tail, tailTip = null, tailColour, wingRows, wingOpts, legs = null, s = 1 }) {
   const b = new Shape();
   body(b, rows.map((r) => [r[0] * s, r[1] * s, r[2] * s, r[3] * s]), 12, (th, p) => [colourAt(p.x / s, Math.sin(th))]);
+  if (head) body(b, head.rows.map((r) => [r[0] * s, r[1] * s, r[2] * s, r[3] * s]), 12, () => [head.colour]);
   body(b, bill.rows.map((r) => [r[0] * s, r[1] * s, r[2] * s, r[3] * s]), 8, () => [billColour], { capStart: true, tipEnd: bill.tip.clone().multiplyScalar(s) });
-  body(b, tail.map((r) => [r[0] * s, r[1] * s, r[2] * s, r[3] * s]), 6, () => [tailColour], { capStart: true, capEnd: true });
+  body(b, tail.map((r) => [r[0] * s, r[1] * s, r[2] * s, r[3] * s]), 6, () => [tailColour], { capStart: true, capEnd: true, tipEnd: tailTip && tailTip.clone().multiplyScalar(s) });
   const w = wing(wingRows.map((r) => r.map((v) => v * s)), { ...wingOpts, fingerLen: (wingOpts.fingerLen || 0.2) * s, fingerW: (wingOpts.fingerW || 0.03) * s, tip: wingOpts.tip ? wingOpts.tip.clone().multiplyScalar(s) : null, tipFrom: (wingOpts.tipFrom ?? Infinity) * s });
   const out = { body: done(b, { reach: 0.1 * s }), wingR: done(w, { reach: 0.08 * s }), wingL: done(w.mirrorZ(), { reach: 0.08 * s }) };
   if (legs) out.legs = done(birdLegs(legs), { reach: 0.03, ground: -legs.len, floor: 0.6 });
@@ -284,41 +288,42 @@ function birdLegs({ len, apart, thick, colour, toe, web = false, back = true, fe
 export const legLength = (k) => k.perchUp + k.hip[0] * Math.sin(k.perchPitch) + k.hip[1] * Math.cos(k.perchPitch);
 
 export function eagleModels(legLen = 0.27) {
-  const brown = col(0x3a291c), white = col(0xece8df);
+  const brown = col(0x3b2b20), mid = col(0x4a372a), dark = col(0x2a1f18), white = col(0xf4f1e8);
   return bird({
     legs: { len: legLen, apart: 0.05, thick: 0.011, colour: 0xd9a520, toe: 0.07, feathered: 0x3a291c, featherLen: 0.13 },
-    rows: [[-0.2, 0, 0.05, 0.045], [-0.1, 0.005, 0.11, 0.1], [0.04, 0.012, 0.13, 0.12], [0.15, 0.03, 0.1, 0.1], [0.22, 0.05, 0.068, 0.072], [0.28, 0.06, 0.064, 0.068], [0.335, 0.058, 0.05, 0.05], [0.37, 0.05, 0.032, 0.034]],
-    colourAt: (x) => brown.clone().lerp(white, smooth(0.17, 0.215, x)),
-    bill: { rows: [[0.36, 0.048, 0.028, 0.03], [0.405, 0.042, 0.019, 0.022]], tip: V3(0.44, 0.018, 0) }, billColour: col(0xd8a21c),
-    tail: [[-0.16, 0.0, 0.05, 0.015], [-0.3, -0.005, 0.1, 0.014], [-0.44, -0.01, 0.125, 0.012]], tailColour: white,
+    rows: [[-0.33, 0, 0.05, 0.035], [-0.25, 0, 0.09, 0.078], [-0.14, -0.006, 0.122, 0.108], [0, -0.002, 0.138, 0.124], [0.1, 0.004, 0.136, 0.122], [0.19, 0.02, 0.112, 0.106], [0.265, 0.032, 0.084, 0.086]],
+    colourAt: (x, up) => (up > 0.55 ? brown : up < -0.55 ? dark : mid),
+    head: { rows: [[0.215, 0.026, 0.092, 0.092], [0.25, 0.032, 0.092, 0.092], [0.31, 0.046, 0.081, 0.083], [0.37, 0.052, 0.074, 0.076], [0.42, 0.047, 0.06, 0.063], [0.455, 0.04, 0.036, 0.042]], colour: white },
+    bill: { rows: [[0.435, 0.036, 0.034, 0.039], [0.48, 0.03, 0.031, 0.037], [0.52, 0.018, 0.026, 0.033], [0.548, -0.006, 0.016, 0.025]], tip: V3(0.558, -0.045, 0) }, billColour: col(0xe9b233),
+    tail: [[-0.27, 0, 0.06, 0.02], [-0.4, -0.002, 0.108, 0.014], [-0.56, -0.004, 0.165, 0.01], [-0.61, -0.005, 0.145, 0.009], [-0.65, -0.006, 0.085, 0.008]], tailColour: white,
     wingRows: [[0.04, 0.12, 0.36, 0.034], [0.3, 0.13, 0.4, 0.03], [0.6, 0.1, 0.38, 0.024], [0.8, 0.05, 0.3, 0.02]],
     wingOpts: { top: col(0x35261a), under: col(0x2a1f17), fingers: 5, fingerLen: 0.24, fingerW: 0.034 },
   });
 }
 
 export function gullModels(legLen = 0.12) {
-  const white = col(0xf0efea), grey = col(0x96a0a8);
+  const white = col(0xf6f4ee), grey = col(0xa9b1ba);
   return bird({
     legs: { len: legLen, apart: 0.028, thick: 0.0055, colour: 0xd8a598, toe: 0.045, web: true, back: false },
-    rows: [[-0.17, 0.01, 0.035, 0.03], [-0.09, 0.01, 0.075, 0.07], [0.03, 0.015, 0.09, 0.085], [0.12, 0.03, 0.07, 0.07], [0.17, 0.05, 0.048, 0.052], [0.215, 0.056, 0.045, 0.048], [0.25, 0.052, 0.03, 0.032]],
-    colourAt: (x, up) => white.clone().lerp(grey, smooth(0.25, 0.6, up) * smooth(-0.15, -0.08, x) * (1 - smooth(0.1, 0.15, x))),
-    bill: { rows: [[0.245, 0.05, 0.016, 0.02], [0.28, 0.045, 0.011, 0.014]], tip: V3(0.305, 0.036, 0) }, billColour: col(0xdcc23a),
-    tail: [[-0.13, 0.01, 0.035, 0.01], [-0.25, 0.008, 0.07, 0.009]], tailColour: white,
-    wingRows: [[0.03, 0.08, 0.2, 0.024], [0.24, 0.08, 0.2, 0.02], [0.48, 0.04, 0.155, 0.015], [0.64, -0.03, 0.085, 0.011]],
-    wingOpts: { top: grey, under: col(0xe8e8e3), tipTop: col(0x1b1b1c), tipFrom: 0.52, tip: V3(-0.12, 0, 0.76) },
+    rows: [[-0.22, 0.004, 0.032, 0.026], [-0.15, 0.002, 0.06, 0.054], [-0.07, 0, 0.08, 0.073], [0.05, 0.004, 0.086, 0.08], [0.11, 0.013, 0.077, 0.073], [0.16, 0.026, 0.061, 0.061], [0.205, 0.034, 0.055, 0.056], [0.24, 0.032, 0.041, 0.043], [0.26, 0.028, 0.028, 0.03]],
+    colourAt: (x, up) => white.clone().lerp(grey, smooth(0.25, 0.6, up) * smooth(-0.18, -0.1, x) * (1 - smooth(0.1, 0.15, x))),
+    bill: { rows: [[0.25, 0.026, 0.02, 0.021], [0.3, 0.019, 0.013, 0.016]], tip: V3(0.345, 0.004, 0) }, billColour: col(0xe9b233),
+    tail: [[-0.18, 0.003, 0.034, 0.012], [-0.28, 0.002, 0.07, 0.009], [-0.35, 0.001, 0.095, 0.007], [-0.37, 0.001, 0.06, 0.006]], tailColour: white,
+    wingRows: [[0.03, 0.08, 0.2, 0.024], [0.24, 0.08, 0.2, 0.02], [0.48, 0.04, 0.155, 0.015], [0.515, 0.026, 0.141, 0.0142], [0.522, 0.023, 0.138, 0.014], [0.64, -0.03, 0.085, 0.011]],
+    wingOpts: { top: grey, under: col(0xe8e8e3), tipTop: col(0x1d1f25), tipUnder: col(0x1d1f25), tipFrom: 0.518, tip: V3(-0.12, 0, 0.76) },
   });
 }
 
 export function ravenModels(legLen = 0.11) {
-  const black = col(0x0e1013);
+  const black = col(0x17181e), under = col(0x111217);
   return bird({
     legs: { len: legLen, apart: 0.03, thick: 0.0062, colour: 0x17191c, toe: 0.042 },
-    rows: [[-0.16, 0.0, 0.04, 0.035], [-0.08, 0.005, 0.08, 0.075], [0.04, 0.012, 0.095, 0.09], [0.13, 0.03, 0.075, 0.075], [0.19, 0.05, 0.055, 0.058], [0.24, 0.056, 0.052, 0.054], [0.28, 0.052, 0.036, 0.038]],
-    colourAt: () => black,
-    bill: { rows: [[0.27, 0.05, 0.026, 0.03], [0.32, 0.044, 0.017, 0.02]], tip: V3(0.355, 0.03, 0) }, billColour: col(0x111214),
-    tail: [[-0.13, 0.0, 0.035, 0.012], [-0.24, -0.005, 0.07, 0.011], [-0.32, -0.01, 0.05, 0.01]], tailColour: black,
+    rows: [[-0.27, 0, 0.034, 0.028], [-0.18, -0.003, 0.068, 0.06], [-0.07, -0.003, 0.084, 0.076], [0.06, 0.002, 0.092, 0.086], [0.13, 0.012, 0.08, 0.078], [0.19, 0.026, 0.062, 0.063], [0.25, 0.034, 0.056, 0.058], [0.285, 0.031, 0.044, 0.047], [0.305, 0.028, 0.032, 0.036]],
+    colourAt: (x, up) => (up < -0.55 ? under : black),
+    bill: { rows: [[0.29, 0.027, 0.026, 0.032], [0.34, 0.022, 0.019, 0.027], [0.375, 0.012, 0.012, 0.019]], tip: V3(0.405, -0.004, 0) }, billColour: col(0x0d0e12),
+    tail: [[-0.22, 0, 0.034, 0.016], [-0.33, -0.001, 0.07, 0.011], [-0.44, -0.002, 0.098, 0.009]], tailTip: V3(-0.55, -0.003, 0), tailColour: black,
     wingRows: [[0.03, 0.09, 0.25, 0.026], [0.24, 0.09, 0.26, 0.022], [0.42, 0.06, 0.23, 0.018]],
-    wingOpts: { top: col(0x101215), under: col(0x15171a), fingers: 4, fingerLen: 0.18, fingerW: 0.03 },
+    wingOpts: { top: col(0x1c1e2a), under, fingers: 4, fingerLen: 0.18, fingerW: 0.03 },
   });
 }
 
