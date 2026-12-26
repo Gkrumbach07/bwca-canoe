@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mulberry32, hash2 } from './rng.js';
-import { beaverModels, lodgeModel, mooseModels, fishModel, insectModels, MOOSE } from './fauna-models.js';
+import { beaverModels, lodgeModel, mooseModels, fishModel, insectModels, MOOSE, BEAVER_TAIL } from './fauna-models.js';
 import { makeFaunaMaterials, Parts, frameMatrix, partMatrix, deeper, depthAt, shelterAt, waterRun, smooth, clamp, wrapAngle, turnToward, headingOf, lightOf, emit, Stands, Search, runNow } from './fauna-kit.js';
 import { Birds } from './fauna-birds.js';
 import { RiseRings } from './fauna-rings.js';
@@ -366,7 +366,7 @@ class Beavers {
       const lv = f.levelAt(b.x, b.z);
       frameMatrix(_m, b.x, lv + y + 0.025, b.z, b.heading, pitch);
       this.body.push(_m);
-      this.tail.push(partMatrix(_h, _m, -0.33, -0.1, 0, 0, 0, tail, 'XYZ'));
+      this.tail.push(partMatrix(_h, _m, BEAVER_TAIL[0], BEAVER_TAIL[1], 0, 0, 0, tail, 'XYZ'));
       // the V: rings off the nose, spreading back
       if (b.wake > 0.22 && b.state === 'swim' && Math.hypot(b.x - f.cx, b.z - f.cz) < 200 && f.ripples) {
         b.wake = 0;

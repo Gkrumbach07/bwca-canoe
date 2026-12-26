@@ -133,7 +133,7 @@ try {
     const O = window.__ours = {
       loon(o = {}) { const S = new T.Group(); part(S, L.body); part(S, L.head, NECK, [0, o.yaw || 0, o.peer ? -1.05 : 0], 'YZX'); if (o.flap !== undefined) { part(S, L.wingR, [0.02, 0.03, 0.12], [-o.flap, 0.2, 0]); part(S, L.wingL, [0.02, 0.03, -0.12], [o.flap, -0.2, 0]); } return S; },
       chick() { const S = new T.Group(); part(S, L.chick); return S; },
-      beaver(t = 0) { const S = new T.Group(); part(S, B.body); part(S, B.tail, [-0.33, -0.1, 0], [0, 0, t]); return S; },
+      beaver(t = 0) { const S = new T.Group(); part(S, B.body); part(S, B.tail, F.BEAVER_TAIL || [-0.33, -0.1, 0], [0, 0, t]); return S; },
       moose(bull, o = {}) { const S = new T.Group(); part(S, M.body); part(S, bull ? M.bull : M.cow, [F.MOOSE.neck[0], F.MOOSE.neck[1], 0], [0, o.yaw || 0, o.head ?? -0.12], 'YZX'); F.MOOSE.legs.forEach((l, k) => part(S, (k > 1 && M.hind) || M.leg, l, [0, 0, Math.sin(([0.25, 0.75, 0, 0.5][k] + 0.1) * Math.PI * 2) * (o.walk ? 0.32 : 0)])); return S; },
       bird(m, z, f = -0.15) { const S = new T.Group(); part(S, m.body); part(S, m.wingR, z, [f, 0, 0]); part(S, m.wingL, [z[0], z[1], -z[2]], [-f, 0, 0]); return S; },
       eagle() { return O.bird(E, [0.03, 0.04, 0.1]); }, gull() { return O.bird(G, [0.02, 0.035, 0.07]); }, raven() { return O.bird(V9, [0.02, 0.035, 0.08]); },
@@ -164,7 +164,7 @@ try {
     await P.evaluate(() => { window.__show([], { dist: 4 }); window.__float(); });
     const live = async (name, setup, arg, o, want) => { const r = await P.evaluate(async ([setup, arg, o]) => { const g = window.__game, fn = new Function('g', 'arg', `return (async () => { ${setup} })()`), a = await fn(g, arg); if (!a || a.fail) return a || { fail: 'nothing' }; window.__near(a.x, a.y, a.z, a.h, o); return { x: +a.x.toFixed(1), y: +a.y.toFixed(2), z: +a.z.toFixed(1), state: a.state, more: a.more }; }, [setup, arg, o]); log(name, r); if (want) bad(name, !r.fail && (want === true || want.test(r.state)), r); if (!r.fail) await take(`live-${name}`, true); };
     const LOON = "const L=g.loons, l=L.loons[0], at=()=>({x:l.x,y:L.levelOf(l),z:l.z,h:l.heading,state:l.state});";
-    await live('loon-1-pair', LOON + "L.force('chick'); g.advance(1/60,90); return at();", 0, { dist: 3.2, height: 0.7, yaw: 1.3, look: 0.1 }, /swim/);
+    await live('loon-1-pair', LOON + "for(const q of L.loons) if(q.chick===0) q.chick=-1; l.chick=0; L.chicks[0].parent=0; L.force('chick'); g.advance(1/60,90); return at();", 0, { dist: 3.2, height: 0.7, yaw: 1.3, look: 0.1 }, /swim/);
     await live('loon-2-flap', LOON + "l.state='flap'; l.t=0; g.advance(1/60,60); return at();", 0, { dist: 3.4, height: 0.6, yaw: 1.0, look: 0.2 }, /flap/);
     await live('loon-3-run', LOON + "g.advance(1/60,240); L.startRun(l,true); g.advance(1/60,110); return at();", 0, { dist: 3.6, height: 0.7, yaw: 1.2, look: 0.1 }, /run/);
     await live('loon-4-dive', LOON + "l.state='swim'; l.t=0; g.advance(1/60,10); L.startDive(l,NaN,NaN,false); g.advance(1/60,22); return at();", 0, { dist: 3, height: 0.6, yaw: 1.3, look: 0 }, /dive/);
