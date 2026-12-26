@@ -107,6 +107,9 @@ try {
   await A.evaluate(async (s) => { const g = window.__game; await g.player.teleport(s.x, s.z); if (g.outfitter.open) g.outfitter.hide(); }, site);
   await sleep(1500);
   const F = L.fire;
+  // the host out where nobody can stand, with open water ahead
+  const deep = await A.evaluate((s) => { const p = window.__game.player, w = window.__game.world; let b = null; for (let r = 10; r < 220 && !b; r += 4) for (let a = 0; a < 6.28 && !b; a += 0.15) { const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; if (w.shoreAt(x, z) < -14 && w.levelAt(x, z) - w.heightAt(x, z) > 2.2) b = { x, z, r }; } if (b) { p.x = b.x; p.z = b.z; p.speed = 0; } return b; }, site);
+  log('deep', deep); await sleep(1200);
   const own = await B.evaluate(({ F }) => { const g = window.__game; if (g.outfitter.open) g.outfitter.hide(); const p = g.player; for (let k = 0; k < 24; k++) if (p.standAt({ x: F.x + 1.6, z: F.z + 0.8, heading: 0, drop: { x: F.x + Math.cos(k) * 5, z: F.z + Math.sin(k) * 5, heading: 0 } })) return p.carry.drop; return null; }, { F });
   await sleep(1500);
   const swimBy = async () => { const q = await A.evaluate(() => { const p = window.__game.player; return { x: p.x, z: p.z, h: p.heading }; }); await B.evaluate((q) => { const p = window.__game.player; if (p.mode === 'swim') { p.x = q.x + Math.sin(q.h) * 1.5; p.z = q.z + Math.cos(q.h) * 1.5; return; } p.x = q.x + Math.sin(q.h) * 1.5; p.z = q.z + Math.cos(q.h) * 1.5; p.enterSwim(); }, q); await sleep(900); };
@@ -151,7 +154,7 @@ try {
   result('6 by the shore: Step out, standing; the canoe offers Get in', p6.prompt === 'Step out' && s6.mode === 'walk' && !s6.ride && offer[0] === 'Get in', { p6, s6, offer });
   // 7 in again from the bank, the host capsizes: both in the water
   await B.evaluate((id) => window.__game.coopRide.board(id), ids.host); await sleep(1500); const r7 = await st(B);
-  await A.evaluate(async (s) => { const g = window.__game; await g.player.teleport(s.x, s.z); }, site); await sleep(1500);
+  await A.evaluate((d) => { const p = window.__game.player; p.x = d.x; p.z = d.z; }, deep); await sleep(1500);
   await A.evaluate(() => { const p = window.__game.player; (p.capsize || p.tip).call(p, 1); }); await sleep(2000); const s7 = await st(B), h7 = await st(A);
   await B.screenshot({ path: path.join(OUT, 'over-guest.png') });
   result('7 it goes over: both swimming', !!r7.ride && h7.mode === 'swim' && s7.mode === 'swim' && !s7.ride, { s7, h7 });

@@ -257,6 +257,7 @@ class Pointer {
   // --- the frame ------------------------------------------------------------------------------------------------
   // On foot, in the game, nothing on the paper, no conversation, no camera to the eye, no rod up
   usable(shell = false) {
+    if (this.player && this.player.ride) return false; // in a friend's canoe: E is the seat's (coop-ride.js)
     const p = this.player, h = this.hud, f = this.fishing;
     if (!this.attached || shell || !p || p.mode !== 'walk' || p.teleporting) return false;
     if (h && (h.paper || h.big)) return false;
