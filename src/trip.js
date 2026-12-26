@@ -345,7 +345,7 @@ export class Trip {
     else if (p.landing) moving = true;
     else if (p.mode === 'paddle') moving = Math.abs(p.speed) > 0.3 && !(p.fishing && p.fishing.rodUp);
     else if (p.mode === 'carry') moving = Math.abs(p.speed) > 0.1;
-    else if (p.mode === 'walk') moving = Math.abs(p.speed) > 0.1 && (!!p.onTrail || !!p.lapsing);
+    else if (p.mode === 'walk') moving = p.ride ? p.ride.v > 0.3 : Math.abs(p.speed) > 0.1 && (!!p.onTrail || !!p.lapsing);
     this.travelT = moving ? 1 : Math.max(0, this.travelT - dt);
     return this.travelT > 0;
   }

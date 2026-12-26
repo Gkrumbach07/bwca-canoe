@@ -359,6 +359,7 @@ export class CoopBoat {
     const p = this.g.player;
     if (!p || !Number.isFinite(p.x) || p.teleporting) return null; // (mid-teleport p.x is still where we came from: a join's first keep would store our own season's spot)
     const d = p.carry && p.carry.drop, over = p.mode === 'swim' && p.swim && p.swim.hull;
+    if (p.ride && d) return { m: 'walk', x: r2(d.x + Math.sin(d.heading || 0) * 1.2), z: r2(d.z + Math.cos(d.heading || 0) * 1.2), h: r3(d.heading || 0), d: { x: r2(d.x), z: r2(d.z), heading: r3(d.heading || 0) } }; // (in a friend's canoe: kept by your own)
     return { m: p.mode, x: r2(p.x), z: r2(p.z), h: r3(p.heading || 0), d: d && Number.isFinite(d.x) ? { x: r2(d.x), z: r2(d.z), heading: r3(d.heading || 0) } : null, ...(over ? { ov: 1 } : null) };
   }
   // back there after a reload: on foot by the canoe where it lies (player.standAt), else afloat in it nearby

@@ -529,6 +529,7 @@ export class CoopShare {
     switch (r.where) {
       case 'ground': case 'hung': return !!r.at && Math.hypot(r.at.x - p.x, r.at.z - p.z) <= REACH;
       case 'canoe': {
+        if (p.ride && p.ride.id === f.id) return true; // (riding in it)
         const s = f.pub && f.pub.cn; if (!s) return false;
         const inv = this.g.inventory, o = this.g.outfitter;
         if (inv && inv.atStash && o && o.visit && Math.hypot(s.x - p.x, s.z - p.z) < 60) return true; // (tied at the dock of the outfitter we are at)

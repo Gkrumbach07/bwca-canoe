@@ -237,6 +237,9 @@ class Remote {
     B.packs = Number.isInteger(s.pk) ? Math.max(0, Math.min(2, s.pk)) : 1;
     // round 2: y, the height they stand on (the feet's ground, a rock's top, a deck; the water's level afloat or swimming)
     // as their own screen has it; an older friend's pose has none, and the world's ground or level here is used
+    // two in one canoe: a rider is drawn in the seat of the boat as it is here (coop-ride.js)
+    const seat = s.m === 'walk' && s.rd && this.coop.ride ? this.coop.ride.drawnSeat(s.rd) : null;
+    if (seat) { s.x = seat.x; s.z = seat.z; s.h = seat.heading; s.y = seat.floor; s.v = 0; }
     const y = Number.isFinite(s.y) ? s.y : null;
     if (s.m === 'paddle') {
       if (P.boat !== B) B.seatCrew(P, 'stern');
@@ -259,6 +262,7 @@ class Remote {
     }
     this.drawnAt = { x: s.x, z: s.z, h: s.h, m: s.m };
     for (const fn of this.coop.drawFns) { try { fn(this, s, now - this.offset - BACK_MS, dt); } catch (e) { if (!fn.warned) { fn.warned = true; console.warn('coop draw', e); } } }
+    if (seat && P.anim) P.anim.sit = seat.top;
   }
   // the name over the head (after the camera)
   label(cam, W, H, me) {
@@ -604,7 +608,7 @@ export class Coop {
     if (this.guest) this.g.day.locked = true; // the Sandbox clock keys are the host's
     if (this.live && now - this.stampT > STAMP_EVERY) { this.stampT = now; this.stamp(); }
     this.reopen();
-    for (const r of this.remotes.values()) r.update(now);
+    for (const r of this.remotes.values()) { if (r.early) r.early = false; else r.update(now); } // (early: the boat we sit in, already moved this frame)
     if (this.live) for (const fn of this.tickFns) { try { fn(now); } catch (e) { if (!fn.warned) { fn.warned = true; console.warn('coop.tick', e); } } }
     if (this.trace) for (const r of this.remotes.values()) if (r.drawnAt) this.trace.push({ t: performance.timeOrigin + now, id: r.id, x: r.boat.ext ? r.boat.x : r.person.x, z: r.boat.ext ? r.boat.z : r.person.z, h: r.drawnAt.h, ahead: r.seen ? r.seen.ahead : 0 });
   }

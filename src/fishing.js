@@ -1035,7 +1035,7 @@ export class Fishing {
     const keep = this.input.pressed('KeyE'), rel = this.input.pressed('KeyQ');
     if (keep && L.t > 0.4) return this.release(true);
     if ((rel && L.t > 0.4) || L.t > TUNING.holdUp) return this.release(false);
-    const f = p.forward, rx = -f.z, rz = f.x, y = this.canoe.rig.position.y + (this.onFoot ? 0.62 : 0); // wc C: standing, the fish is held higher
+    const f = p.forward, rx = -f.z, rz = f.x, y = this.canoe.rig.position.y + (this.onFoot ? (p.ride ? 0.12 : 0.62) : 0); // wc C: standing, the fish is held higher
     const fx = this.focus;
     fx.pos.set(p.x + f.x * 0.9 + rx * 1.6, y + 1.05, p.z + f.z * 0.9 + rz * 1.6);
     fx.look.set(p.x - f.x * 1.25, y + 0.5, p.z - f.z * 1.25);
@@ -1104,7 +1104,7 @@ export class Fishing {
       k = this.rodUp ? k : 1;
     } else {
       // wc C: standing (the figure at the rig's origin facing +x) the cork is held in front of the stomach
-      grip = foot ? V(0.3, 1.02, 0.14) : V(sx + 0.47, 0.31, 0.11);
+      grip = foot ? V(0.3, p.ride ? 0.52 : 1.02, 0.14) : V(sx + 0.47, 0.31, 0.11);
       let relYaw = this.aim - p.heading; relYaw = Math.atan2(Math.sin(relYaw), Math.cos(relYaw));
       yaw = clamp(relYaw, -TUNING.rodArc, TUNING.rodArc);
       if (s === 'ready') pitch = 0.45;
@@ -1132,7 +1132,7 @@ export class Fishing {
     const H = this.hands;
     H.dir.copy(this._dir); H.up.copy(this._up); H.yaw = this.yaw; H.lean = lean; H.look = look;
     if (s === 'landed' && this.heldFish) {
-      const L = Math.min(0.42, this.landed.length / 100 * 0.38), up = foot ? 0.62 : 0, fwd = foot ? -0.08 : 0; // wc C: held up standing
+      const L = Math.min(0.42, this.landed.length / 100 * 0.38), up = foot ? (p.ride ? 0.12 : 0.62) : 0, fwd = foot ? -0.08 : 0; // wc C: held up standing
       this.heldFish.position.set(0.52 + fwd, 0.5 + up + 0.04 * Math.sin(this.landed.t * 2), 0);
       this.heldFish.rotation.set(0.25, Math.PI / 2, 0.08 * Math.sin(this.landed.t * 3));
       H.L.set(0.5 + fwd, 0.47 + up, -L).add(this.canoe.paddler.position); H.R.set(0.5 + fwd, 0.47 + up, L).add(this.canoe.paddler.position);

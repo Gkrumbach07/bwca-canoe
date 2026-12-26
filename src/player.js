@@ -271,6 +271,7 @@ export class Player {
   }
   // the ground under a foot of the walker's (canoe.js plants the feet on it)
   footGround(x, z) {
+    if (this.ride) return this.ride.floor; // (a friend's canoe: its floor)
     if (this.haul && this.haul.ground) return this.haul.ground(x, z); // wetlands round 2: the hull's floor, the dam's top
     const ft = this.foot;
     if (!(ft && ft.near && this.onFoot)) return this.groundAt(x, z);
@@ -472,6 +473,7 @@ export class Player {
     if (!this.onFoot) { this.foot = null; this.act = null; } // stepping ashore again starts from the ground
     if (this.onFoot && this.bilge > 0) { this.bilge = 0; this.canoe.state.bilge = 0; } // cons B: a landing tips the water out
     if (this.seat && (this.mode !== 'walk' || this.teleporting)) this.seat = null; // wc C: a seat is left by anything that moves you
+    if (this.ride && (this.mode !== 'walk' || this.teleporting)) this.ride = null; // two in one canoe (coop-ride.js)
     if (this.teleporting) { this.prompt = { key: null, text: 'Loading the map…' }; this.placeOnWater(); this.groundSpeed = 0; return; }
     const x0 = this.x, z0 = this.z;
     if (this.suppressNoseIn > 0) this.suppressNoseIn -= dt;
@@ -479,6 +481,7 @@ export class Player {
     else if (this.mode === 'swim') this.easeBoost(this.paceTable.lapse ? SWIM_LAPSE : 1, dt); // one speed: a swim a little time-lapsed (pace.js)
     if (this.landing) this.updateLanding(dt);
     else if (this.ashore) this.updateAshore(dt);
+    else if (this.ride) this.updateRide(dt); // in a friend's canoe (coop-ride.js)
     else if (this.seat) this.updateSeat(dt); // wc C: on a seat (or walking to it, or getting up)
     else if (this.onFoot) this.updateFoot(dt);
     else if (this.mode === 'swim') this.updateSwim(dt);
@@ -1320,7 +1323,7 @@ export class Player {
   get seated() { return !!this.seat; }
   sitAt(spot) {
     if (this.seat) { this.stand(); return true; }
-    if (!spot || this.mode !== 'walk' || this.teleporting || this.act) return false;
+    if (this.ride || !spot || this.mode !== 'walk' || this.teleporting || this.act) return false;
     const s = spot.seat || spot, x = +s.x, z = +s.z;
     if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x - this.x, z - this.z) > SIT.reach) return false;
     const heading = Number.isFinite(spot.heading) ? spot.heading : this.heading;

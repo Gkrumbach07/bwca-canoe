@@ -4,7 +4,7 @@ import { buildHullGeometry, buildLidGeometry, buildPackGeometry, PACK_AT, PACK2_
 import { buildFigure, LT, LS } from './figure.js';
 import { paddleMesher } from './gear.js';
 import { buildHullWater, buildBilge } from './hullwater.js';
-import { FLOAT_OFFSET, ROOT_UP, V, smooth, lerp, damp, ease, bodyQ, frameQ, spine, updateIdle as idleStep, resetIdle, fromRig as fromRigOf, placeFigure, placePaddle as placePaddleOf, makeStroke, makeGait, makeBody, makeMoves, swimPose } from './poses.js'; // p2 A: the poses, lifted
+import { FLOAT_OFFSET, ROOT_UP, V, smooth, lerp, damp, ease, bodyQ, frameQ, spine, updateIdle as idleStep, resetIdle, fromRig as fromRigOf, placeFigure, placePaddle as placePaddleOf, makeStroke, makeGait, makeBody, makeMoves, swimPose, rodArms } from './poses.js'; // p2 A: the poses, lifted
 
 // The canoe rig: the hull (hull.js), its water line (hullwater.js), the paddler (figure.js, one skinned
 // figure), the paddle (gear.js) and the Duluth packs. player.js writes `state` (the mode, the stroke, the walk) and
@@ -421,7 +421,7 @@ export function buildCanoeRig({ water = null } = {}) {
     else if (mode === 'walk') {
       if (mk === 'vault' && mv.dur > 0) { kind = 'vault'; poseVault(dt, mv); }
       else if (mk === 'climb' && mv.dur > 0) { kind = 'climbUp'; poseClimbUp(dt, mv); }
-      else if (mk === 'sit') { kind = 'sit'; poseSit(dt, mv); }
+      else if (mk === 'sit') { kind = 'sit'; poseSit(dt, mv); if (state.fishing) rodArms(me, state.fishing); } // (the rod up in a friend's bow)
       else {
         kind = 'walk';
         if (pb.kind === 'vault' || pb.kind === 'climbUp') loco.init = false; // the feet planted afresh where the move left him

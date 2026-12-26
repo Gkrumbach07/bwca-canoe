@@ -105,7 +105,7 @@ export class CoopAnim {
       }
     }
     const F = this.fishing, fz = st.fishing;
-    if (fz && F && F.rodUp && (p.mode === 'walk' || p.mode === 'paddle') && !a.sit) {
+    if (fz && F && F.rodUp && (p.mode === 'walk' || p.mode === 'paddle') && (!a.sit || p.ride)) {
       // (round 2: to the centimetre and the hundredth, to keep a pose with the line out near 300 bytes)
       a.fz = [...c3(fz.R), ...c3(fz.L), ...c3(fz.dir), ...c3(fz.up), ...c3(fz.knobAxis), r2(fz.yaw || 0), r2(fz.lean || 0), r2(fz.look || 0)];
       const rod = F.rod;

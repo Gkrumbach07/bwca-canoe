@@ -928,7 +928,7 @@ export class Hud {
   updateTitles(ctx) {
     const { player, day, wind, stats, outfitter, energy, trip: core } = ctx, w = this.world;
     if (ctx.shell) return; // the title card is up: nothing has happened yet
-    const id = player.mode === 'paddle' && !player.teleporting ? player.lakeId : 0;
+    const id = (player.mode === 'paddle' || player.ride) && !player.teleporting ? player.lakeId : 0;
     if (id > 0 && id !== this.lastLakeId) {
       const name = w.lakeName(id);
       if (name) {

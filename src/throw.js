@@ -87,7 +87,7 @@ export class Throwing {
   // where a throw leaves from, and its way: the hand, toward what the dot is on
   aim(hand) {
     const p = this.player, cam = this.camera, c = this.chase, dir = !c.locked && c.cursor && c.cursor.inside ? V(c.cursor.x, c.cursor.y, 0.5).unproject(cam).sub(cam.position).normalize() : cam.getWorldDirection(V()), from = V(p.x + Math.cos(p.heading) * 0.35, 0, p.z - Math.sin(p.heading) * 0.35);
-    from.y = (p.mode === 'paddle' ? this.world.levelAt(p.x, p.z, 3) + 0.95 : (Number.isFinite(p.altitude) ? p.altitude : p.groundAt(p.x, p.z)) + 1.6);
+    from.y = (p.mode === 'paddle' ? this.world.levelAt(p.x, p.z, 3) + 0.95 : (Number.isFinite(p.altitude) ? p.altitude : p.groundAt(p.x, p.z)) + (p.ride ? 1.05 : 1.6));
     const s = hand === 1 ? -1 : 1; from.x += -dir.z * 0.25 * s; from.z += dir.x * 0.25 * s;
     const t = V().copy(cam.position).addScaledVector(dir, 28);
     return { from, dir: t.sub(from).normalize() };

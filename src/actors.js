@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildFigure } from './figure.js';
 import { buildHullGeometry, buildLidGeometry, buildPackGeometry, buildFarHullGeometry, HULL_PALETTES, PACK_AT, PACK2_AT, PACKS, SEATS, floorAt, keelAt, HULL } from './hull.js';
 import { paddleMesher } from './gear.js';
-import { FLOAT_OFFSET, makeBody, makeGait, makeMoves, makeStroke, newState, placeFigure, wrapPi, swimPose, sitPose, updateIdle, workArms, makeLife, poseSnap, fadeStep } from './poses.js';
+import { FLOAT_OFFSET, makeBody, makeGait, makeMoves, makeStroke, newState, placeFigure, wrapPi, swimPose, sitPose, rodArms, updateIdle, workArms, makeLife, poseSnap, fadeStep } from './poses.js';
 import { PADDLE_PHYS, LIFE, CANOE } from './pace.js'; // r2: the parties' canoes near you paddle with the player's physics
 import { mulberry32 } from './rng.js';
 import { resample } from './props.js';
@@ -440,6 +440,7 @@ class Person {
     F.position.set(this.x / s, (this.y + 0.1) / s, this.z / s); F.rotation.set(0, this.heading, 0);
     if (F !== R) { R.position.set(this.x, this.y + 0.1, this.z); R.rotation.set(0, this.heading, 0); R.scale.setScalar(s); }
     sitPose(B.pb, B.gait, dt, (top + 0.1) / s); // (+0.1: this frame stands that much over the ground, as the walk's; / s: a figure at its own size is posed in a world scaled to it)
+    if (this.anim && this.anim.fz) rodArms(B.pb, this.anim.fz); // (fishing from a friend's bow)
     this.sitN = (this.sitN || 0) + 1;
   }
   // co-op phase 3: in the water (poses.js swimPose, the player's own swim): the figure's origin 0.15 under the surface, a
