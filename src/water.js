@@ -78,16 +78,19 @@ const GUST_DRIFT = 1.6;   // m/s: the cat's paws drift downwind this fast
 // views still mirror the shore and the far water still goes flat and pale with the fog.
 // WATER_LOOK: the body colours (linear albedo; the light multiplies them) and the ice.
 export const WATER_LOOK = {
-  clear: new THREE.Color().setRGB(0.02, 0.078, 0.07),
-  deep: new THREE.Color().setRGB(0.012, 0.054, 0.056),
-  stain: new THREE.Color().setRGB(0.066, 0.05, 0.012),
+  // (the poster look, 2026-12-26: a deep saturated blue-teal; far: what every water but a bog leans to at a low angle,
+  // where one sees across it and not down into it, so a tea lake is tea beside the canoe and blue toward the far shore)
+  clear: new THREE.Color().setRGB(0.017, 0.088, 0.098),
+  deep: new THREE.Color().setRGB(0.01, 0.06, 0.074),
+  far: new THREE.Color().setRGB(0.02, 0.098, 0.118),
+  stain: new THREE.Color().setRGB(0.058, 0.044, 0.012),
   ice: new THREE.Color(0xf2f6fa),
   // d2 water: the two stops a lake with its own colour (TEA) adds: light tea between the clear and the tea-brown, and
   // the dark bog water past it. More CDOM takes blue most, green less and red hardly at all, so from the tea-brown
   // to the bog the blue goes (a quarter of it left), the green drops a tenth and the red stays: a darker, redder
   // brown. (The bog once lost a third of its red too; dimmed that far, the sky the surface mirrors (blue over green)
   // outweighed it and Bollar's water read mauve, red and blue over green, where it met the mirrored sky.)
-  tea: new THREE.Color().setRGB(0.05, 0.062, 0.026),
+  tea: new THREE.Color().setRGB(0.05, 0.05, 0.022),
   bog: new THREE.Color().setRGB(0.066, 0.045, 0.003),
 };
 // d2 water (the real-data round, 2026-10-26: "each lake its own colour"): a v4 release gives every lake, and every cell
@@ -420,11 +423,12 @@ const fragTint = /* glsl */ `
 `;
 
 const frag = /* glsl */ `
+  uniform float uWindSpeed;
   uniform float uTime, uReflOn, uClarity, uIce, uRippleAmt, uRain, uGlint;
   uniform vec4 uSnow;
   uniform float uWhiteGain;  // d1 rapids: the rivers' flow on the white water (the spring flood whiter; main.js sets it)
   uniform vec3 uSunDir, uFoam, uSunLight, uSkyLight;
-  uniform vec3 uBodyClear, uBodyDeep, uBodyStain, uBodyIce, uBodyTea, uBodyBog;
+  uniform vec3 uBodyClear, uBodyDeep, uBodyStain, uBodyIce, uBodyTea, uBodyBog, uBodyFar;
   const vec3 FOAM_ALBEDO = vec3(0.86, 0.9, 0.92);   // the white of the foam; FOAM_GAIN as wake.js glslFoamLight has it
   const float FOAM_GAIN = 2.0;
   uniform vec2 uFoamNight;   // round A-E: how far the night floor is on, and white water's lift over the water (glslWaterOwn)
@@ -482,16 +486,37 @@ const frag = /* glsl */ `
     if (lookFade(0.84, px) <= 0.0) return tilt;   // too far for the longest of them
     float warp = 5.0 * lookNoise(pw * 0.37, 7u);
     vec2 c = p - uPatchLocal;   // the phases are kept at the patch centre: small numbers here
-    for (int i = ${RIPPLES - 1}; i >= 0; i--) {
+    for (int i = ${RIPPLES - 1}; i >= 1; i--) {   // (the shortest was only a texture)
       float fi = float(i);
       float L = 0.11 * pow(1.5, fi);
       float fade = lookFade(L, px);
       if (fade <= 0.0) break;   // the shorter ones are gone too
       float k = 6.2831853 / L, wph = warp * (0.6 + 0.25 * fi);
       vec4 a = uRip[i * 2], b = uRip[i * 2 + 1];
-      tilt += (a.xy * (a.w * cos(k * dot(c, a.xy) + a.z + wph)) + b.xy * (b.w * cos(k * dot(c, b.xy) + b.z + wph))) * (0.07 * fade);
+      tilt += (a.xy * (a.w * cos(k * dot(c, a.xy) + a.z + wph)) + b.xy * (b.w * cos(k * dot(c, b.xy) + b.z + wph))) * (0.05 * fade);
     }
     return tilt;
+  }
+  // The poster's strokes: a few short light strokes lying level on the water, one at most in a cell of a lattice fixed in
+  // the world, each a thin lens across the wind that comes and goes over its own few seconds. They gather in slow patches,
+  // with none on most of the water. A stroke is never thinner than a pixel and a half, and is gone before a cell is small.
+  float strokes(vec2 pw, vec2 ex, vec2 ey, float amount) {
+    const vec2 CELL = vec2(6.0, 4.0);
+    vec2 g = pw / CELL, id = floor(g);
+    float reach = 1.0 - smoothstep(0.12, 0.3, max(length(ex), length(ey)));   // (metres a pixel covers, the long way)
+    if (reach <= 0.0) return 0.0;
+    ivec2 c = ivec2(id);
+    float clock = uTime / 7.0 + lookHash(c, 211u), life = fract(clock);
+    ivec2 ic = c + ivec2(int(mod(floor(clock), 4096.0)), 0);
+    float clus = smoothstep(0.4, 0.62, lookFbm(pw / 46.0, 215u, 2));
+    if (lookHash(ic, 217u) > amount * clus) return 0.0;
+    float a = (lookHash(ic, 219u) - 0.5) * 0.5, ca = cos(a), sa = sin(a);
+    vec2 al = vec2(-uWindDir.y, uWindDir.x); al = vec2(al.x * ca - al.y * sa, al.x * sa + al.y * ca);
+    vec2 ac = vec2(-al.y, al.x), q = pw - (id + 0.5 + (vec2(lookHash(ic, 221u), lookHash(ic, 223u)) - 0.5) * 0.3) * CELL;
+    float hl = mix(0.22, 0.85, pow(lookHash(ic, 225u), 2.0)), u = dot(q, al) / hl;
+    if (abs(u) >= 1.0) return 0.0;
+    float pxA = abs(dot(ex, ac)) + abs(dot(ey, ac)), ht = max(0.016, 0.75 * pxA) * sqrt(1.0 - u * u);
+    return clamp((ht - abs(dot(q, ac))) / max(pxA, 1e-4) + 0.5, 0.0, 1.0) * reach * smoothstep(0.0, 0.2, life) * (1.0 - smoothstep(0.75, 1.0, life));
   }
   // Rain on the water: each cell of a lattice (two of them, offset and of different sizes) holds one drop at a time,
   // landing at a random place in the cell on its own clock; its ring runs outward and dies. Returned as a tilt of the
@@ -645,8 +670,13 @@ const frag = /* glsl */ `
     }
     if (uRain > 0.0) tilt += rainRings(pw, px, uRain) * live;
     vec3 n0 = normalize(vWaveN);
+    // The mirror is a poster's: the swell heaves the surface, but its slope bends the picture only near the eye and only
+    // as the wind gets up. Farther off its crests are thinner than their own reflection and stood as ruled pale lines.
+    float gale = smoothstep(3.0, 10.0, uWindSpeed) * mix(${LEE.calm.toFixed(3)}, 1.0, vLee), cosv = max(v.y, 0.0);
+    n0 = normalize(mix(vec3(0.0, 1.0, 0.0), n0, mix(0.12, 0.6, gale) * (1.0 - smoothstep(12.0, 90.0, dist))));
     vec3 n = normalize(n0 - vec3(tilt.x, 0.0, tilt.y));
-    float F = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);   // Schlick: a fifth looking down beside the canoe, nearly all at the far shore
+    // the mirror wins from a middling angle on; it never quite hides the water's own colour, even at the far shore
+    float F = (0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 3.6)) * 0.93;
     // the column (WATER_LOOK): the veil over the bed along the refracted view, and the body colour it shows, from the
     // lake's own Secchi depth; lit by the sun (in the shadows' shade) and the sky fill like any lit surface. The tint
     // pass has already multiplied the column's colour into the bed under the near patch; past it (and over the patch's
@@ -662,26 +692,38 @@ const frag = /* glsl */ `
     #endif
     if (folded > 0.0) ab = 1.0 - (1.0 - ab) * mix(1.0, dot(columnTint(vDepth, path, secchi, stain), vec3(0.3, 0.5, 0.2)), folded);
     vec3 body = waterBody(secchi, vCdom, vDepth);
+    // seen across, not down into, the water keeps the poster's blue; a bog keeps its tea further out
+    float bog = vCdom > 0.05 ? smoothstep(uTea.z, uTea.w, vCdom) : 1.0 - smoothstep(0.8, 1.8, secchi);
+    body = mix(body, uBodyFar, (1.0 - smoothstep(0.1, 0.5, cosv)) * (1.0 - 0.75 * bog) * 0.85);
     vec3 lit = uSunLight * max(uSunDir.y, 0.0) * shadow + uSkyLight;
     body *= lit * 1.9;   // light reaches the column from the whole sky and the sun, not one direction
     // the mirror: the sky by the reflected ray, and over it what the reflection pass drew (shore, trees, canoe),
     // pushed about by the ripples, smeared up and down where the surface is rough, a little blurred
     vec3 R = reflect(-v, n);
-    R.y = abs(R.y);
+    // the smallest waves tip the mirror up: a low look shows the sky from higher overhead, blue, and not the pale rim of
+    // the horizon (the white band the far water had); less so toward a low sun, whose warmth lies along the horizon
+    R.y = abs(R.y) + mix(0.05, 0.2, smoothstep(0.08, 0.45, uSunDir.y)) + 0.22 * gale * (0.5 + 0.5 * rough);
     vec3 sky = skyAt(normalize(R));
+    vec3 hue = mix(vec3(0.95, 0.92, 0.55), vec3(1.0, 0.8, 0.5), bog);   // a water tints its own mirror
+    sky *= mix(vec3(1.0), hue, 0.8);
     vec4 refl = vec4(0.0);
     if (uReflOn > 0.5) {
-      vec2 uv = vReflectUv.xy / vReflectUv.w + (n.xz - n0.xz * 0.5) * (0.012 + 1.2 / dist);
+      // level bands of a sideways sway, by the angle under the horizon, so the picture breaks along flat streaks as in a
+      // print; bands too thin for a few pixels lie still
+      float bandF = log2(max(cosv, 1e-3)) * 9.0, bandK = clamp(1.6 - fwidth(bandF) * 6.0, 0.0, 1.0) * (1.0 - smoothstep(60.0, 260.0, dist));
+      float sway = sin(6.2831853 * bandF + uTime * 0.6) + 0.6 * sin(6.2831853 * bandF * 0.37 - uTime * 0.43 + 1.7);
+      vec2 uv = vReflectUv.xy / vReflectUv.w + (n.xz - n0.xz * 0.5) * (0.012 + 1.2 / dist) * (1.0 - smoothstep(60.0, 220.0, dist)) + vec2(sway * mix(0.0024, 0.006, gale) * bandK * live, 0.0);
       // the roughness the ripples no longer resolve far off still smears the image: a breeze blurs the far
       // shore's reflection into a soft band, a blow all but wipes it
       float unresolved = min(1.0, uRippleAmt * mix(${LEE.calm.toFixed(3)}, 1.0, vLee) + uRain * 0.6) * (1.0 - lookFade(0.84, px));
-      vec2 tx = uReflTexel * vec2(1.0 + 3.0 * unresolved, 1.0 + 10.0 * length(tilt) + 9.0 * unresolved);
+      vec2 tx = uReflTexel * vec2(1.0 + 3.0 * unresolved, 1.0 + 10.0 * length(tilt) + 12.0 * unresolved * gale + 2.0 * unresolved);
       refl = texture2D(uReflection, uv) * 0.36
         + texture2D(uReflection, uv + tx * vec2(1.1, 0.7)) * 0.16 + texture2D(uReflection, uv - tx * vec2(1.1, 0.7)) * 0.16
         + texture2D(uReflection, uv + tx * vec2(-0.6, 2.0)) * 0.16 + texture2D(uReflection, uv - tx * vec2(-0.6, 2.0)) * 0.16;
     }
     float ra = refl.a;
-    vec3 mirrored = refl.rgb / max(ra, 1e-3);   // the pass clears to transparent black: its colour comes premultiplied
+    ra *= 1.0 - 0.6 * gale * smoothstep(0.0, 1.0, rough + 0.3);   // a wind takes the picture off the water
+    vec3 mirrored = refl.rgb / max(refl.a, 1e-3) * mix(vec3(0.8), vec3(0.6, 0.86, 0.95), 0.6 * (1.0 - bog));   // a darker picture than the shore itself. The pass clears to transparent black: its colour comes premultiplied
     // the sun's glint, wherever a ripple mirrors the sun into the eye: at a low sun a path of sparkles across the
     // water toward it with a soft sheen under them, at noon a faint sheen; never where the shore hides the sun
     vec3 H = normalize(uSunDir + v);
@@ -763,7 +805,12 @@ const frag = /* glsl */ `
     // off and at a grazing look they count for more)
     capFarV *= mix(1.0, 2.6, smoothstep(0.35, 0.06, dot(normalize(vWaveN), v)));
     float cap = min(1.0, mix(capNear * 0.95, capFarV * blow * (0.6 + 0.4 * sin(dot(p, RIP1) * 3.0 + uTime * 1.7)) * 0.9, capFar));
-    float foam = max(max(max(edgeA, lineA), cap), rapids) * live; // p2 B: and a rapids' white water
+    // the poster's thin cream line where the water meets the land, a hand wide at most and never under a pixel, broken
+    // along its way; it goes with the distance before it would crawl
+    float pxS = abs(sx) + abs(sy), rimW = max(0.05, 1.1 * pxS) * (0.5 + 0.9 * lookNoise(pw * 0.8, 227u));
+    float rim = clamp((rimW - abs(shore - 0.5 * rimW)) / max(pxS, 1e-3), 0.0, 1.0) * smoothstep(0.3, 0.42, lookNoise(pw * 0.21, 229u)) * (1.0 - smoothstep(0.15, 0.4, pxS)) * smoothstep(0.3, 0.6, slope);
+    float stroke = strokes(pw, ex, ey, 0.34 + 0.2 * gale) * (1.0 - steep) * smoothstep(6.0, 12.0, shore) * (1.0 - uRain);
+    float foam = max(max(max(max(edgeA, lineA), cap), rapids), 0.55 * rim) * live; // p2 B: and a rapids' white water
     // white water lit as the splashes and the rise rings are (wake.js foamLight): the key by its height in the sun's
     // shadow and the sky fill, so it greys at dusk and is dark at night instead of keeping the day's white; round A-E: by
     // night under the floor its fill is the water's own light (glslWaterOwn), so a whitecap or the lap never outshines it
@@ -773,6 +820,13 @@ const frag = /* glsl */ `
     #ifdef USE_FOG
       if (foam > 0.002) foamC = fogApply(foamC, vFogDir);
     #endif
+    // a stroke is the sky from overhead, a shade lighter than what it lies on
+    vec3 strokeC = max(skyAt(vec3(0.0, 1.0, 0.0)) * 1.25, uSkyHorizon * 0.7);
+    #ifdef USE_FOG
+      if (stroke > 0.002) strokeC = fogApply(strokeC, vFogDir);
+    #endif
+    float strokeA = stroke * live * 0.6;
+    col = (strokeC * strokeA + col * A * (1.0 - strokeA)) / max(strokeA + A * (1.0 - strokeA), 1e-4); A = strokeA + A * (1.0 - strokeA);
     float outA = foam + A * (1.0 - foam);
     vec3 outC = (foamC * foam + col * A * (1.0 - foam)) / max(outA, 1e-4);
     // frozen over: a sheet lit like the snow, a little of the sky in it, no swell, ripples or foam. The snow round: the
@@ -875,6 +929,7 @@ export class WaterSystem {
       uBodyIce: { value: WATER_LOOK.ice },
       uBodyTea: { value: WATER_LOOK.tea },   // d2 water
       uBodyBog: { value: WATER_LOOK.bog },
+      uBodyFar: { value: WATER_LOOK.far },
       uTea: { value: new THREE.Vector4(...TEA.tea) },
       uTeaShape: { value: new THREE.Vector2(...TEA.shape) },
       uSkyZenith: { value: new THREE.Color(palette.zenith) },
@@ -892,7 +947,7 @@ export class WaterSystem {
       for (const [mine, theirs] of Object.entries(bind)) if (su[theirs]) this.uniforms[mine] = su[theirs];
     }
     // the look's colours are shared objects too, so WATER_LOOK can be tuned live
-    const look = { uBodyClear: 'clear', uBodyDeep: 'deep', uBodyStain: 'stain', uBodyIce: 'ice', uBodyTea: 'tea', uBodyBog: 'bog' };
+    const look = { uBodyClear: 'clear', uBodyDeep: 'deep', uBodyStain: 'stain', uBodyIce: 'ice', uBodyTea: 'tea', uBodyBog: 'bog', uBodyFar: 'far' };
     for (const [k, name] of Object.entries(look)) this.uniforms[k].value = WATER_LOOK[name];
     // and the column's shape (COLUMN), the same way
     this.uniforms.uColumn = { value: new THREE.Vector3(COLUMN.transmit, COLUMN.veil, COLUMN.veilPow) };
