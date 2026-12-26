@@ -155,7 +155,7 @@ export const CATALOG = [
   { id: 'yokepads', name: 'Portage yoke pads', shelf: 'gear', price: 15, kg: 0.4, family: 'yoke', words: 'Foam pads for the yoke. The canoe sits easier on the neck over a long carry.', effect: { carry: 0.85 } },
   // the owner, 2026-10-31: upgraded yokes that let you carry things in both hands, and the dilly bobs (items.js)
   { id: 'yokecontour', name: 'Contoured portage yoke', shelf: 'gear', price: 45, kg: 1.3, family: 'yoke', words: 'Shaped to the shoulders and padded: she balances up there with no hands on her, so you can carry a thing in each. Mind the wind, though.', effect: { carry: 0.85, yokeFree: true } },
-  { id: 'dillybobs', name: 'Bungee dilly bobs', shelf: 'gear', price: 9, kg: 0.15, family: 'dilly', words: 'Bungee loops for the thwarts. The paddle and the rod ride lashed in the canoe on the portage: fewer trips, but she’s top-heavy.', effect: { dilly: true } },
+  { id: 'dillybobs', name: 'Bungee dilly bobs', shelf: 'gear', price: 9, kg: 0.15, family: 'dilly', words: 'Bungee loops for the thwarts. Everything clips in and out: loading up for a carry takes about half the time.', effect: { dilly: true } },
   { id: 'dome', name: 'Dome tent', shelf: 'gear', price: 50, kg: 2.8, slot: 'tent', words: 'Stands up to the wind off the lake. You’ll sleep the whole night through.', effect: { sleep: 1 } },
   { id: 'fourseason', name: 'Four-season tent', shelf: 'gear', price: 95, kg: 3.6, slot: 'tent', at: ['lodge', 'trout camp'], words: 'A good night in any weather, and room in the vestibule to hang the wet things: dry by morning.', effect: { sleep: 1, sleepDry: true } },
   { id: 'pad', name: 'Foam pad', shelf: 'gear', price: 20, kg: 0.6, family: 'pad', words: 'Foam between you and the cold ground. A better night in any tent.', effect: { sleepAdd: 0.05 } },
@@ -198,7 +198,7 @@ function register(it) {
   ITEMS[it.id] = { label: it.name, ...(it.slot ? { slot: it.slot } : {}), ...(Number.isFinite(e.sleep) ? { sleep: e.sleep } : {}), note: it.note || shortWords(it) };
 }
 const NOTE = { bentshaft: 'easier on the shoulders, a touch quicker', carbon: 'light and quick', royalex: 'steady in a sea', kevlar: '44 lb on the portages', pack2: 'room for more food; two carries',
-  barrel: 'two weeks of food', yokepads: 'an easier carry', yokecontour: 'carry the canoe hands-free', dillybobs: 'the paddle and rod lashed in', dome: 'a whole night’s sleep', fourseason: 'sleeps well; dries the gear', pad: 'a better night', pump: 'drinkable at once', gravity: 'fills itself at camp',
+  barrel: 'two weeks of food', yokepads: 'an easier carry', yokecontour: 'carry the canoe hands-free', dillybobs: 'loading up in half the time', dome: 'a whole night’s sleep', fourseason: 'sleeps well; dries the gear', pad: 'a better night', pump: 'drinkable at once', gravity: 'fills itself at camp',
   rod: 'the line holds longer', saw: 'firewood in no time', camera: 'for the photo notices', 'lure:silverminnow': 'weedless', 'lure:lazyike': 'walleye, slow',
   rodpro: 'feels every tap', bag3: 'good to 25 °F', bagdown: 'good to 16 °F', padair: 'a warmer night', headlamp2: 'a 130 ft beam', headlamp3: 'a 180 ft beam', packdry: 'stays dry', rainjacket: 'dry in the rain', headnet: 'keeps the bugs off', stove: 'supper without a fire' }; // (content C)
 function shortWords(it) { return NOTE[it.id] || ''; }

@@ -428,7 +428,7 @@ defineItem({ id: 'pad', name: 'Sleeping pad', kind: 'gear', w: 2, h: 3, kg: 0.6,
 // bobs (effect dilly: the paddles and the rods ride lashed in the canoe overhead, packs.js lashed). Both are gear you
 // own: in a pack, they count as on the canoe.
 defineItem({ id: 'yokecontour', name: 'Contoured portage yoke', kind: 'gear', w: 3, h: 1, kg: 1.3, price: 45, icon: 'cedaryoke', identity: 'Shaped and padded to the shoulders', onYou: [O('Canoe carry', 'hands-free'), O('Carrying', 'energy ×0.85')] });
-defineItem({ id: 'dillybobs', name: 'Bungee dilly bobs', kind: 'gear', w: 1, h: 1, kg: 0.15, price: 9, icon: 'dillybobs', identity: 'Bungee cords with toggles, for the thwarts', onYou: [O('Canoe carry', 'paddle and rod lashed in')] });
+defineItem({ id: 'dillybobs', name: 'Bungee dilly bobs', kind: 'gear', w: 1, h: 1, kg: 0.15, price: 9, icon: 'dillybobs', identity: 'Bungee cords with toggles, for the thwarts', onYou: [O('Loading and lifting', 'nearly twice as quick')] });
 defineItem({ id: 'yokepads', name: 'Portage yoke pads', kind: 'gear', w: 2, h: 1, kg: 0.4, price: 15, icon: 'yoke', identity: 'Foam pads for the yoke', onYou: [O('Canoe carry', 'effort ×0.85')] });
 // the water treatments: how long till the bottle is drinkable is their comparison
 defineItem({ id: 'tablets', name: 'Purifying tablets', kind: 'tool', kg: 0.05, price: 2, slot: 'filter', uses: 20, identity: 'Iodine tablets · 30 min to treat' });

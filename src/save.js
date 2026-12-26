@@ -54,7 +54,7 @@ export class TripSaver {
     const p = this.player, d = this.day, drop = p.mode === 'walk' && p.carry && p.carry.drop; // on foot: where the canoe lies
     return { v: 1, x: p.x, z: p.z, heading: p.heading, mode: p.mode, drop: drop ? { x: drop.x, z: drop.z, heading: drop.heading } : null, year: d.year, doy: d.doy, hours: d.hours, running: d.running, camera: this.chase.mode, savedAt: Date.now() }; // (one speed: no timeScale; an old save's is ignored on loading)
   }
-  write() { if (!this.player.teleporting) save.write('trip', this.snapshot()); }
+  write() { if (!this.player.teleporting) { this.failed = !save.write('trip', this.snapshot()); if (!this.failed) this.savedAt = Date.now(); } }
   clear() { save.clear('trip'); }
   update(dt) {
     if (!this.enabled) return;
@@ -128,6 +128,8 @@ export function factsOf(keys) {
   const j = (k) => parse(keys[k]);
   const pr = j('bwca-canoe:profile'), t = j('bwca-canoe:trip'), doc = j('bwca-canoe-trip');
   const f = { started: !!(pr && pr.started), mode: pr && pr.mode === 'sandbox' ? 'sandbox' : 'adventure', money: pr && Number.isFinite(pr.money) ? pr.money : null, home: pr ? pr.home : null, out: !!(doc && doc.trip && doc.trip.active) };
+  const by = (j('bwca-canoe:coop-guests') || {}).by; // co-op: the friends whose things this season keeps
+  f.friends = by && typeof by === 'object' ? Object.values(by).sort((a, b) => (b.at || 0) - (a.at || 0)).map((g) => String((g && g.name) || 'a friend')).slice(0, 4) : [];
   if (t && Number.isFinite(t.x) && Number.isFinite(t.z)) Object.assign(f, { x: Math.round(t.x), z: Math.round(t.z), year: t.year, doy: t.doy, hours: t.hours });
   return f;
 }
@@ -335,6 +337,7 @@ export const slots = {
       return { n, live, empty, meta: meta || null };
     });
   },
+  friends() { return factsOf(liveMap()).friends; }, // who the season being played keeps things for
   occupied(n) { const s = this.list()[n - 1]; return !!s && !s.empty; },
   // the first empty slot, one not being played first (a season there needs no reload to land)
   firstEmpty() { const l = this.list(), s = l.find((x) => x.empty && !x.live) || l.find((x) => x.empty); return s ? s.n : 0; },

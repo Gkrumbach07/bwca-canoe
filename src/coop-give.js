@@ -156,7 +156,9 @@ export class CoopGive {
     if (this.coop.role !== 'guest' || !this.mine) return false;
     const h = this.host(), inv = this.g.inventory, pr = this.g.profile;
     if (!h || !inv || !pr) return false;
-    return this.coop.send({ t: 'keep', to: h.id, vid: this.coop.visitor.id, name: this.myName, inv: inv.serialize(), money: pr.money, ledger: (pr.ledger || []).slice(-LEDGER_KEPT), ...(this.coop.boat ? { pos: this.coop.boat.where() } : null) });
+    const sent = this.coop.send({ t: 'keep', to: h.id, vid: this.coop.visitor.id, name: this.myName, inv: inv.serialize(), money: pr.money, ledger: (pr.ledger || []).slice(-LEDGER_KEPT), ...(this.coop.boat ? { pos: this.coop.boat.where() } : null) });
+    if (sent) this.keptAt = Date.now(); // (title.js saveWords)
+    return sent;
   }
 
   // --- giving money ----------------------------------------------------------------------------------------------------

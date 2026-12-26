@@ -677,7 +677,7 @@ export class Coop {
     this.joinItem.li.hidden = !(this.url && titleUp && !this.role);
     const visit = this.lastVisit();
     this.rejoinItem.li.hidden = !(this.url && titleUp && !this.role && visit);
-    if (visit) { this.rejoinItem.b.textContent = visit.host ? `Rejoin ${visit.host}’s trip` : 'Rejoin the trip'; this.rejoinItem.h.textContent = `code ${visit.code} · as ${this.visitor.name || 'you'}`; }
+    if (visit) { this.rejoinItem.b.textContent = visit.host ? `Rejoin ${visit.host}’s trip` : 'Rejoin the trip'; this.rejoinItem.h.textContent = `code ${visit.code} · as ${this.visitor.name || 'you'} · your things there are in ${visit.host || 'the host'}’s save`; }
     const showInvite = !!this.url && pause && (this.role || this.canInvite());
     this.inviteItem.li.hidden = !showInvite;
     const out = this.role === 'guest' && !this.live;

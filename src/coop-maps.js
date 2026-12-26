@@ -13,18 +13,17 @@
 import { sheets } from './sheets.js';
 import { lookOf } from './coop.js';
 import { fmtKm } from './hud.js';
-import { Vector3 } from 'three';
+import { Ways } from './ways.js';
 
 const MAX = 3, NEAR = 30, HIT = 16; // marks each; m: there; px on the map: the same mark
 const hex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0')}`;
 const clean = (w) => (Array.isArray(w) ? w : []).filter((q) => q && typeof q.id === 'string' && Number.isFinite(q.x) && Number.isFinite(q.z)).slice(0, MAX).map((q) => ({ id: q.id.slice(0, 24), x: q.x, z: q.z }));
-const _v = new Vector3();
 
 export class CoopMaps {
   constructor(coop, { camera, hud, world, journal } = {}) {
     Object.assign(this, { coop, camera, hud, world, journal });
     this.mine = []; this.friends = new Map(); // peer id -> { s, w }
-    this.sent = ''; this.n = 1; this.tags = new Map();
+    this.sent = ''; this.n = 1;
     coop.on('maps', (m) => { if (m.from == null || m.from === coop.id) return; this.friends.set(m.from, { s: (Array.isArray(m.s) ? m.s : []).map(String), w: clean(m.w) }); this.lend(); });
     coop.on('mapx', (m) => { this.mine = this.mine.filter((w) => w.id !== m.id); });
     coop.onPeers((what, peer) => {
@@ -44,7 +43,7 @@ export class CoopMaps {
       const propose = hud.propose.bind(hud);
       hud.propose = (x, z, ...a) => { propose(x, z, ...a); b.hidden = !coop.live; b.textContent = this.at(x, z) ? 'Rub out the mark' : 'Mark for everyone'; if (hud.pin) hud.placeConfirm(); };
     }
-    this.el = document.createElement('div'); this.el.id = 'coop-ways'; this.el.hidden = true; document.body.appendChild(this.el);
+    this.ways = new Ways(camera, 'coop-ways'); this.el = this.ways.el;
   }
   lend() { sheets.lend([...this.friends.values()].flatMap((f) => f.s)); }
   publish() {
@@ -91,30 +90,9 @@ export class CoopMaps {
   }
   // --- in the game, after the camera has moved ---------------------------------------------------------------------
   update(shell) {
-    const p = this.coop.g.player, list = shell || !p || p.teleporting || (this.journal && this.journal.open) || this.hud.mode === 'sheet' ? [] : this.all();
-    this.el.hidden = !list.length;
-    const W = window.innerWidth, H = window.innerHeight, seen = new Set(), cam = this.camera;
-    for (const w of list) {
-      const d = Math.hypot(w.x - p.x, w.z - p.z); if (d < NEAR) continue;
-      seen.add(w.id);
-      let t = this.tags.get(w.id);
-      if (!t) {
-        const e = document.createElement('div'); e.className = 'way'; e.innerHTML = '<i></i><b></b><span></span>'; this.el.appendChild(e);
-        t = { e, arrow: e.firstChild, name: e.children[1], far: e.children[2] }; this.tags.set(w.id, t);
-        e.style.setProperty('--c', w.colour); t.name.textContent = w.by === this.coop.id ? 'Your mark' : w.name;
-      }
-      const words = `${fmtKm(d / 1000)} mi`; if (t.words !== words) t.far.textContent = t.words = words;
-      // the place as far off as the camera draws it, level with the eye, so a mark miles away still stands on the horizon
-      const cx = cam.position.x, cz = cam.position.z, dc = Math.max(1, Math.hypot(w.x - cx, w.z - cz)), r = Math.min(dc, 500);
-      _v.set(cx + (w.x - cx) / dc * r, cam.position.y, cz + (w.z - cz) / dc * r).applyMatrix4(cam.matrixWorldInverse);
-      const behind = _v.z > -0.01, sx = _v.x; _v.applyMatrix4(cam.projectionMatrix);
-      let x = (_v.x * 0.5 + 0.5) * W, y = (0.5 - _v.y * 0.5) * H;
-      const M = 70, off = behind || x < M || x > W - M;
-      if (off) { x = sx < 0 ? M : W - M; y = H * 0.45; } else y = Math.max(110, Math.min(H * 0.7, y - 46));
-      const cls = off ? (sx < 0 ? 'way left' : 'way right') : 'way'; if (t.cls !== cls) t.e.className = t.cls = cls;
-      t.e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
-    }
-    for (const [id, t] of this.tags) if (!seen.has(id)) { t.e.remove(); this.tags.delete(id); }
+    const p = this.coop.g.player, off = shell || !p || p.teleporting || (this.journal && this.journal.open) || this.hud.mode === 'sheet';
+    const far = (w) => Math.hypot(w.x - p.x, w.z - p.z);
+    this.ways.draw(off ? [] : this.all().filter((w) => far(w) >= NEAR).map((w) => ({ id: w.id, x: w.x, z: w.z, colour: w.colour, name: w.by === this.coop.id ? 'Your mark' : w.name, words: `${fmtKm(far(w) / 1000)} mi` })));
   }
-  stats() { return { mine: this.mine, all: this.all(), lent: [...sheets.lent], tags: [...this.tags.values()].map((t) => ({ cls: t.cls, words: t.e.textContent })), hidden: this.el.hidden, drawn: this.drawn }; }
+  stats() { return { mine: this.mine, all: this.all(), lent: [...sheets.lent], tags: [...this.ways.tags.values()].map((t) => ({ cls: t.cls, words: t.e.textContent })), hidden: this.el.hidden, drawn: this.drawn }; }
 }

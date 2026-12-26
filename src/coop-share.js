@@ -199,7 +199,7 @@ export class CoopShare {
     if (!inv || !inv.attached) return null;
     const pub = (c) => PUBLIC.has(inv.rootWhere(c));
     const c = inv.containers.filter(pub).map((k) => ({ id: k.id, item: k.item, name: k.name, where: k.where, at: pickAt(k.at), in: k.in || null, grid: k.grid.map((e) => ({ uid: e.uid, id: e.id, x: e.x, y: e.y, rot: e.rot ? 1 : 0, qty: e.qty, ...(e.box ? { box: true } : {}), ...(e.fixed ? { fixed: true } : {}), ...(e.data ? { data: e.data } : {}) })) }));
-    const l = inv.long.filter((k) => PUBLIC.has(k.where) && !(k.inUse && k.where === 'canoe')).map((k) => ({ uid: k.uid, id: k.id, where: k.where, at: pickAt(k.at) }));
+    const l = inv.long.filter((k) => PUBLIC.has(k.where) && !(k.inUse && k.where === 'canoe' && !(g.player && g.player.mode === 'walk'))).map((k) => ({ uid: k.uid, id: k.id, where: k.where, at: pickAt(k.at), ...(k.inUse && k.where === 'canoe' ? { kept: 1 } : null) }));
     let tent = null; try { tent = g.camp && g.camp.serialize ? g.camp.serialize() : null; } catch { tent = null; }
     if (tent) tent = { key: tent.key, stage: tent.stage, item: tent.item, x: tent.x, z: tent.z, fdx: tent.fdx, fdz: tent.fdz };
     const tarps = g.tarp && g.tarp.serialize ? g.tarp.serialize() : [];
@@ -553,7 +553,7 @@ export class CoopShare {
   reachableLongs() {
     const out = [];
     if (!this.coop.live) return out;
-    for (const f of this.friends.values()) for (const l of f.mirror.long) if (this.near(f, l)) out.push({ f, l });
+    for (const f of this.friends.values()) for (const l of f.mirror.long) if (!l.kept && this.near(f, l)) out.push({ f, l });
     return out;
   }
   takingLong(uid) { for (const q of this.pending.values()) if (q.op === 'takelong' && q.uid === uid) return true; return false; }

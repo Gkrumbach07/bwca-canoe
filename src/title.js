@@ -345,7 +345,24 @@ export class Title {
   }
 
   get profile() { return this.outfitter ? this.outfitter.profile : null; }
+  // which save this is and whether it is kept (2026-12-26, the owner: "a better understanding on if the game is saved. and
+  // what the save file is if its a coopm one or singleplayer"): one line over the menu, title and pause
+  saveWords() {
+    const c = this.coop, pause = this.state === 'pause', pr = this.profile, ago = (at) => { const s = Math.max(0, (Date.now() - at) / 1000); return s < 10 ? 'just now' : s < 90 ? `${Math.round(s)} seconds ago` : `${Math.round(s / 60)} minutes ago`; };
+    if (pause && c && c.role === 'guest') {
+      const g = window.__game && window.__game.coopGive, who = c.hostName || 'your friend';
+      return `Co-op · ${who}’s season. Your things here are kept in ${who}’s save${!c.live ? ', but you are out of touch: nothing is being saved' : g && g.keptAt ? `, last ${ago(g.keptAt)}` : ''}. Your own season is untouched.`;
+    }
+    if (!pr || !pr.started) return '';
+    const fr = slots.friends(), kind = c && c.role === 'host' ? 'Co-op, you are the host' : fr.length ? `Co-op, with ${fr.join(', ')}` : 'Solo', name = `Season ${slots.live} · ${kind}`;
+    if (slots.stale) return `${name}. Not saving: another tab has changed seasons. Reload this one.`;
+    if (slots.backend === 'memory' || (this.saver && this.saver.failed)) return `${name}. Not saving: this browser is not keeping data. Export the season from Seasons.`;
+    return `${name}. ${pause && this.saver && this.saver.savedAt ? `Saved ${ago(this.saver.savedAt)}` : 'Saved'} in this browser${pause ? '; it saves by itself as you play' : ''}.`;
+  }
+  refreshSave() { const el = this.saveEl || (this.saveEl = document.getElementById('save-line')); if (!el) return; let w = ''; try { w = this.saveWords(); } catch (e) { console.warn('title: the save', e); } if (el.textContent !== w) el.textContent = w; el.hidden = !w; el.classList.toggle('bad', /[Nn]ot(hing is being)? sav/.test(w)); }
   refreshMenu() {
+    this.refreshSave();
+    if (!this.saveTimer) this.saveTimer = setInterval(() => { if (this.state === 'pause' || this.state === 'title') this.refreshSave(); }, 2000);
     const e = this.el, pause = this.state === 'pause', trip = this.saved, core = this.trip, pr = this.profile;
     const o = this.outfitter;
     const here = () => this.here();

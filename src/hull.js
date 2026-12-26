@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { toCreasedNormals, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Mesher, V3, ringPts, frame, loft, applyAO, bakeLater, trianglesOf, smooth01 } from './loft.js';
-import { paddleMesher } from './gear.js';
 
 // A 17 ft Kevlar tandem tripper, the kind every BWCA outfitter rents: symmetric, a touch of rocker, a flat
 // shallow-arch bottom turning through a firm bilge into sides with a little tumblehome, a sheer that sweeps
@@ -369,11 +368,8 @@ export function buildHullGeometry(cols = HULL_COLORS) {
   thwart(fm, BOW_THWART_X, C(cols.ash));
   const st = seat(fm, SEATS.stern.x, SEATS.stern.depth, cols);
   const bw = seat(fm, SEATS.bow.x, SEATS.bow.depth, cols);
-  // the spare paddle along the port bilge, blade forward, face down
-  const sp = paddleMesher();
-  const mat = new THREE.Matrix4().makeBasis(V3(0, 0, 1), V3(-1, 0, 0), V3(0, -1, 0)); // paddle x -> z, -y -> +x (blade forward)
-  mat.setPosition(-1.08, floorAt(0) + 0.055, -0.22);
-  fm.merge(sp, mat);
+  // (2026-12-26: a spare paddle was modelled in here, in every hull, though nobody owned it: "sometimes there are two
+  // paddles in your boat". The paddles in a canoe are the ones that are things: containers.js)
   // occlusion inside, cast against a coarse proxy: under the seats and thwarts, along the bilge, round the pack
   const parts = [
     { a: V3(SEATS.stern.x, st.y - 0.01, -st.zi), b: V3(SEATS.stern.x, st.y - 0.01, st.zi), across: V3(1, 0, 0), w: SEATS.stern.depth, h: 0.02 },

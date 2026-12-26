@@ -127,7 +127,7 @@ export const MOMENTS = [
   // the way
   { id: 'portage', prio: TEACH, recur: 'once', text: 'A portage. Land beside the sign, then {E} on the canoe to carry it over.' }, // (content join: E shoulders it at a trail head, the owner's call)
   { id: 'push', prio: TEACH, recur: 'once', learn: 'push', keyed: true, text: 'Beached. Hold {E} to push it off.' },
-  { id: 'unload', prio: TEACH, recur: 'once', text: 'Unload the canoe to carry it: {E} on it, then Set everything out.' },
+  { id: 'unload', prio: TEACH, recur: 'once', text: 'Hold {E} on the canoe to load up and carry it.' },
   // the rod
   { id: 'bait', prio: TEACH, recur: 'once', text: 'Bait: leeches from the bucket, within reach.' },
   { id: 'fish', prio: TEACH, recur: 'once', learn: 'fish', keyed: true, text: '{F} to fish.' },
@@ -466,8 +466,8 @@ export class Hints {
         return !tr;
       }
       case 'unload': {
-        const g = t.pointer && t.pointer.target, sh = g && g.kind === 'canoe' ? [g.e, g.q].find((a) => a && a.verb === 'Shoulder it') : null;
-        if (!(sh && sh.why && /unload/i.test(sh.why))) return false; // (content join: on E at a trail head)
+        const g = t.pointer && t.pointer.target, sh = g && g.kind === 'canoe' ? [g.e, g.q].find((a) => a && (a.verb === 'Shoulder it' || a.verb === 'Load up for the carry')) : null;
+        if (!(sh && (/^Load up/.test(sh.verb || '') || (sh.why && /unload/i.test(sh.why))))) return false; // (content join: on E at a trail head)
         const tr = typeof p.nearestTrail === 'function' ? p.nearestTrail(p.x, p.z, 60) : null;
         return !!tr;
       }

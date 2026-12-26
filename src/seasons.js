@@ -53,6 +53,8 @@ export class SeasonsPanel {
       words.textContent = s.empty ? 'Empty' : this.words(s);
       // a word after the line: the one Continue goes on with, and where a parked one came from
       const from = s.meta && !s.live ? s.meta.from : null, copied = /^copy:(\d)$/.exec(from || '');
+      const fr = s.empty ? [] : s.live ? slots.friends() : (s.meta && s.meta.facts && s.meta.facts.friends) || [];
+      if (!s.empty) { const k = document.createElement('small'); k.className = 'kind'; k.textContent = ` · ${fr.length ? `co-op with ${fr.join(', ')}` : 'solo'}`; words.appendChild(k); }
       const tag = s.empty ? '' : s.live ? (pause ? '' : 'last played') : from === 'import' ? 'imported' : copied ? 'a copy' : '';
       if (tag) { const t = document.createElement('small'); t.textContent = ` · ${tag}`; words.appendChild(t); }
       const acts = document.createElement('div'); acts.className = 'acts';

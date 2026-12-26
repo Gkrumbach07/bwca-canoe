@@ -250,3 +250,7 @@
   .snav { flex-direction: row; flex-wrap: wrap; gap: 14px; }
   .keymap { left: 24px; top: 150px; bottom: 60px; right: 16px; grid-template-columns: 1fr; }
 }
+
+/* which save this is, and that it is kept (title.js saveWords) */
+.menu .save-line { margin: 0 0 14px; max-width: 330px; font-size: 13.5px; line-height: 1.45; color: var(--cream-72); }
+.menu .save-line.bad { color: #ffb38a; }

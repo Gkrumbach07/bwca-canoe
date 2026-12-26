@@ -14,7 +14,10 @@ The owner's decision, 2026-12-26: this game (three.js, in the browser) is the ga
 | | Inventory: your side of the page, the canoe floor, food, fish, clothes, water, upgrades, less clutter |
 | | Loading and unloading for a portage |
 
-Not in this plan: deeper survival. The owner sees it as a separate game mode, later.
+Wildlife, hunting and things to do at camp are in [wild-and-camp.md](wild-and-camp.md) (the owner, later the same day).
+
+**No flicker.** The owner on the Unity game: "the biggest thing with the new one is flickering we want to avoid". Every part
+of the look that is ported is filmed with the camera still and slowly moving, and compared frame to frame, before it goes in.
 
 ## Facts the plan rests on
 
@@ -41,7 +44,8 @@ Not in this plan: deeper survival. The owner sees it as a separate game mode, la
    - Paddles and rods ride tied in the canoe (this replaces the 2026-10-31 rule that only the dilly bobs allow it).
    - The page: body, back and chest open together; the canoe as a 14 x 5 floor; then food, fish, clothes, water,
      upgrades and clutter as in `docs/port/items.md` there. Co-op sharing must work through all of it.
-2. **The small map**, whole BWCA, old look: scale, speeds, clock, portage lengths, task distances, story places.
+2. **The small map**, whole BWCA, old look, with the faster canoe (agreed 2026-12-26): scale, speeds, clock, portage lengths,
+   task distances, story places.
 3. **Lake arrivals and more to do.** The card, then the small trails behind campsites and the finds on each lake from
    the Unity game. This answers "nothing to do at camp" without new survival rules.
 4. **The look, land and water:** ground, rock, forest, understory, shore, water, sky, light.

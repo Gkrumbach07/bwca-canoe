@@ -163,9 +163,11 @@ export class Packs {
   // portaging it. That seems wrong. But the Bungee Dilly Bob allows you to attach the paddle, maybe the fishing rod":
   // without them the paddle and the rod come out like anything else (canShoulder's "Unload it first"), and are carried
   get dilly() { const g = this.player.gear; return !!(g && g.dilly); }
-  lashed(u) { return u.id === 'stringer' || (this.dilly && u.kind === 'long' && (u.def.long === 'paddle' || u.def.long === 'rod')); }
+  // (2026-12-26, the owner: "one of the biggest issues is not knowing how to load and unload thigns for a protage. make it
+  // easier": the paddles and the rods always ride tied in; the dilly bobs make every load and lift quicker instead)
+  lashed(u) { return u.id === 'stringer' || (u.kind === 'long' && (u.def.long === 'paddle' || u.def.long === 'rod')); }
   // the long things lashed in the canoe now (each makes it a little harder to balance overhead: balance.js)
-  lashedCount() { let n = 0; for (const l of this.inv.long) { const d = itemDef(l.id); if (l.where === 'canoe' && d && (d.long === 'paddle' || d.long === 'rod')) n++; } return this.dilly ? n : 0; }
+  lashedCount() { let n = 0; for (const l of this.inv.long) { const d = itemDef(l.id); if (l.where === 'canoe' && d && (d.long === 'paddle' || d.long === 'rod')) n++; } return n; }
   weightOf(u) { return u.kind === 'container' ? this.inv.kgOf(u.obj) : u.def.kg || 0; }
 
   // what you are carrying, kg: the canoe when it is overhead, and what is on your back, chest and in your hands
@@ -240,7 +242,7 @@ export class Packs {
     // the owner, 2026-10-31: under the canoe one hand is on a gunwale, unless the contoured yoke takes it on the shoulders
     // (player.gear.yokeFree): then both hands may carry, at a higher risk of it tipping (balance.js)
     this.inv.handLimit = mode === 'carry' && !(p.gear && p.gear.yokeFree) ? 1 : 2;
-    p.lashedN = mode === 'carry' ? this.lashedCount() : 0;
+    p.lashedN = 0; // (tied in for everyone now, so no top-heavier for it)
     // from the water, a portage that takes more than one carry says so (tuning: the landing's prompt reads "Go ashore ·
     // Portage: …" since fb3 A, so the old "^Portage: " never matched and the word had gone)
     const pr = p.prompt;
@@ -256,7 +258,8 @@ export class Packs {
   // (canShoulder refuses the rest), and when it goes down what rides on you stays on you (it had gone into the hull: the
   // owner, 2026-10-25, "when i drop the canoe and i have stuff on my body, it automatically goes into the canoe which is
   // wrong"). A push under way ends with the mode.
-  onMode(prev, mode) { if (mode !== 'walk') { if (this.push && hold.is('pushOff')) hold.cancel(); this.push = null; } }
+  onMode(prev, mode) { if (mode === 'walk' && prev) this.cameBy = prev; // 'paddle': to carry; 'carry': to load and push off
+    if (mode !== 'walk') { if (this.push && hold.is('pushOff')) hold.cancel(); this.push = null; } }
   // a thing set down by hand within TAG_TRAIL of a portage trail is left at that trail (its key on `at`), so the fetch
   // from the far end finds it; never what is set out at a camp (nothing is set down by itself any more, so nothing else
   // writes the key)
@@ -488,11 +491,13 @@ export class Packs {
     if (onboarding.noCanoe) return null; // r3: a new season's dock is empty until the staff talk lends a canoe (onboarding.js)
     if (this.push) return { e: { verb: 'Push it off', held: true, run: () => {} }, q: null, label: 'the canoe' };
     const can = this.canShoulder();
-    const shoulder = { verb: 'Shoulder it', held: false, why: can.ok ? null : can.why, needs: can.needs, next: can.next, until: () => !p.carry || !p.carry.drop || this.canShoulder().ok, run: () => { if (this.canShoulder().ok) p.pickUpHull(); }, help: () => this.openBookAtCanoe() };
+    const loaded = this.loadedUnits();
+    const shoulder = loaded.length ? { verb: 'Load up for the carry', held: true, run: (o) => this.beginLoadUp(d, o) } : { verb: 'Shoulder it', held: false, why: can.ok ? null : can.why, needs: can.needs, next: can.next, until: () => !p.carry || !p.carry.drop || this.canShoulder().ok, run: () => { if (this.canShoulder().ok) p.pickUpHull(); }, help: () => this.openBookAtCanoe() };
     const L = this.dropLaunch(d), lake = L ? this.world.lakeName(L.lake) || 'the water' : null;
     if (this.atDock(d)) return { e: this.getInVerb(d, L), q: can.ok ? shoulder : null, label: 'the canoe, at the dock' }; // (fb5 join: no greyed "Q Shoulder it · unload it first" at a dock, where nobody shoulders a loaded canoe)
     const frozen = !!(this.day && this.day.season && this.day.season.ice > 0.5);
     if (!L || !L.deep || frozen) return { e: shoulder, q: null, label: 'the canoe', hint: L && frozen ? `${lake} is frozen over` : L ? 'too shallow to launch here' : null };
+    if (this.afloat(d) && this.cameBy === 'carry' && this.atTrailHead(d) && this.lyingBy(d).length) return { e: { verb: 'Load the canoe', held: true, run: (o) => this.beginLoad(d, this.lyingBy(d), o) }, q: this.getInVerb(d, L), label: `the canoe, afloat on ${lake}` };
     if (this.afloat(d)) return { e: this.getInVerb(d, L), q: shoulder, label: `the canoe, afloat on ${lake}` };
     const plan = this.pushPlan(d), head = this.atTrailHead(d);
     const push = plan ? { verb: 'Push it off', held: true, run: (o) => this.beginPush(d, o) }
@@ -500,6 +505,10 @@ export class Packs {
     // content join (the owner's call on the new-player review, 2026-10-25): at a trail head you landed to carry, so E is
     // Shoulder it and the push off is a held Q; everywhere else a held E pushes off and Q shoulders
     const label = this.beachedWords(d);
+    if (head && this.cameBy === 'carry') { // the far end: what lies about goes in, then off
+      const lie = this.lyingBy(d);
+      return lie.length ? { e: { verb: 'Load the canoe', held: true, run: (o) => this.beginLoad(d, lie, o) }, q: push, label } : { e: push, q: shoulder, label };
+    }
     if (head) return { e: shoulder, q: push, label };
     return { e: push, q: shoulder, label };
   }
@@ -524,18 +533,34 @@ export class Packs {
   // E Get in, or greyed with its checklist: no paddle with you (in the canoe or in a hand)
   getInVerb(d, L) {
     const pad = this.paddleCheck();
-    if (!pad.ok) return { verb: 'Get in', why: 'No paddle with you', needs: [{ label: 'A paddle in the canoe or in a hand', done: false }], next: pad.next, run: () => {} };
+    if (!pad.ok) return { verb: 'Get in', help: () => { if (this.onNoPaddle) this.onNoPaddle(); }, why: 'No paddle with you', needs: [{ label: 'A paddle in the canoe or in a hand', done: false }], next: pad.next, run: () => {} };
     return { verb: 'Get in', run: () => this.getIn(d, L) };
   }
   // a paddle with you, or where the nearest one is: { ok, next }
   paddleCheck() {
     const all = this.units({ all: true }), pads = all.filter((u) => u.kind === 'long' && u.def.long === 'paddle');
-    if (!pads.length || pads.some((u) => u.obj.where === 'canoe' || u.obj.where === 'hands')) return { ok: true, next: null };
+    if (pads.some((u) => u.obj.where === 'canoe' || u.obj.where === 'hands')) return { ok: true, next: null };
+    if (!pads.length) { // none of your own: a friend's lying about by here is one to pick up; with none about, you are not stranded
+      const s = this.paddleSpot();
+      return s ? { ok: false, next: `A paddle lies ${metres(s.d)} from here: point at it and E to pick it up` } : { ok: true, next: null };
+    }
     const p = this.player, ground = pads.filter((u) => u.obj.where === 'ground' && u.obj.at).map((u) => ({ u, m: Math.hypot(u.obj.at.x - p.x, u.obj.at.z - p.z) })).sort((a, b) => a.m - b.m)[0];
     if (ground) return { ok: false, next: `${cap(the(ground.u))} lies ${metres(ground.m)} from here: point at it and E to pick it up` };
     if (pads.some((u) => u.obj.where === 'tent')) return { ok: false, next: 'Your paddle is in the tent: take it out from the book (I), The tent' };
     if (pads.some((u) => u.obj.where === 'stash')) return { ok: false, next: 'Your paddle is kept at the outfitters: fetch it there' };
     return { ok: false, next: 'Put a paddle in the canoe from the book (I)' };
+  }
+  // where the nearest paddle lies while none is with you: { x, z, d, name }, or null (my-things.js points the way)
+  paddleSpot() {
+    const p = this.player, pads = this.units({ all: true }).filter((u) => u.kind === 'long' && u.def.long === 'paddle');
+    if (pads.some((u) => u.obj.where === 'canoe' || u.obj.where === 'hands')) return null;
+    const out = pads.filter((u) => u.obj.where === 'ground' && u.obj.at).map((u) => ({ x: u.obj.at.x, z: u.obj.at.z, name: 'Your paddle' }));
+    const tent = pads.some((u) => u.obj.where === 'tent') && this.inv.camp && this.inv.camp.camp;
+    if (tent) out.push({ x: tent.x, z: tent.z, name: 'Your paddle, in the tent' });
+    const share = window.__game && window.__game.coopShare;
+    if (!pads.length && share && share.coop.live) for (const f of share.friends.values()) for (const l of f.mirror.long) if (l.where === 'ground' && l.at && (itemDef(l.id) || {}).long === 'paddle' && Math.hypot(l.at.x - p.x, l.at.z - p.z) < 500) out.push({ x: l.at.x, z: l.at.z, name: 'A paddle' });
+    for (const q of out) q.d = Math.hypot(q.x - p.x, q.z - p.z);
+    return out.sort((a, b) => a.d - b.d)[0] || null;
   }
   // into the canoe where it floats, facing as it lies (player.launch in place: no teleport to a launch point)
   getIn(d, L = null) {
@@ -660,7 +685,7 @@ export class Packs {
     if (p.mode !== 'walk' || !d) return { n: 0, words: 'Not from here: on foot, beside the canoe.' };
     if (inv.hullDist({ x: d.x, z: d.z, heading: d.heading || 0 }, p.x, p.z) > HULL_REACH + 1) return { n: 0, words: 'The canoe is out of reach.' };
     const list = this.loadedUnits();
-    if (!list.length) return { n: 0, words: this.dilly ? 'Nothing but what is lashed in it.' : 'Nothing but the stringer in it.' };
+    if (!list.length) return { n: 0, words: 'Nothing but what is tied in it.' };
     const camp = inv.camp, a = camp && camp.areaAt ? camp.areaAt(d.x, d.z) : null, taken = [];
     const words = `${cap(names(list))} set out beside the canoe.`; // (the content join: named before they go down: a hand's holder set down empties into a pile, and was "the in your hand")
     for (const u of list) {
@@ -679,6 +704,53 @@ export class Packs {
     if (!lo.length) return null;
     const key = (opts && opts.key) || 'KeyE';
     return hold.begin({ ...this.loadAllOpts(d, lo), key, keys: [...new Set([key, 'KeyE', 'Mouse0', ...((opts && opts.keys) || [])])] });
+  }
+  // everything of yours lying within LOAD_REACH of the canoe, what was left for a second trip too; not a woodpile
+  lyingBy(d) {
+    return this.units().filter((u) => u.obj.where === 'ground' && u.obj.at && (!u.def.fixed || u.id === 'pile') && Math.hypot(u.obj.at.x - d.x, u.obj.at.z - d.z) <= LOAD_REACH
+      && !(u.id === 'pile' && u.obj.grid.length > 0 && u.obj.grid.every((e) => !e.box && /^wood:/.test(e.id))));
+  }
+  quick(job) { if (this.dilly) for (const ph of job.phases) ph.seconds *= 0.55; return job; } // the dilly bobs: clip, clip
+  beginLoad(d, list, opts = {}) {
+    if (this.busy || !list.length) return null;
+    const key = opts.key || 'KeyE';
+    return hold.begin({ ...this.quick(this.loadAllOpts(d, list)), key, keys: [key, 'Mouse0'] });
+  }
+  // One held key at a loaded canoe, a thing a phase, the heaviest first: onto your back, your chest, into the free hand;
+  // what is over is set on the landing for a second trip; then the canoe up. Let go and it stops there, nothing undone.
+  loadUpPlan() {
+    const inv = this.inv, h = inv.hands, g = this.player.gear, free = { back: !inv.worn('back'), chest: !inv.worn('chest'), hands: (g && g.yokeFree ? 2 : 1) - (h[0] ? 1 : 0) - (h[1] ? 1 : 0) };
+    return this.loadedUnits().sort((a, b) => this.weightOf(b) - this.weightOf(a)).map((u) => {
+      const wear = (u.kind === 'container' && u.def.wear) || [];
+      let to = null;
+      if (wear.includes('back') && free.back) { to = 'back'; free.back = false; }
+      else if (wear.includes('chest') && free.chest) { to = 'chest'; free.chest = false; }
+      else if (free.hands > 0) { to = 'hands'; free.hands--; }
+      return { u, to };
+    });
+  }
+  beginLoadUp(d, opts = {}) {
+    const p = this.player, inv = this.inv, plan = this.loadUpPlan(), key = opts.key || 'KeyE', left = [], taken = [];
+    if (this.busy || !plan.length) return null;
+    const PUT = { back: 'on your back', chest: 'on your chest', hands: 'in your hand' };
+    const phases = plan.map(({ u, to }) => ({ name: `${cap(short(u))} ${to ? PUT[to] : 'on the landing'}`, doing: to ? `${cap(the(u))}, ${PUT[to]}` : `Setting ${the(u)} on the landing`, seconds: to ? 0.8 : 0.5 }));
+    phases.push({ name: 'The canoe up', doing: 'The canoe up', seconds: 0.8 });
+    return hold.begin(this.quick({
+      id: 'loadup', label: 'Loading up for the carry', phases, at: 0, near: { x: p.x, z: p.z, r: 1.5 }, key, keys: [key, 'Mouse0'],
+      onPhase: (i) => {
+        const q = plan[i]; if (!q || q.u.obj.where !== 'canoe') return;
+        const o = q.u.obj, hand = q.to === 'hands' ? inv.freeHand() : null;
+        if (q.to && !(q.to === 'hands' && hand < 0)) { o.where = q.to; o.at = null; o.hand = hand; inv.emit('load'); return; }
+        const s = this.spotNear(d.x, d.z, d.heading || 0, 1, -1, taken); taken.push(s); left.push(q.u);
+        inv.setDown(q.u.ref, { x: s.x, z: s.z, y: this.groundUnder(s.x, s.z, d.heading || 0, q.u), heading: Math.atan2(-(d.z - s.z), d.x - s.x) }, { left: true, quiet: true, force: true });
+        inv.emit('ground');
+      },
+      onDone: () => {
+        const can = this.canShoulder();
+        if (can.ok) p.pickUpHull(); else if (this.hud) this.hud.note(`${can.why}. ${can.next || ''}`, 4);
+        if (left.length && this.hud) this.hud.note(`${cap(names(left))} ${left.length > 1 ? 'stay' : 'stays'} on the landing: come back for ${left.length > 1 ? 'them' : 'it'}.`, 6);
+      },
+    }));
   }
   // the things set down for the second trip at the trail head away from the canoe, of the trail you (or it) are on
   leftHere(c = this.player.carry, p = this.player, near = false) {
@@ -810,6 +882,7 @@ export class Packs {
     const pad = this.paddleCheck();
     if (!pad.ok) {
       if (this.hud) this.hud.note(`No paddle with you. ${pad.next}.`, 5);
+      if (this.onNoPaddle) this.onNoPaddle();
       return false;
     }
     const left = this.leftHere(p.carry, p, true).filter((u) => !(u.obj.at && u.obj.at.noted) || Math.hypot(u.obj.at.x - p.x, u.obj.at.z - p.z) <= LOAD_REACH); // (fb5 join: near the canoe too: the leech bucket fetched over and set down 4 m off was left without a word; the content join: and again when you come back to it and leave it a second time)

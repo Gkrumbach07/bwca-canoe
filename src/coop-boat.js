@@ -281,11 +281,10 @@ export class CoopBoat {
   }
 
   // --- the dot on a friend's canoe: our own canoe's verbs (packs.js hullAction), each asking for it first --------------------
-  // what rides in it that stops the shoulder (all but the lashed: the stringer; with the dilly bobs, paddles and rods)
+  // what rides in it that stops the shoulder (all but what rides tied in it: the stringer, the paddles and the rods)
   loaded(f) {
-    const pk = this.g.packs, dilly = !!(pk && pk.dilly);
     const roots = f.mirror.containers.filter((c) => c.where === 'canoe' && c.item !== 'stringer');
-    const longs = f.mirror.long.filter((l) => l.where === 'canoe' && !(dilly && /^(paddle|rod)$/.test(String((itemDef(l.id) || {}).long))));
+    const longs = f.mirror.long.filter((l) => l.where === 'canoe' && !(/^(paddle|rod)$/.test(String((itemDef(l.id) || {}).long))));
     return { roots, longs, n: roots.length + longs.length };
   }
   verbs(f, s) {

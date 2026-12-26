@@ -337,10 +337,10 @@ export class ContainerView {
     // starboard bilge (hull.js's own spare lies along the port one), face down, blade forward
     let portRod = 0, starPad = 0;
     for (const l of long) {
-      if (l.where !== 'canoe' || l.inUse) continue;
+      if (l.where !== 'canoe' || (l.inUse && !l.kept)) continue;
       const o = this.objFor(l.uid, l.id); if (!o) continue;
       seen.add(l.uid);
-      if ((overhead && !dilly) || (rodUp && isRod(l.id))) { o.visible = false; continue; }
+      if (rodUp && isRod(l.id)) { o.visible = false; continue; }
       if (o.parent !== hull) hull.add(o);
       o.visible = true;
       const mk = o.userData.mesh;
