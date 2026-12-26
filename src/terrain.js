@@ -32,7 +32,7 @@ export const groundUniforms = {
   uBedMats: { value: BED_MATS.map(v3) },
   uBedTime: { value: 0 },
   uBedSun: { value: new THREE.Vector3(0, 1, 0) },
-  uBedLook: { value: new THREE.Vector3(0.55, 1, 1) },
+  uBedLook: { value: new THREE.Vector3(0.4, 0.4, 1) },
   uGroundTint: { value: new THREE.Vector3(1, 1, 1) },
   // a fresh burn's ground (burns.js, terrain-build.js splatAt: the floor's w on land): the char and the pale ash in it
   uGroundChar: { value: [new THREE.Vector3(0.022, 0.02, 0.018), new THREE.Vector3(0.2, 0.195, 0.185)] },
@@ -211,11 +211,11 @@ float bedStone(vec2 p, float size, uint seed, out float hue, out float shade) {
 vec3 bedCobble(vec2 p, float px) {
   float F = lookFade(0.32, px);
   if (F <= 0.0) return vec3(0.9);
-  float h2, s2, h1, s1;
-  float g = bedStone(p + vec2(0.37, 0.11), 0.11, 41u, h2, s2) * lookFade(0.11, px);
-  vec3 grav = mix(vec3(0.58), stoneTint(h2) * s2 * 0.92, g);
+  // (the poster look: one size of stone in two flat tones with a quiet edge; the gravel between is one tone)
+  float h1, s1;
+  vec3 grav = vec3(0.66);
   float m = bedStone(p, 0.3, 37u, h1, s1);
-  vec3 c = mix(grav, stoneTint(h1) * s1, m);
+  vec3 c = mix(grav, stoneTint(h1) * mix(0.84, 1.08, smoothstep(0.86, 0.94, s1)), m);
   return mix(vec3(0.9), mix(vec3(0.9), c, uBedLook.y), F);
 }
 // The sand's ripples: low crests ten centimetres apart along a wandering direction, a little lighter on one flank

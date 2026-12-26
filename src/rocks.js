@@ -483,37 +483,10 @@ function fallbackRock(rng) {
 // narrow chamfer on a few (the drybrush), its base on y = 0 inside placement.js TALUS_FOOT (an ellipse 1 by 0.85),
 // about 0.8 tall. Coloured from the cliff it fell from: the dark green-grey, its edges lighter.
 const SCREE = [0x9a8f87, 0x90887f, 0xa09389, 0x89837d].map((h) => new THREE.Color(h));
-const SCREE_EDGE = new THREE.Color(0xc9b8a8);
 export function screeBlock(rng) {
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const X = 0.62 + rng() * 0.18, Z = 0.5 + rng() * 0.16, Y = 0.55 + rng() * 0.3, j = () => (rng() - 0.5) * 0.35;
-    let planes = [
-      plane(0, -1, 0, 0),
-      through(1, j() + 0.1, j(), X, 0, 0), through(-1, j() + 0.1, j(), -X, 0, 0),
-      through(j(), j() + 0.1, 1, 0, 0, Z), through(j(), j() + 0.1, -1, 0, 0, -Z),
-      through(j() * 0.6, 1, j() * 0.6, 0, Y, 0),
-    ];
-    for (let c = 1 + Math.floor(rng() * 2); c > 0; c--) planes = cut(planes, new V3((rng() - 0.5) * 2, 0.4 + rng(), (rng() - 0.5) * 2), 0.1 + rng() * 0.18);
-    const B = new RockBuilder();
-    if (!addBlock(B, planes, { bevel: 0.03, seg: 9, edgeW: (n1, n2, pa, pb, r) => (pa.y < 0.02 && pb.y < 0.02 ? 0 : r() < 0.55 ? 0 : 0.5 + r() * 0.5) }, rng)) continue;
-    if (!inFoot(B, 0, { x: 1.0, z: 0.85 })) continue;
-    const base = SCREE[Math.floor(rng() * SCREE.length)].clone().multiplyScalar(0.92 + rng() * 0.14), col = new Float32Array(B.count * 3), c = new THREE.Color();
-    for (let i = 0; i < B.count; i++) {
-      c.copy(base);
-      if (B.role[i] === 2) c.lerp(SCREE_EDGE, smooth(0.25, 1.3, B.sharp[i]) * 0.55);
-      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p.flatMap((p) => [p.x, p.y, p.z]), 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(B.n.flatMap((n) => [n.x, n.y, n.z]), 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.setIndex(B.idx);
-    geo.computeBoundingBox();
-    bakeOcclusion(geo, { ground: 0, reach: 0.6, rays: 12, floor: 0.5 });
-    geo.computeBoundingSphere();
-    return geo;
-  }
-  return fallbackRock(rng);
+  // (a worn stone like the others with sharper edges: 86 triangles)
+  const T = 0.5 + rng() * 0.28, planes = stonePlanes(rng, 0.8, 0.66, T, { lean: [0.02, 0.3], tilt: 0.3, sides: 5 });
+  return wornRock(rng, [{ planes, pw: 12 + rng() * 6, rings: 4, segs: 11 }], { x: 1.0, z: 0.85 }, { reach: 0.6 });
 }
 
 // round A-C: the far twin of the boulders and the scree (vegetation.js LOW, past their LOD distance): one plain

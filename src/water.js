@@ -810,7 +810,7 @@ const frag = /* glsl */ `
     // along its way; it goes with the distance before it would crawl
     float pxS = abs(sx) + abs(sy), rimW = max(0.05, 1.1 * pxS) * (0.5 + 0.9 * lookNoise(pw * 0.8, 227u));
     float rim = clamp((rimW - abs(shore - 0.5 * rimW)) / max(pxS, 1e-3), 0.0, 1.0) * smoothstep(0.3, 0.42, lookNoise(pw * 0.21, 229u)) * (1.0 - smoothstep(0.15, 0.4, pxS)) * smoothstep(0.3, 0.6, slope);
-    float stroke = strokes(pw, ex, ey, 0.34 + 0.2 * gale) * (1.0 - steep) * smoothstep(6.0, 12.0, shore) * (1.0 - uRain);
+    float stroke = strokes(pw, ex, ey, 0.34 + 0.2 * gale) * (1.0 - steep) * smoothstep(9.0, 16.0, shore) * (1.0 - uRain);
     float foam = max(max(max(max(edgeA, lineA), cap), rapids), 0.55 * rim) * live; // p2 B: and a rapids' white water
     // white water lit as the splashes and the rise rings are (wake.js foamLight): the key by its height in the sun's
     // shadow and the sky fill, so it greys at dusk and is dark at night instead of keeping the day's white; round A-E: by
