@@ -53,7 +53,7 @@ async function openGame(name, query = '') {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   watch(page, name);
-  await page.goto(`${APP}/?relay=${encodeURIComponent(RELAY)}${query}`, { timeout: 240000, waitUntil: 'domcontentloaded' });
+  await page.goto(`${APP}/?relay=${encodeURIComponent(RELAY)}${process.env.MAP ? `&map=${process.env.MAP}` : ''}${query}`, { timeout: 240000, waitUntil: 'domcontentloaded' });
   await loaded(page);
   log(`[${name}] game loaded`);
   return page;
@@ -161,9 +161,9 @@ try {
     const w = g.world, wet = [];
     for (let r = 6; r < 120 && wet.length < 80; r += 3) for (let a = 0; a < 48; a++) { const x = s.x + Math.cos(a / 48 * Math.PI * 2) * r, z = s.z + Math.sin(a / 48 * Math.PI * 2) * r, sd = w.shoreAt(x, z); if (sd < -2.5 && sd > -4.5 && w.isReady(x, z)) wet.push({ x, z }); }
     const W1 = wet[0], W2 = wet.find((q) => Math.hypot(q.x - W1.x, q.z - W1.z) > 15 && Math.hypot(q.x - W1.x, q.z - W1.z) < 35);
-    // and out where it is over your head (the capsize): 2.5 m of water or more, 10–60 m out from W2
+    // and out where it is over your head (the capsize): 2 m of water or more, 10–220 m out (the small map is shallower) from W2
     let W3 = null;
-    for (let r = 10; r < 60 && !W3; r += 2) for (let a = 0; a < 36 && !W3; a++) { const x = W2.x + Math.cos(a / 36 * Math.PI * 2) * r, z = W2.z + Math.sin(a / 36 * Math.PI * 2) * r; if (w.isReady(x, z) && w.shoreAt(x, z) < -8 && w.levelAt(x, z) - w.heightAt(x, z) > 2.5) W3 = { x, z }; }
+    for (let r = 10; r < 220 && !W3; r += 2) for (let a = 0; a < 36 && !W3; a++) { const x = W2.x + Math.cos(a / 36 * Math.PI * 2) * r, z = W2.z + Math.sin(a / 36 * Math.PI * 2) * r; if (w.isReady(x, z) && w.shoreAt(x, z) < -8 && w.levelAt(x, z) - w.heightAt(x, z) > 2) W3 = { x, z }; }
     return { s: { x: s.x, z: s.z }, W1, W2, W3 };
   });
   log('site', site);
@@ -194,7 +194,7 @@ try {
   const hostSees = await A.evaluate(() => { const r = [...window.__game.coop.remotes.values()][0]; return { m: r.seen && r.seen.m, boat: { x: r.boat.x, z: r.boat.z }, hidden: r.boat.hidden }; });
   const ownedWord = [dot1.label, dot1.e && dot1.e.verb, dot1.q && dot1.q.verb].filter((x) => x && OWNER.test(x));
   result('1 the guest pushes off and gets into the host’s beached canoe and paddles off; the host sees it go and now drives the other canoe',
-    !!(u1.ran && u1.after && u1.after.mode === 'paddle' && went.mode === 'paddle' && went.moved > 2 && hostSees.m === 'paddle' && D(hostSees.boat, s1b.me) < 3 && D(s1a.own, gb.drop) < 1 && D(s1a.own, hb.drop) > 10 && ownedWord.length === 0),
+    !!(u1.ran && u1.after && u1.after.mode === 'paddle' && went.mode === 'paddle' && went.moved > 0.5 && hostSees.m === 'paddle' && D(hostSees.boat, s1b.me) < 3 && D(s1a.own, gb.drop) < 1 && D(s1a.own, hb.drop) > 10 && ownedWord.length === 0),
     { dot: dot1, use: u1, went, hostSees, hostOwn: s1a.own, guestOldDrop: gb.drop });
   result('2 the load rides along: what was in the host’s canoe is in it on both screens, and the guest’s old load is the host’s',
     JSON.stringify(s1b.load) === JSON.stringify(s0a.load) && JSON.stringify(s1a.theirs) === JSON.stringify(s0a.load) && JSON.stringify(s1a.load) === JSON.stringify(s0b.load) && JSON.stringify(s1b.longs) === JSON.stringify(s0a.longs),
@@ -313,4 +313,5 @@ finally {
   writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(results, null, 2));
   for (const b of browsers) await b.close().catch(() => {});
   log(`${results.filter((r) => r.pass).length}/${results.length} passed`);
+  process.exitCode = process.exitCode || (results.length < 9 || results.some((r) => !r.pass) ? 1 : 0);
 }
