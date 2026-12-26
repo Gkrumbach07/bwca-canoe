@@ -105,7 +105,7 @@ function verbsForAll(d, id = d && d.id) {
   return out;
 }
 
-export const CELL = 50; // px a grid cell (the icons read at 48)
+export const CELL = 44; // px a grid cell (inventory round, 2026-12-26: 50 → 44, so the back and the chest are open side by side)
 
 // The stand-in's items, and the shop's own (sheets, signature items, the map case) when A's items.js has no
 // defineItem: { id, name, short, kind, w, h, kg, stack, price, eat, icon, container, words }. Kinds as A's contract.
@@ -1195,7 +1195,7 @@ function over(st, x, y) {
     }
     if (res !== 'no' || !(z || tab)) tgt = g;
   }
-  if (!tgt && tab) { zone = tab; res = tabCheck(st, tab); }
+  if (!tgt && tab) { zone = tab; res = tabCheck(st, tab); if (res === 'no' && z && tab.classList.contains('cf-thing')) { zone = z; res = zoneCheck(st, z); } } // (a pack over a pack on the canoe's floor: the floor's)
   else if (!tgt && z) { zone = z; res = zoneCheck(st, z); }
   // off the page: from the book or the card, on foot, the thing goes down on the ground at your feet
   if (!tgt && !zone && !st.fromShelf && offPage(x, y)) { off = true; res = st.kind === 'thing' || st.e.box ? zoneCheckDz(st, 'ground') : itemGroundCheck(st); }
@@ -1235,7 +1235,7 @@ function end(st, x, y) {
   drag = null;
   if (res === 'no') { const gz = groundZone({ off, zone }), w = (gz === 'ground' || gz === 'wood') && onFoot() ? wadeBlock() : null; if (w) said(w); } // (in the water: say why)
   else if (zone && zone.dataset.tab != null) dropOnTab(st, zone);
-  else if (zone) dropOnZone(st, zone.dataset.dz);
+  else if (zone) dropOnZone(st, zone.dataset.dz, zone);
   else if (off) dropOnZone(st, 'ground');
   else if (!tgt && res === 'buy') st.grid.opts.screen.buy(st.e.id, null); // a container off a shelf, dropped on your side
   else if (tgt) {
@@ -1296,7 +1296,8 @@ const stillNow = () => { const inv = model(); return typeof inv.still === 'funct
 function thingOfDrag(st) { if (st.kind === 'thing') return st.thing; const inv = model(); return thingOf(typeof inv.cont === 'function' ? inv.cont(st.e.uid) : null); }
 const canFit = (c, itemId) => { const inv = model(); return typeof inv.firstFit === 'function' ? !!inv.firstFit(c.id, itemId) : !!firstFit(c, itemId); };
 // what a drop on zone z would do: 'ok' | 'swap' (what is there goes where this came from) | 'no'
-const zoneCheck = (st, z) => zoneCheckDz(st, z.dataset.dz);
+const inHull = (st) => st.kind === 'thing' && !st.thing.isLong && st.thing.obj.where === 'canoe';
+const zoneCheck = (st, z) => (z.classList.contains('cf') && inHull(st) ? 'ok' : zoneCheckDz(st, z.dataset.dz)); // (moved along the canoe's floor)
 // fb4 join (stream A's leftover): standing in the water with no dry ground within reach, nothing goes down on the ground:
 // the model's why (inventory.wadeNo: "You're standing in the water", the checklist, the next step), else null
 function wadeBlock() {
@@ -1350,9 +1351,11 @@ function itemGroundCheck(st) {
   if (src.c.item === 'pile' && typeof model().dist === 'function' && src.c.at && model().dist(src.c.at) < 1.6) return 'no'; // out of the pile at your feet onto the pile at your feet
   return onFoot() && !wadeBlock() ? 'ok' : 'no';
 }
-function dropOnZone(st, dz) {
-  const thing = st.kind === 'thing' || st.e.box, t = thing ? thingOfDrag(st) : null;
+function dropOnZone(st, dz, el = null) {
+  const thing = st.kind === 'thing' || st.e.box, t = thing ? thingOfDrag(st) : null, floor = el && el.classList.contains('cf') ? el : null;
+  if (floor && inHull(st)) { floorPut(t.obj, floor, st.x, st.y); return; }
   const r = said(thing ? thingTo(t, dz) : itemTo(st, dz));
+  if (floor && t && !t.isLong && r && r.ok) floorPut(t.obj, floor, st.x, st.y); // (where you put it)
   if (thing && t && r && r.ok && isSlot(dz)) openTab(t.id); // a container put on gets its tab
 }
 // a thing to a zone. Onto a slot that is taken, what is there goes where this came from (the canoe, the ground where it
@@ -2041,6 +2044,37 @@ function canoeFor(itemId, not = null) {
   const list = (inv.containers || []).filter((c) => c.id !== not && root(c) === 'canoe' && !(itemDef(c.item) || {}).one && c.item !== 'crate' && (c.item !== 'stringer' || d.kind === 'fish') && acceptsKind(c, d) && canFit(c, itemId));
   return list.sort((a, b) => score(b) - score(a))[0] || null;
 }
+// --- the canoe's floor (inventory round, 2026-12-26; from the Unity game) --------------------------------------------
+// The hull seen from above, 14 × 5 cells: each pack and barrel lies on it at its own size, where you put it (c.floor,
+// saved with it), and the long things along the gunwales. What finds no room on the floor rides on top of the rest: it
+// is a picture of the load, never a new refusal (how many a canoe takes is inventory.js CANOE_ROOM, as before).
+const HULL_COLS = 14, HULL_ROWS = 5;
+const footprint = (c) => { const d = itemDef(c.item) || {}; return [Math.min(HULL_COLS, d.w || 2), Math.min(HULL_ROWS, d.h || 2)]; };
+function floorLayout(tops) {
+  const placed = [], hit = (x, y, w, h) => placed.some((q) => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h);
+  const put = (c, x, y, w, h, top = false) => { placed.push({ c, x, y, w, h, top }); c.floor = [x, y]; };
+  const rest = [];
+  for (const c of tops) { const [w, h] = footprint(c), f = c.floor; if (Array.isArray(f) && f[0] >= 0 && f[1] >= 0 && f[0] + w <= HULL_COLS && f[1] + h <= HULL_ROWS && !hit(f[0], f[1], w, h)) put(c, f[0], f[1], w, h); else rest.push(c); }
+  for (const c of rest) {
+    const [w, h] = footprint(c); let best = null;
+    // amidships first, then toward the ends (a load is trimmed about the middle)
+    for (let x = 0; x + w <= HULL_COLS; x++) for (let y = 0; y + h <= HULL_ROWS; y++) { if (hit(x, y, w, h)) continue; const s = Math.abs(x + w / 2 - HULL_COLS / 2) + 0.2 * Math.abs(y + h / 2 - HULL_ROWS / 2); if (!best || s < best.s) best = { s, x, y }; }
+    if (best) put(c, best.x, best.y, w, h);
+    else { const k = placed.filter((q) => q.top).length; put(c, Math.min(HULL_COLS - w, 1 + k * 3), Math.min(HULL_ROWS - h, 1), w, h, true); }
+  }
+  return placed;
+}
+function floorPut(c, el, x, y) {
+  const b = el.getBoundingClientRect(), [w, h] = footprint(c), at = (v, n, size) => Math.max(0, Math.min(n - size, Math.round(v * n - size / 2)));
+  c.floor = [at((x - b.left) / b.width, HULL_COLS, w), at((y - b.top) / b.height, HULL_ROWS, h)];
+  // it goes where you put it; what lay there moves over
+  const inv = model(), list = (inv.containers || []); const i = list.indexOf(c);
+  for (const q of list) if (q !== c && q.where === 'canoe' && Array.isArray(q.floor)) { const [a, d] = footprint(q); if (c.floor[0] < q.floor[0] + a && q.floor[0] < c.floor[0] + w && c.floor[1] < q.floor[1] + d && q.floor[1] < c.floor[1] + h) q.floor = null; }
+  if (i >= 0 && typeof inv.emit === 'function') inv.emit('floor');
+  refresh();
+}
+const HULL_SVG = '<svg class="cf-hull" viewBox="0 0 164 62" preserveAspectRatio="none" aria-hidden="true"><path d="M1 31C22 5 52 1.5 82 1.5S142 5 163 31C142 57 112 60.5 82 60.5S22 57 1 31Z" class="o"/><path d="M6 31C26 9 54 5 82 5S138 9 158 31C138 53 110 57 82 57S26 53 6 31Z" class="i"/><path d="M34 9V53M82 5V57M130 9V53" class="t"/></svg>';
+
 export class MineSide {
   // owner: the screen this is part of (its render(force), its held state); onUse: the grids' Use (the lures, the sheets);
   // pane: the things around you drawn as the right pane, tabs of their own (the book); else they are tabs after yours
@@ -2096,6 +2130,7 @@ export class MineSide {
     return tabs[0] ? tabs[0].key : null;
   }
   redraw() { this.sig = ''; if (this.owner) this.owner.render(true); else this.render(true); }
+  showMine(id) { if (this.pane) this.openAt(id); else this.setTab(id); }
   setTab(key) { if (this.tab === key) return; this.tab = key; this.redraw(); }
   setRTab(key) { if (this.rtab === key) return; this.rtab = key; this.redraw(); }
   // a container's grid brought up and lit: its own tab (yours, or one around you), else the tab that holds it: the one it
@@ -2105,6 +2140,7 @@ export class MineSide {
     const root = c ? (typeof inv.root === 'function' ? inv.root(c) : c) : null, where = root ? root.where : null;
     const wood = (k) => !!(k && k.item === 'pile' && nameOf(k) === 'Woodpile');
     this.pendLit = ref;
+    if (root && where === 'canoe') this.inHull = root.id; // (its grid open under the hull)
     const keys = [ref, c && c.where === 'in' ? c.in : null, ref === 'canoe' || where === 'canoe' ? 'canoe' : null, ref === 'tent' || where === 'tent' ? 'tent' : null,
       String(ref).startsWith('piece:') || ref === 'pieces' || wood(c) || wood(root) ? 'wood' : null, root && root.item === 'pile' ? 'ground' : null, where === 'stash' ? 'keeping' : null].filter(Boolean);
     this.litTab = null;
@@ -2121,7 +2157,7 @@ export class MineSide {
     // (fb4 B, decision 2: an entry's state, wet or treating or cooking, redraws its mark when it changes)
     const sl = (s) => (s ? `${s.mark || ''}${s.label}` : '');
     const st = typeof inv.status === 'function' ? list.map((c) => `${fixedThing(c) ? '' : sl(statusOf({ container: c.id }))}${(c.grid || []).map((e) => { const s = statusOf(e); return s ? `${e.uid}${sl(s)}` : ''; }).join('')}`).join('') + (inv.long || []).map((l) => sl(statusOf({ long: l.uid }))).join('') : '';
-    return [version, this.tab, this.rtab, list.map((c) => `${c.id}:${c.where}:${c.hand ?? ''}:${c.in || ''}:${(c.grid || []).length}`).join(), (inv.long || []).map((l) => `${l.uid}:${l.where}:${l.hand ?? ''}`).join(), inv.atStash ? 1 : 0,
+    return [version, this.tab, this.rtab, this.inHull || '', list.map((c) => `${c.id}:${c.where}:${c.hand ?? ''}:${c.in || ''}:${(c.grid || []).length}`).join(), (inv.long || []).map((l) => `${l.uid}:${l.where}:${l.hand ?? ''}`).join(), inv.atStash ? 1 : 0,
       p ? p.mode : '', onFoot() ? 1 : 0, typeof inv.nearCanoe === 'function' && inv.nearCanoe() ? 1 : 0, typeof inv.nearTent === 'function' && inv.nearTent() ? 1 : 0, this.pieces.map((q) => q.uid).join(), lo, this.pendLit || '', st, ctx.coopTabs ? ctx.coopTabs.sig() : ''].join('|');
   }
   render(force) {
@@ -2141,10 +2177,10 @@ export class MineSide {
     body.appendChild(slots);
     body.append(this.handSlot(0), this.handSlot(1));
     for (const c of T.list.filter((q) => q.item === 'pockets')) { const w = mk('div', 'mn-pockets'); w.appendChild(mk('div', 'slot-lab', 'Pockets · quick slots')); const g = mk('div'); grid(g, c, { onUse: this.onUse, screen: this.owner }); w.appendChild(g); body.appendChild(w); }
-    const cols = [this.column(left, key, T, false)];
+    const cols = [this.pane ? this.allYours(left, T) : this.column(left, key, T, false)];
     if (this.pane) cols.push(this.column(T.around, rkey, T, true));
     this.el.append(body, ...cols);
-    cols.forEach((col, i) => { const k = i ? rkey : key, pg = col.querySelector('.tabpage'); if (pg && this.shown[i] === k && pages[i]) pg.scrollTop = pages[i]; this.shown[i] = k; });
+    cols.forEach((col, i) => { const k = i ? rkey : this.pane ? 'all' : key, pg = col.querySelector('.tabpage'); if (pg && this.shown[i] === k && pages[i]) pg.scrollTop = pages[i]; this.shown[i] = k; });
     // the grid brought up (openAt) lit for a moment, and scrolled to; the light survives a redraw (its animation picks
     // up where it was)
     if (this.pendLit) { this.lit = { ref: this.pendLit, t0: now(), until: now() + 1600 }; this.pendLit = null; }
@@ -2159,6 +2195,17 @@ export class MineSide {
     }
   }
   // a column of tabs and the page of the one open: yours (left), or what is around you (right, the book)
+  // (inventory round, 2026-12-26: in the book your side has no tabs: the back, the chest and what is in your hands, all
+  // open side by side, what nests in each under it)
+  allYours(tabs, T) {
+    const side = mk('section', 'mn-tabs'), page = mk('div', 'tabpage tp-all'), cols = [mk('div', 'tp-col'), mk('div', 'tp-col')];
+    side.setAttribute('aria-label', 'What you carry');
+    tabs.forEach((t, i) => cols[i && topOf(t.c, T.byId) !== topOf(tabs[0].c, T.byId) ? 1 : 0].appendChild(block(t.c, T.byId, { onUse: this.onUse, screen: this.owner })));
+    for (const c of cols) if (c.childNodes.length) page.appendChild(c);
+    if (!tabs.length) page.appendChild(mk('p', 'pk-empty', 'Nothing on you.'));
+    side.appendChild(page);
+    return side;
+  }
   column(tabs, key, T, right) {
     const side = mk('section', right ? 'mn-here' : 'mn-tabs');
     if (right) side.setAttribute('aria-label', 'Around you: what is within reach');
@@ -2207,8 +2254,8 @@ export class MineSide {
     if (t && t.def) {
       f.append(iconAt(t.obj.item, 2 * CELL, 2 * CELL), mk('span', 'slot-nm', esc(short(t.def))));
       f.classList.add('grab'); f.title = 'Click for its grid · drag it to set it down, load it or swap it';
-      if (this.tab === t.obj.id) f.classList.add('on');
-      f.addEventListener('pointerdown', (ev) => pressThing(t, f, ev, () => this.setTab(t.obj.id)));
+      if (!this.pane && this.tab === t.obj.id) f.classList.add('on');
+      f.addEventListener('pointerdown', (ev) => pressThing(t, f, ev, () => this.showMine(t.obj.id)));
       const menu = () => thingMenu(t.obj, false, sc);
       if (menu().length) f.addEventListener('contextmenu', (ev) => { ev.preventDefault(); openMenu(ev.clientX, ev.clientY, menu()); });
     } else f.appendChild(mk('span', 'slot-none', dz === 'back' ? 'a pack' : 'a pack or a barrel'));
@@ -2236,8 +2283,8 @@ export class MineSide {
     const f = mk('div', 'slot-frame grab');
     f.append(iconAt(t.obj.item, CELL, CELL), mk('span', 'slot-nm', esc(short(t.def))));
     f.title = 'Click for its grid · drag it to set it down or load it';
-    if (this.tab === t.obj.id) f.classList.add('on');
-    f.addEventListener('pointerdown', (ev) => pressThing(t, f, ev, () => this.setTab(t.obj.id)));
+    if (!this.pane && this.tab === t.obj.id) f.classList.add('on');
+    f.addEventListener('pointerdown', (ev) => pressThing(t, f, ev, () => this.showMine(t.obj.id)));
     const menu = () => thingMenu(t.obj, false, sc);
     if (menu().length) f.addEventListener('contextmenu', (ev) => { ev.preventDefault(); openMenu(ev.clientX, ev.clientY, menu()); });
     s.appendChild(f);
@@ -2255,16 +2302,34 @@ export class MineSide {
   // The canoe: what is in it (each container with its grid, the long things in their frames), and beside it on foot its
   // two buttons. A drop on the page (not on a grid) loads a container, or puts an item in the best one in it with room.
   canoePage(page, T) {
-    const A = T.A, inv = model(), sc = this.owner;
-    // the biggest first, so the smaller ones sit beside it; what nests in one right after it
-    const area = (c) => { const k = gridSize(c); return k.cols * k.rows; }, top = (c) => topOf(c, T.byId);
-    const tops = A.canoe.filter((c) => c.where === 'canoe').sort((a, b) => area(b) - area(a));
-    const order = [...tops.flatMap((t) => A.canoe.filter((c) => top(c) === t)), ...A.canoe.filter((c) => !tops.includes(top(c)))];
-    const kids = [...order.map((c) => block(c, T.byId, { onUse: this.onUse, screen: sc })), ...A.longCanoe.map((l) => longBlock(l, { screen: sc }))];
-    const kg = A.canoe.filter((c) => c.where === 'canoe').reduce((k, c) => k + (typeof inv.weight === 'function' && live() ? inv.weight(c.id) : weightOf(c)), 0) + A.longCanoe.reduce((k, l) => k + ((itemDef(l.id) || {}).kg || 0), 0);
+    const A = T.A, inv = model(), sc = this.owner, top = (c) => topOf(c, T.byId);
+    const tops = A.canoe.filter((c) => c.where === 'canoe');
+    const kg = tops.reduce((k, c) => k + (typeof inv.weight === 'function' && live() ? inv.weight(c.id) : weightOf(c)), 0) + A.longCanoe.reduce((k, l) => k + ((itemDef(l.id) || {}).kg || 0), 0);
     const title = `${A.stash ? 'In the canoe at the dock' : 'In the canoe'}${kg > 0.05 ? ` · ${kgText(kg)}` : ''}`;
-    const z = this.zone(page, 'canoe', title, kids, kids.length ? (A.afloat ? '' : 'room to load') : A.afloat ? 'Nothing in the canoe but you.' : 'Nothing in the canoe.'); // (fb5 B: quiet, rule 5)
-    if (!A.afloat && !A.stash) z.insertBefore(this.canoeActs(A.canoe, A.longCanoe), z.querySelector('.pk-flow')); // (fb5 join: at the top, where Shoulder it's word sends you, not under a loaded canoe's grids out of sight)
+    // the floor: each thing where it lies; a click opens its grid under the hull
+    const wrap = mk('div', 'cf-wrap', HULL_SVG), cf = mk('div', 'cf'); cf.dataset.dz = 'canoe'; cf.setAttribute('aria-label', 'The canoe’s floor');
+    let open = tops.find((c) => c.id === this.inHull) || null;
+    if (!open) open = [...tops].sort((a, b) => (b.grid || []).length - (a.grid || []).length)[0] || null;
+    const pc = (v, n) => `${((v / n) * 100).toFixed(3)}%`;
+    for (const q of floorLayout(tops)) {
+      const c = q.c, d = itemDef(c.item), b = mk('div', `cf-thing${q.top ? ' top' : ''}${c === open ? ' on' : ''}`);
+      b.dataset.tab = c.id; b.style.left = pc(q.x, HULL_COLS); b.style.top = pc(q.y, HULL_ROWS); b.style.width = pc(q.w, HULL_COLS); b.style.height = pc(q.h, HULL_ROWS);
+      b.append(iconAt(c.item, q.w * CELL - 8, q.h * CELL - 8), mk('span', 'cf-nm', esc(short(d))));
+      b.setAttribute('role', 'button'); b.setAttribute('aria-label', nameOf(c));
+      b.addEventListener('pointerdown', (ev) => pressThing(thingOf(c), b, ev, () => { this.inHull = c.id; this.redraw(); }));
+      const menu = () => thingMenu(c, false, sc);
+      if (menu().length) b.addEventListener('contextmenu', (ev) => { ev.preventDefault(); openMenu(ev.clientX, ev.clientY, menu()); });
+      cf.appendChild(b);
+    }
+    if (!tops.length) cf.appendChild(mk('span', 'cf-none', A.afloat ? 'Nothing in the canoe but you.' : 'Nothing in the canoe.'));
+    wrap.appendChild(cf);
+    const z = this.zone(page, 'canoe', title, [], '');
+    const flow = z.querySelector('.pk-flow');
+    if (!A.afloat && !A.stash) z.insertBefore(this.canoeActs(A.canoe, A.longCanoe), flow); // (fb5 join: at the top, where Shoulder it's word sends you)
+    z.insertBefore(wrap, flow);
+    // along the gunwales
+    if (A.longCanoe.length) { const g = mk('div', 'cf-longs'); for (const l of A.longCanoe) g.appendChild(longBlock(l, { screen: sc })); z.insertBefore(g, flow); }
+    if (open) for (const c of [open, ...A.canoe.filter((k) => k !== open && top(k) === open)]) flow.appendChild(block(c, T.byId, { onUse: this.onUse, screen: sc }));
   }
   // The tent (inventory.js: the tent as a container): what is in it, each container with its grid, the loose things on its
   // floor, the long things; a drop on the page puts a pack in, or an item in the best one in it (else on the floor)

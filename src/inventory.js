@@ -154,7 +154,7 @@ export class Inventory {
     for (const d of Object.values(s.defs || {})) if (d && d.id && !itemDef(d.id)) defineItem(d);
     this.season = s.season || (this.profile && this.profile.seasonId) || null;
     this.n = Math.max(1, s.n | 0);
-    this.containers = (Array.isArray(s.containers) ? s.containers : []).filter((c) => c && itemDef(c.item)).map((c) => ({ id: c.id, item: c.item, name: c.name || itemDef(c.item).name, grid: Array.isArray(c.grid) ? c.grid.filter((e) => e && e.uid && (e.box || itemDef(e.id))).map((e) => ({ ...e, qty: Math.max(1, e.qty | 0) })) : [], where: c.where || 'stash', at: c.at || null, in: c.in || null, hand: c.hand ?? null }));
+    this.containers = (Array.isArray(s.containers) ? s.containers : []).filter((c) => c && itemDef(c.item)).map((c) => ({ id: c.id, item: c.item, name: c.name || itemDef(c.item).name, ...(Array.isArray(c.floor) ? { floor: c.floor } : {}), grid: Array.isArray(c.grid) ? c.grid.filter((e) => e && e.uid && (e.box || itemDef(e.id))).map((e) => ({ ...e, qty: Math.max(1, e.qty | 0) })) : [], where: c.where || 'stash', at: c.at || null, in: c.in || null, hand: c.hand ?? null }));
     this.long = (Array.isArray(s.long) ? s.long : []).filter((l) => l && itemDef(l.id)).map((l) => ({ uid: l.uid, id: l.id, where: l.where || 'stash', at: l.at || null, inUse: !!l.inUse, hand: l.hand ?? null }));
     // a box entry whose container is gone, or a nested container no grid holds, is put right
     for (const c of this.containers) c.grid = c.grid.filter((e) => !e.box || this.cont(e.uid));
