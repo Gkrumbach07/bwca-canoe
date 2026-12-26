@@ -122,17 +122,18 @@ export function loonModels() {
 // ears, the wet back a long low hump behind it, and the flat tail (a part of its own, for the slap) trailing at the
 // surface. At eight tenths of that game's size, which is given a little more than life.
 
+export const BEAVER_TAIL = [-0.28, -0.03, 0]; // the tail's joint, at the end of the back
+
 export function beaverModels() {
   const s = new Shape(), fur = col(0x5a3b26), wet = col(0x452c1c), pale = col(0x7a563a), nose = col(0x241d1a), k = 0.8, S = (x, y, rx, ry, ...q) => sec(x * k, y * k, rx * k, ry * k, ...q);
   mass(s, [S(-0.4, -0.05, 0.02, 0.02, wet), S(-0.36, -0.05, 0.075, 0.06, wet), S(-0.18, -0.035, 0.168, 0.128, fur, wet, wet), S(0, -0.036, 0.174, 0.13, fur, wet, wet), S(0.14, -0.034, 0.145, 0.11, fur, wet, wet), S(0.25, -0.012, 0.098, 0.084, fur, wet, wet), S(0.32, 0.01, 0.06, 0.05, fur, wet, wet)], 14);
   mass(s, [S(0.2, -0.01, 0.05, 0.05, fur, wet, pale), S(0.27, 0.002, 0.09, 0.08, fur, wet, pale), S(0.37, 0.024, 0.105, 0.086, fur, fur, pale), S(0.45, 0.024, 0.095, 0.075, fur, pale, pale), S(0.52, 0.018, 0.074, 0.057, fur, pale, pale), S(0.56, 0.012, 0.045, 0.036, pale), S(0.572, 0.01, 0.01, 0.01, pale)], 14);
   s.bead(V3(0.574 * k, 0.028 * k, 0), 0.026 * k, nose, 0.7, 0.75, 1.15);
   for (const sg of [1, -1]) {
-    mass(s, [sec(0.262, 0.07, 0.012, 0.006, wet, wet, wet, 0.055 * sg), sec(0.262, 0.086, 0.017, 0.007, wet, wet, wet, 0.063 * sg), sec(0.261, 0.1, 0.012, 0.005, wet, wet, wet, 0.069 * sg), sec(0.26, 0.105, 0.003, 0.002, wet, wet, wet, 0.071 * sg)], 8, { side: X }); // small round ears
+    mass(s, [sec(0.262, 0.066, 0.014, 0.007, wet, wet, wet, 0.055 * sg), sec(0.262, 0.079, 0.017, 0.007, wet, wet, wet, 0.062 * sg), sec(0.261, 0.088, 0.012, 0.005, wet, wet, wet, 0.067 * sg), sec(0.26, 0.091, 0.003, 0.002, wet, wet, wet, 0.069 * sg)], 8, { side: X }); // small round ears
     s.bead(V3(0.375, 0.05, 0.0655 * sg), 0.0095, col(0x0c0a09), 1, 1, 0.7);
   }
-  // its joint is a hand under the surface (fauna.js), the tail itself lies along it
-  const t = new Shape(), scale = col(0x2a2522), T = (x, rx, ry) => sec(x, 0.078, rx, ry, scale);
+  const t = new Shape(), scale = col(0x2a2522), T = (x, rx, ry) => sec(x - 0.05, 0.008, rx, ry, scale);
   mass(t, [T(0.05, 0.02, 0.014), T(0.01, 0.036, 0.016), T(-0.06, 0.066, 0.014), T(-0.13, 0.08, 0.012), T(-0.21, 0.076, 0.011), T(-0.27, 0.05, 0.009), T(-0.295, 0.012, 0.006)], 10);
   return { body: done(s, { reach: 0.08 }), tail: done(t, { reach: 0.05 }) };
 }
@@ -199,7 +200,8 @@ function sheet(s, c, rim, thick, colour) {
 }
 
 export function mooseModels() {
-  const top = col(0x94755f), side = col(0x694f3e), belly = col(0x413228), sock = col(0xab9c88), hoof = col(0x241f1c), muzzle = col(0x7f6a5a), earIn = col(0xa08a78), eye = col(0x16120f), nostril = col(0x3a2c25), antler = col(0xdccb9f), beam = col(0xc2ae82);
+  // (the coat darker than that game's own numbers: under this light those came out fox red, there nearly black)
+  const top = col(0x735c4b), side = col(0x4a382c), belly = col(0x2c221b), sock = col(0xab9c88), hoof = col(0x241f1c), muzzle = col(0x75675b), earIn = col(0xa08a78), eye = col(0x16120f), nostril = col(0x3a2c25), antler = col(0xdccb9f), beam = col(0xc2ae82);
   const T = [top, side, belly], b = new Shape();
   mass(b, [sec(-1.17, 1.58, 0.03, 0.05, ...T), sec(-1.13, 1.55, 0.15, 0.2, ...T), sec(-1, 1.5, 0.27, 0.33, ...T), sec(-0.74, 1.47, 0.33, 0.39, ...T), sec(-0.36, 1.45, 0.365, 0.41, ...T), sec(0.02, 1.45, 0.385, 0.435, ...T), sec(0.36, 1.48, 0.385, 0.475, ...T),
     sec(0.62, 1.53, 0.35, 0.52, ...T), sec(0.84, 1.56, 0.29, 0.5, ...T), sec(1.02, 1.55, 0.2, 0.37, ...T), sec(1.15, 1.55, 0.1, 0.21, ...T), sec(1.2, 1.55, 0.02, 0.05, ...T)], 18);
@@ -207,14 +209,15 @@ export function mooseModels() {
   const head = (bull) => {
     const h = new Shape(), from = MOOSE.neck, F = [top, side, side], at = (x, y, z) => V3(x - from[0], y - from[1], z);
     mass(h, [sec(0.74, 1.56, 0.21, 0.32, ...T), sec(0.98, 1.61, 0.205, 0.35, ...T), sec(1.22, 1.69, 0.175, 0.305, ...T), sec(1.44, 1.77, 0.145, 0.24, ...T), sec(1.64, 1.83, 0.118, 0.175, ...T)], 16, { from });
-    mass(h, [sec(1.5, 1.86, 0.06, 0.07, ...F), sec(1.58, 1.875, 0.108, 0.125, ...F), sec(1.74, 1.86, 0.118, 0.145, ...F), sec(1.95, 1.805, 0.102, 0.145, ...F), sec(2.14, 1.735, 0.092, 0.128, ...F),
-      sec(2.29, 1.665, 0.1, 0.135, muzzle), sec(2.41, 1.6, 0.108, 0.145, muzzle), sec(2.51, 1.54, 0.098, 0.13, muzzle), sec(2.58, 1.495, 0.064, 0.09, muzzle), sec(2.61, 1.48, 0.012, 0.018, muzzle)], 16, { from });
+    // (the face a seventh shorter than that game's, whose moose is seen from further off, and the nose a little deeper)
+    mass(h, [sec(1.5, 1.86, 0.06, 0.07, ...F), sec(1.58, 1.875, 0.112, 0.13, ...F), sec(1.72, 1.86, 0.12, 0.15, ...F), sec(1.9, 1.808, 0.1, 0.142, ...F), sec(2.06, 1.745, 0.086, 0.12, ...F),
+      sec(2.18, 1.685, 0.096, 0.136, muzzle), sec(2.29, 1.62, 0.112, 0.16, muzzle), sec(2.38, 1.56, 0.104, 0.146, muzzle), sec(2.45, 1.51, 0.068, 0.1, muzzle), sec(2.475, 1.49, 0.012, 0.018, muzzle)], 16, { from });
     const bell = bull ? 1.4 : 1.52;
     mass(h, [sec(1.7, 1.76, 0.045, 0.085, side), sec(1.73, 1.67, 0.04, 0.07, side), sec(1.76, bell + 0.07, 0.03, 0.052, side), sec(1.765, bell + 0.015, 0.018, 0.03, side), sec(1.765, bell, 0.004, 0.006, side)], 8, { from, side: Z });
     for (const sg of [1, -1]) {
       const E = (x, y, z, rx, ry, c = earIn) => sec(x, y, rx, ry, side, side, c, z * sg);
       mass(h, [E(1.62, 1.95, 0.085, 0.03, 0.024, side), E(1.615, 2, 0.12, 0.066, 0.03), E(1.608, 2.055, 0.158, 0.078, 0.026), E(1.6, 2.115, 0.198, 0.058, 0.018), E(1.595, 2.165, 0.232, 0.006, 0.005, side)], 10, { from, side: X, flip: sg < 0 });
-      h.bead(at(1.8, 1.905, 0.11 * sg), 0.021, eye, 1.1, 0.85, 0.6).bead(at(2.505, 1.605, 0.084 * sg), 0.024, nostril, 1.2, 0.8, 0.7);
+      h.bead(at(1.78, 1.905, 0.112 * sg), 0.024, eye, 1.1, 0.85, 0.6).bead(at(2.385, 1.62, 0.092 * sg), 0.024, nostril, 1.2, 0.8, 0.7);
       if (bull) {
         h.tube([[at(1.72, 1.96, 0.06 * sg), 0.042, 0.042], [at(1.72, 2.02, 0.42 * sg), 0.036, 0.036]], Y, 8, () => [beam], { capStart: true, capEnd: true });
         sheet(h, at(1.68, 2.2, 0.68 * sg), [[0.38, 1.98, 1.8], [0.52, 2, 2.02], [0.6, 2.08, 1.88], [0.84, 2.16, 2.04], [0.82, 2.22, 1.86], [1.06, 2.36, 1.92], [0.96, 2.36, 1.72], [1.1, 2.56, 1.66], [0.92, 2.44, 1.56], [0.92, 2.64, 1.42], [0.74, 2.4, 1.42], [0.62, 2.5, 1.3], [0.5, 2.22, 1.44], [0.4, 2.04, 1.6]].map(([z, y, x]) => at(x, y, z * sg)), 0.02, antler);
