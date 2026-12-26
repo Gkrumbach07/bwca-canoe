@@ -104,14 +104,23 @@ try {
   if (ONLY.includes('wind')) { await go('rock', { wind: 9, back: 14 }); await shot('wind-rock'); }
   if (ONLY.includes('flick')) for (const [n, wind] of [['calm', 1.2], ['breeze', 4], ['windy', 9]]) { await go('open', { wind }); report[`still ${n}`] = await P.evaluate(() => __w.flicker(24, 0)); report[`creep ${n}`] = await P.evaluate(() => __w.flicker(24, 0.02)); }
   if (ONLY.includes('flick')) { await go('rock', { back: 14 }); report['still rock'] = await P.evaluate(() => __w.flicker(24, 0)); report['creep rock'] = await P.evaluate(() => __w.flicker(24, 0.02)); }
-  // the mirror's size, turn about in one page: another job on the machine slows both alike
-  if (ONLY.includes('mirror')) { await go(...V.open); for (let k = 0; k < 3; k++) for (const v of [0.25, 0.4]) report[`mirror ${v} ${k}`] = await P.evaluate((v) => { __game.settings.setAdvanced?.('reflectionScale', v); return __w.time(40); }, v); }
   if (ONLY.includes('time')) for (const n of ['open', 'rock', 'shoal']) { await go(...V[n]); report[`time ${n}`] = await P.evaluate(() => __w.time(80)); }
-  if (ONLY.includes('stand')) { // every rock near the shore: the solid the walker meets against the mesh as drawn
+  // the rocks by the best shores: the solid the walker meets against the rock as drawn, every part of it convex, and he
+  // set down on one stands on it
+  if (ONLY.includes('stand')) {
     await go('rock'); report.stand = await P.evaluate(async () => {
-      const g = __game, W = g.world, T = W.tiles, out = { rocks: 0, over: 0, worst: 0 }; if (!T.treesNear) return out;
-      const ray = new g.THREE.Raycaster(), dn = new g.THREE.Vector3(0, -1, 0);
-      const s = __w.spots.slice(0, 12); for (const q of s) for (let a = 1; a < 8; a++) { const x = q.x - q.dx * (12 + a * 3), z = q.z - q.dz * (12 + a * 3); if (W.shoreAt(x, z) < 1) continue; out.rocks++; const y = T.groundAt(x, z); ray.set(new g.THREE.Vector3(x, y + 3, z), dn); const hit = ray.intersectObjects([...T.tiles.values()].filter((e) => e.group).flatMap((e) => e.group.children.filter((m) => m.material === T.terrainMaterial)), false)[0]; if (hit) { const d = Math.abs(hit.point.y - y); out.worst = Math.max(out.worst, +d.toFixed(3)); if (d > 0.1) out.over++; } }
+      const g = __game, THREE = g.THREE || await import('/node_modules/.vite/deps/three.js'), T = g.world.tiles, { partsOf } = await import('/src/collide.js');
+      const out = { rocks: 0, points: 0, off: 0, worst: 0, bulge: 0 }, seen = new Set(), ray = new THREE.Raycaster(), meshes = [];
+      g.scene.traverse((m) => { if (m.isMesh && m.visible && m.material && m.material.userData.u && m.material.userData.u.uRockFill) meshes.push(m); });
+      for (const q of [__w.spots[0]]) for (const t of T.treesNear(q.x - q.dx * 14, q.z - q.dz * 14, 25)) {
+        if (!t.shape || t.log || t.stump || seen.has(t.shape)) continue; seen.add(t.shape); out.rocks++;
+        for (let k = 0; k < 6; k++) { const a = k * 1.05, x = t.x + Math.cos(a) * 0.3 * k * 0.5, z = t.z + Math.sin(a) * 0.3 * k * 0.5, h = t.shape.heightAt(x, z); if (h === -Infinity) continue;
+          ray.set(new THREE.Vector3(x, h + 0.6, z), new THREE.Vector3(0, -1, 0)); const hits = ray.intersectObjects(meshes, false); if (!hits.length) continue; out.points++; const d = Math.min(...hits.map((q) => Math.abs(q.point.y - h))); if (d > 0.05) out.off++; else out.worst = Math.max(out.worst, +d.toFixed(4)); }
+      }
+      out.meshes = meshes.length;
+      const { rockGeometry } = await import('/src/rocks.js');
+      for (const f of ['slab', 'block', 'boulder']) for (let s = 1; s < 25; s++) { const geo = rockGeometry(f, s), P = geo.getAttribute('position'), v = (i) => new THREE.Vector3().fromBufferAttribute(P, i);
+        for (const part of partsOf(geo)) for (let i = 0; i < part.tris.length; i += 3) { const a = v(part.tris[i]), n = v(part.tris[i + 1]).sub(a).cross(v(part.tris[i + 2]).sub(a)); if (n.length() < 1e-7) continue; n.normalize(); for (const j of part.verts) out.bulge = Math.max(out.bulge, +n.dot(v(j).sub(a)).toFixed(4)); } }
       return out; });
   }
 } catch (e) { log('FAILED', e.stack || e); code = 1; await P.screenshot({ path: path.join(OUT, 'failed.jpg'), type: 'jpeg' }).catch(() => {}); }

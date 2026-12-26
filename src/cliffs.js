@@ -4,6 +4,7 @@ import { makeLookMaterial } from './shading.js';
 import { bakeOcclusion } from './occlusion.js';
 import { applyWet } from './weather.js';
 import { applySnow } from './snow.js';
+import { glslRock, rockUniforms } from './rock-paint.js';
 import { CLIFF_MODULE } from './site.js';
 
 // The cliff faces of the bluffs (docs/roadmap.md, the bluff pass). The terrain can only draw a cliff as a steep
@@ -32,10 +33,10 @@ const LEDGE = CLIFF_MODULE.ledge * H0;
 // than one long shelf
 const BENCH = [CLIFF_MODULE.benchX[0] * W0 - 0.6, CLIFF_MODULE.benchX[1] * W0 + 0.6];
 const onBench = (a, b) => b > BENCH[0] && a < BENCH[1];
-// the cliff's colours: dark green-greys for the blocks, the pale grey the drybrush lifts the edges to, a pale
+// the cliff's colours: the warm granite of the loose rocks a step darker for the blocks, the cream the drybrush lifts the edges to, a pale
 // grey-green lichen and a near-black one (rock tripe) on the faces
-const ROCK = [0x7f857a, 0x787e72, 0x85887e, 0x737a70, 0x7c8076].map((h) => new THREE.Color(h));
-const EDGE = new THREE.Color(0xb4b7a8), LICHEN = new THREE.Color(0x98a387), TRIPE = new THREE.Color(0x484b44);
+const ROCK = [0xb5a296, 0xab9b92, 0xbda894, 0xa3978f, 0xb09c8c].map((h) => new THREE.Color(h));
+const EDGE = new THREE.Color(0xdcc8b4), LICHEN = new THREE.Color(0xa8a288), TRIPE = new THREE.Color(0x6a635e);
 
 // [a, b] cut into n pieces of uneven width: most middling, a few slivers and a few broad columns (from about a
 // third of the mean to twice it), so the joints never fall at a beat
@@ -235,7 +236,7 @@ export function makeCliffMaterial() {
   const m = makeLookMaterial({}, {
     wrap: 0, name: 'look-cliff',
     compile: (shader) => {
-      Object.assign(shader.uniforms, u);
+      Object.assign(shader.uniforms, u, rockUniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vCliffW;\nvarying vec3 vCliffN;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -247,23 +248,24 @@ export function makeCliffMaterial() {
     vCliffW = ( modelMatrix * cw ).xyz; vCliffN = normalize( mat3( modelMatrix ) * cn ); }`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vCliffW;\nvarying vec3 vCliffN;')
+        .replace('#include <color_pars_fragment>', '#include <color_pars_fragment>\n' + glslRock)
         .replace('void RE_IndirectDiffuse_Look(', 'uniform vec2 uRockFill;\nvoid RE_IndirectDiffuse_Look(')
         .replace('reflectedLight.indirectDiffuse += irradiance * lookSky',
           'vec3 rockIrr = mix( vec3( dot( irradiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), irradiance, uRockFill.x ) * uRockFill.y;\n  reflectedLight.indirectDiffuse += rockIrr * lookSky')
         .replace('#include <color_fragment>', `#include <color_fragment>
   {
+    // the joints' faces keep their dark runs of water and a little rust; the plates, the cracks and the lichen are the
+    // rock paint's, as on every other rock (rock-paint.js)
     vec3 cn = normalize( vCliffN );
     float steepF = 1.0 - smoothstep( 0.45, 0.75, abs( cn.y ) );
     vec2 across = normalize( vec2( -cn.z, cn.x ) + vec2( 1e-4, 0.0 ) );
     float px = length( fwidth( vCliffW ) );
-    // on a steep face: along it and up it; on a top: the ground plan
-    vec2 q = mix( vCliffW.xz, vec2( dot( vCliffW.xz, across ), vCliffW.y ), step( 0.5, steepF ) );
+    vec2 q = vec2( dot( vCliffW.xz, across ), vCliffW.y );
     float streak = lookFbm( vec2( q.x / 0.8, q.y / 7.0 ), 51u, 3 );
-    diffuseColor.rgb *= 1.0 - 0.3 * smoothstep( 0.46, 0.26, streak ) * steepF * lookFade( 0.8, px );
-    float lich = smoothstep( 0.58, 0.7, lookFbm( q / 1.5 + vec2( 4.1, -2.3 ), 52u, 2 ) ) * mix( 0.45, 1.0, smoothstep( 0.3, 0.8, cn.y ) ) * lookFade( 1.5, px );
-    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.36, 1.42, 1.16 ), 0.7 * lich );
+    diffuseColor.rgb *= 1.0 - 0.24 * smoothstep( 0.42, 0.34, streak ) * steepF * lookFade( 0.8, px );
     float rust = smoothstep( 0.78, 0.86, lookFbm( vec2( q.x / 3.0, q.y / 9.0 ) + vec2( 2.9, -7.7 ), 54u, 2 ) ) * steepF;
-    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.5, 0.95, 0.62 ), 0.55 * rust );
+    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.2, 0.92, 0.7 ), 0.5 * rust );
+    diffuseColor.rgb = rockPaint( diffuseColor.rgb, vCliffW, cn, px, 1.0 );
   }`);
       applyWet(shader, { porosity: '0.5', gloss: '0.7' }); // rain: the face darkens a little and shines
       applySnow(shader, { foot: true }); // snow on the ledges and the top, the face shedding it (snow.js)

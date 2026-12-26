@@ -5,6 +5,7 @@ import { makeLookMaterial, FOLIAGE_WRAP } from './shading.js';
 import { bakeOcclusion } from './occlusion.js';
 import { applyWet } from './weather.js';
 import { applySnow } from './snow.js';
+import { applyRockPaint } from './rock-paint.js';
 
 // The solid register: smooth, rounded volumes under the look's smooth Lambert (shading.js), with occlusion
 // baked into the vertex colour (occlusion.js), the way Firewatch paints rock, bark and canopy: the colour
@@ -18,7 +19,7 @@ export function makeToonMaterial(opts = {}) { return makeLookMaterial(opts, { wr
 // turned for it: the hemisphere's blue sky over its dark ground drew every face turned from the sun a cold
 // navy on the pink-grey granite. The fill keeps its coolness but loses most of its saturation and is raised by
 // a third, so the shade side reads a cool grey with the form still in it (a uniform: tune it live).
-export const ROCK_FILL = { saturation: 0.4, lift: 1.3 };
+export const ROCK_FILL = { saturation: 0.8, lift: 1.3 };
 export function makeRockMaterial() {
   const u = { uRockFill: { value: new THREE.Vector2(ROCK_FILL.saturation, ROCK_FILL.lift) } };
   const m = makeLookMaterial({}, {
@@ -29,6 +30,7 @@ export function makeRockMaterial() {
         .replace('void RE_IndirectDiffuse_Look(', 'uniform vec2 uRockFill;\nvoid RE_IndirectDiffuse_Look(')
         .replace('reflectedLight.indirectDiffuse += irradiance * lookSky',
           'vec3 rockIrr = mix( vec3( dot( irradiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), irradiance, uRockFill.x ) * uRockFill.y;\n  reflectedLight.indirectDiffuse += rockIrr * lookSky');
+      applyRockPaint(shader); // the plates, the cracks, the lichen and the water's marks (rock-paint.js)
       applyWet(shader, { porosity: '0.5', gloss: '0.7' }); // rain: granite darkens a little and shines
       applySnow(shader, { foot: true }); // snow on the tops, the foot buried in the pack (snow.js)
     },
@@ -90,21 +92,11 @@ export function creasedToon(geo, angle = Math.PI / 3) {
 
 // ---------- the Shield rock: Campo Santo's shape sheet ----------------------------------------------------
 //
-// Every rock is one or more convex blocks cut from planes, the way granite breaks along its joints: a block
-// is the intersection of half-spaces, its faces are big flat planes with one normal each (so nothing of the
-// tessellation shows in the light), and its edges and corners are chamfered by bevels of uneven width (none on
-// some edges, narrow on the sharp ridges, wide on the exposed ones) whose vertices carry the normals of the
-// faces on either side, so an edge reads as a crisp or a weathered line that catches the sun. No box: no two
-// faces parallel, the sides leaning in, the big faces made of two or three planes at shallow ridges so they
-// are slightly convex. The families (docs/look.md, pass 3):
-//   slanted   a shard, broader at its foot than its crest; placement tilts a group of them to one angle
-//   flats     two to four slabs of irregular outline stacked, each smaller, stepped off unevenly and turned
-//   erratic   a softened block: a round mass with two or three broad flat facets, a frost crack and divots
-// Small rocks and pebbles are the slanted and flat kinds at a small scale. Every family stands on its base, the
-// plane y = 0, inside FOOT, and placement seats it so that whole base is under the terrain mesh. Colour: a
-// nearly flat pink-grey, lighter along the edges (the drybrush, by how sharp the edge is), soft pale lichen
-// blotches on the faces that look up, then the occlusion baked in against a ground plane where the rock meets
-// the ground (the faces running into it darken there).
+// Every rock is one or more convex stones. The near ones are worn (worn(): a few planes met on rounded edges); the cliffs,
+// the scree and the far twins are blocks cut from planes with chamfered edges (addBlock). The families (docs/look.md, pass 3)
+// slanted, flats and erratic keep their names in placement. Every family stands on its base, the plane y = 0, inside FOOT, and
+// placement seats it so that whole base is under the terrain mesh. Colour: one warm granite ink a stone and the occlusion baked
+// in against a ground plane where it meets the ground; its cracks, plates and lichen are the shader's (rock-paint.js).
 
 const V3 = THREE.Vector3;
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -322,27 +314,17 @@ function cut(planes, n, depth) {
 
 // The granite's colours (linear, via THREE.Color): a pink-grey and a cooler grey for the faces, the pale warm
 // grey the drybrush lifts the edges to, a pale sage lichen and a dark one.
-const GRANITE = [0x9c958e, 0x97948f, 0x9f978d, 0x93918d].map((h) => new THREE.Color(h));
-const EDGE = new THREE.Color(0xd8d0c4), LICHEN = new THREE.Color(0x96a476), DARK_LICHEN = new THREE.Color(0x58554e);
+const GRANITE = [0xc4ab9b, 0xbda89b, 0xc8b09c, 0xb8a79c].map((h) => new THREE.Color(h));
 
-// Paint and bake: the colour per vertex (tone, lichen, drybrush), then the occlusion against a ground plane.
+// Paint and bake: the colour per vertex, then the occlusion against a ground plane.
 // `bakeTilt`: turn the rock this far about z for the bake (a slanted rock stands tilted, its tail in the ground).
-function finish(B, rng, { ground = 0, reach = 0.9, bakeTilt = 0, lichen = 1 } = {}) {
+function finish(B, rng, { ground = 0, reach = 0.9, bakeTilt = 0 } = {}) {
   const base = GRANITE[Math.floor(rng() * GRANITE.length)].clone().multiplyScalar(0.94 + rng() * 0.1);
   const s = Math.floor(rng() * 100000), col = new Float32Array(B.count * 3), c = new THREE.Color();
-  const lich = lichen * (0.5 + rng() * 0.7); // some rocks carry more of it than others
+  // one ink for the whole stone: the light's bands give it its planes, rock-paint.js its cracks and its lichen (a colour
+  // a vertex, run together over triangles a metre wide, lay on a big boulder in blurred ovals)
   for (let i = 0; i < B.count; i++) {
-    const p = B.p[i], n = B.n[i];
-    c.copy(base).multiplyScalar(1 + (noise3(p.x * 1.1, p.y * 1.1, p.z * 1.1, s) - 0.5) * 0.14);
-    if (B.role[i] < 2) {
-      const up = smooth(0.3, 0.75, n.y);
-      c.lerp(LICHEN, Math.min(0.8, 0.7 * lich * up * smooth(0.47, 0.64, noise3(p.x * 1.3 + 9, p.y * 1.3, p.z * 1.3, s + 1))));
-      c.lerp(DARK_LICHEN, 0.35 * lich * smooth(-0.1, 0.4, n.y) * smooth(0.68, 0.8, noise3(p.x * 2.2, p.y * 2.2 + 5, p.z * 2.2, s + 2)));
-    }
-    // the drybrush: the bevels catch it by how sharp their edge is, the rim of a face half as much
-    const brush = smooth(0.25, 1.3, B.sharp[i]) * (0.5 + 0.2 * Math.max(0, n.y));
-    if (B.role[i] === 2) c.lerp(EDGE, brush);
-    else if (B.role[i] === 1) c.lerp(EDGE, brush * 0.12);
+    c.copy(base).multiplyScalar(1 + (noise3(B.p[i].x * 0.6, B.p[i].y * 0.6, B.p[i].z * 0.6, s) - 0.5) * 0.06);
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   const geo = new THREE.BufferGeometry();
@@ -394,57 +376,6 @@ function edgeWidth(nf, ng, pa, pb, rng, { foot = 0.02, plain = 0.22, wideP = 0.1
   return 0.3 + w * 0.35;
 }
 
-// (a) A slanted rock: a shard of the jointed granite, the way it breaks out of the ground along its bedding.
-// Built along x from the tail (-x, which placement's tilt puts in the ground) to the head (+x, which it lifts):
-// the base on y = 0; the dip face on top, one big plane or two or three meeting at shallow ridges, so the face
-// is slightly convex and rises a little toward the head; a steep head face (it leans back once tilted, so the
-// shard is broader at its foot than at its crest); two sides at different angles that lean in toward the top
-// (no two faces parallel) and narrow the shard toward one end; a tail sloped over so steeply that no tilt
-// turns it to face down; then two to four cuts at varied angles that knock off corners and edges, so the crest
-// is a few sharp ridges and facets, not a box's edge. No face looks down at any tilt placement gives it, so
-// nothing overhangs the ground. Tilted 18–38° by placement and seated so the whole base is under the ground, a
-// shard shows a long dip face rising out of the ground to the crest and its head face dropping back into it.
-// Untilted (the far twin of every rock, the pieces of an outcrop) it is a wedge resting on its base.
-const SHARD_TILT = 0.48; // the tilt the occlusion is baked at, the middle of placement's
-function slantedRock(rng) {
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const A = 1.2 + rng() * 0.25, Bh = 0.7 + rng() * 0.15, W = 0.42 + rng() * 0.14, T = 0.55 + rng() * 0.25, k = 0.03 + rng() * 0.07;
-    const side = () => 0.12 + rng() * 0.2;
-    const planes = [
-      plane(0, -1, 0, 0), // the base
-      through((rng() - 0.5) * 0.2, side(), -1, 0, 0, -W * (0.85 + rng() * 0.3)),
-      through((rng() - 0.5) * 0.2, side(), 1, 0, 0, W * (0.85 + rng() * 0.3)),
-      through(1, -0.06 + rng() * 0.2, (rng() - 0.5) * 0.55, Bh, 0, 0),            // the head, steep once tilted
-      through(-1, 0.8 + rng() * 0.5, (rng() - 0.5) * 0.4, -A, 0, 0),            // the tail, sloping (never facing down)
-    ];
-    // the dip face: one plane rising toward the head, a second making a shallow ridge along it (more often
-    // than not), a third bending it over toward the crest now and then
-    const c1 = (rng() < 0.5 ? -1 : 1) * (0.03 + rng() * 0.07);
-    planes.push(through(-k, 1, c1, 0, T, 0));
-    if (rng() < 0.65) { const zr = (rng() - 0.5) * 0.5, c2 = -Math.sign(c1) * (0.12 + rng() * 0.14); planes.push(through(-k * (0.6 + rng() * 0.8), 1, c2, 0, T - c1 * zr, zr)); }
-    if (rng() < 0.4) { const xr = 0.15 + rng() * 0.35; planes.push(through(-k + 0.18 + rng() * 0.2, 1, (rng() - 0.5) * 0.1, xr, T + k * xr, 0)); }
-    // the cuts: corners off the crest, a narrow facet along a top edge, a corner of the head
-    let cut3 = planes;
-    const n = 2 + Math.floor(rng() * 3);
-    for (let i = 0; i < n; i++) {
-      const r = rng(), sz = rng() < 0.5 ? 1 : -1;
-      let d, depth;
-      if (r < 0.4) { d = new V3(0.5 + rng() * 0.6, 0.5 + rng() * 0.6, sz * (0.3 + rng() * 0.7)); depth = 0.1 + rng() * 0.18; }
-      else if (r < 0.7) { d = new V3((rng() - 0.5) * 0.5, 0.7 + rng() * 0.4, sz * (0.8 + rng() * 0.4)); depth = 0.06 + rng() * 0.12; }
-      else if (r < 0.85) { d = new V3(1, 0.6 + rng() * 0.8, (rng() - 0.5) * 0.4); depth = 0.07 + rng() * 0.13; }
-      else { d = new V3(0.4 + rng() * 0.5, rng() * 0.3, sz); depth = 0.08 + rng() * 0.12; }
-      cut3 = cut(cut3, d, depth * (0.8 + T * 0.3));
-    }
-    const B = new RockBuilder();
-    // sharp ridges: a weathered, wide chamfer on only a few of the exposed edges
-    if (!addBlock(B, cut3, { bevel: 0.035 + rng() * 0.02, seg: 1.0, edgeW: (n1, n2, pa, pb, r) => edgeWidth(n1, n2, pa, pb, r, { wideP: 0.05, wideK: 0.22 }) }, rng)) continue;
-    if (!inFoot(B, 0, FOOT.block)) continue;
-    // the bake sees it tilted as it stands, the ground through its head's foot
-    return finish(B, rng, { ground: Bh * Math.sin(SHARD_TILT) - 0.03, reach: 0.8, bakeTilt: SHARD_TILT });
-  }
-  return fallbackRock(rng);
-}
-
 // Planes tangent to an ellipsoid (radii rx, ry, rz about centre cy on the y axis) in n directions spread over
 // the sphere (a turned Fibonacci set, jittered), each pushed in a little at random: a rounded block of big
 // facets. `minY`: directions further down than this are left out (the base is cut flat instead).
@@ -460,111 +391,85 @@ function roundPlanes(rng, n, rx, ry, rz, cy, minY = -1, jitter = 0.08) {
   return out;
 }
 
-// One slab of a stack: an irregular outline of five to eight sides at uneven angles (the joints of the Shield
-// granite never quite square), some upright and some sloping in toward the top, the top tilted against the base
-// so the slab thins toward one end (and often bent down from a shallow ridge), a top edge chamfered off now
-// and then; its base on y = 0. X, Z: half sizes of the outline; t: the thickness at its middle. Returns the
-// planes and the top plane (the next slab rests on it).
-function slabPlanes(rng, X, Z, t) {
-  const m = 5 + Math.floor(rng() * 4), turn = rng() * Math.PI * 2;
-  let planes = [];
-  for (let i = 0; i < m; i++) {
-    const a = turn + ((i + (rng() - 0.5) * 0.55) * Math.PI * 2) / m, c = Math.cos(a), s = Math.sin(a);
-    const reach = Math.hypot(X * c, Z * s) * (0.8 + rng() * 0.18);
-    planes.push(through(c, rng() < 0.55 ? rng() * 0.08 : 0.12 + rng() * 0.26, s, c * reach, 0, s * reach));
-  }
-  const g = rng() * Math.PI * 2, gm = 0.05 + rng() * 0.1;
-  const top = through(-Math.cos(g) * gm, 1, -Math.sin(g) * gm, 0, t, 0);
-  planes.push(top, plane(0, -1, 0, 0));
-  // more often than not a second plane falling the other way from a shallow ridge across the top, so the slab
-  // is thickest along the ridge and its top slightly convex
-  if (rng() < 0.6) {
-    const a = g + Math.PI + (rng() - 0.5) * 1.2, am = 0.06 + rng() * 0.08, d = (rng() - 0.3) * 0.5 * X;
-    const px = Math.cos(g) * d, pz = Math.sin(g) * d;
-    planes.push(through(-Math.cos(a) * am, 1, -Math.sin(a) * am, px, (top.h - top.n.x * px - top.n.z * pz) / top.n.y, pz));
-  }
-  if (rng() < 0.4) { const a = rng() * Math.PI * 2; planes = cut(planes, new V3(Math.cos(a), 0.9 + rng() * 0.8, Math.sin(a)), t * (0.25 + rng() * 0.3)); }
-  return { planes, top };
-}
-
-// (b) Layered flats: two to four slabs stacked, the bottom one the biggest and thickest, each one above it
-// smaller, stepped off its lower neighbour by an uneven amount in a direction that wanders, turned a little, and
-// lying on its top (which is tilted, so the stack leans a degree or two more with every slab), like the sheet
-// jointing of the Shield granite. The base on y = 0 inside FOOT.slab.
-function layeredFlats(rng) {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const B = new RockBuilder();
-    const n = rng() < 0.45 ? 2 : rng() < 0.65 ? 3 : 4;
-    let X = 1.0 + rng() * 0.12, Z = 0.68 + rng() * 0.22;
-    let frame = new THREE.Matrix4(); // the lower slab's frame
-    let drift = rng() * Math.PI * 2, ok = true;
-    for (let i = 0; i < n && ok; i++) {
-      const t = i === 0 ? 0.22 + rng() * 0.14 : 0.11 + rng() * 0.14;
-      const { planes, top } = slabPlanes(rng, X, Z, t);
-      const m = frame.clone().multiply(new THREE.Matrix4().makeRotationY(i === 0 ? 0 : (rng() - 0.5) * 1.0));
-      const from = B.count;
-      ok = addBlock(B, planes, { bevel: 0.025 + rng() * 0.015, seg: 1.4, matrix: m, edgeW: (nf, ng, pa, pb, r) => (i > 0 && pa.y < 0.02 && pb.y < 0.02 ? 0.6 : edgeWidth(nf, ng, pa, pb, r, { plain: 0.3, wideP: 0.06, wideK: 0.25, wide: 1.0 })) }, rng);
-      if (ok && i === 0) ok = inFoot(B, from, FOOT.slab);
-      if (!ok) break;
-      // the next slab: smaller, its centre stepped off this one's toward one side by part of the room there is
-      // that way (so it reaches this one's edge there, and seldom hangs far over it), lying on this one's top,
-      // sunk a hair into it so no light shows between
-      const sh = 0.55 + rng() * 0.33;
-      drift += (rng() - 0.5) * 1.2;
-      let Xn = X * sh, Zn = Z * (0.55 + rng() * 0.35);
-      if (Zn > Xn) [Xn, Zn] = [Zn, Xn];
-      const room = 0.85 * Math.hypot(X * Math.cos(drift), Z * Math.sin(drift)) - (Xn + Zn) / 2;
-      const step = Math.max(0, room) * (0.5 + rng() * 0.45);
-      const ox = Math.cos(drift) * step, oz = Math.sin(drift) * step, y = (top.h - top.n.x * ox - top.n.z * oz) / top.n.y - 0.015;
-      const onTop = new THREE.Matrix4().makeTranslation(ox, y, oz).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), top.n)));
-      frame = m.clone().multiply(onTop);
-      X = Xn; Z = Zn;
+// (a) The worn granite (the poster look, 2026-12-26: "big rounded Shield whalebacks and slabs with a few large planes"):
+// a stone the frost broke and the ice wore. It is a handful of planes (a tilted top, five to seven sides leaning in, a
+// chamfer or two) met on rounded edges: the surface where the planes' shares, in a high power, sum to one. The higher the
+// power the crisper the edges. That surface is convex whatever the planes, so the walker's solid (collide.js) stands as it
+// is drawn; its normals are its own, so each side takes one flat tone of the light and turns into the next in a clean band.
+// planes: [x, y, z] normals over their distances from the origin, which lies in the base (y = 0). rings, segs: the mesh.
+const _w = new V3(), _w2 = new V3();
+function worn(planes, pw, rings, segs) {
+  const P = [], N = [], idx = [];
+  for (let r = 0; r <= rings; r++) {
+    const e = (r / rings) ** 0.9 * Math.PI * 0.5, top = r === rings;
+    for (let q = 0; q < (top ? 1 : segs); q++) {
+      const a = (q / segs) * Math.PI * 2, d = new V3(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)), n = new V3();
+      let mx = 1e-4, sum = 0;
+      for (const l of planes) mx = Math.max(mx, d.dot(l));
+      for (const l of planes) { const v = d.dot(l) / mx; if (v <= 0) continue; const w = v ** (pw - 1); sum += w * v; n.addScaledVector(l, w); }
+      P.push(d.divideScalar(mx * sum ** (1 / pw))); N.push(n.normalize());
     }
-    if (!ok) continue;
-    return finish(B, rng, { ground: 0, reach: 0.6 });
   }
-  return fallbackRock(rng);
+  const top = rings * segs;
+  for (let r = 0; r < rings; r++) for (let q = 0; q < segs; q++) {
+    const q1 = (q + 1) % segs, a = r * segs + q, b = r * segs + q1;
+    if (r === rings - 1) { idx.push(a, top, b); continue; }
+    // cut along the diagonal that bows out, so no quad is dented and the stone stays convex
+    const c = a + segs, d = b + segs, out = _w.subVectors(P[c], P[a]).cross(_w2.subVectors(P[b], P[a])).dot(_w2.subVectors(P[d], P[a]));
+    if (out <= 0) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b);
+  }
+  // the base, flat in the ground
+  for (let q = 1; q + 1 < segs; q++) idx.push(0, q, q + 1);
+  return { P, N, idx };
 }
-
-// (c) A glacial erratic: a softened block, not a cube. A rounded mass of twenty-odd tangent planes whose normals
-// follow the ellipsoid (so it shades as one round shape and its edges need no chamfer), cut by two or three broad
-// flat facets that keep their own normals and crisp drybrushed edges; wider than tall, its base flat on y = 0
-// at its widest girth (so nothing of it overhangs the ground). A frost crack through it more often than not
-// (the two halves opened a hair at the top) and two or three divots pressed into its facets.
+// The planes of one stone: half sizes X and Z, height T; lean: how far its sides lean in; tilt: how far its top falls
+function stonePlanes(rng, X, Z, T, { lean = [0.05, 0.4], tilt = 0.12, sides = 5 + Math.floor(rng() * 3), chamfers = 1 + Math.floor(rng() * 2) } = {}) {
+  const out = [], turn = rng() * 6.283, at = (a, y, h) => out.push(new V3(Math.cos(a), y, Math.sin(a)).divideScalar(h));
+  const ta = rng() * 6.283, tl = tilt * (0.35 + 0.65 * rng());
+  out.push(new V3(Math.cos(ta) * tl, 1, Math.sin(ta) * tl).divideScalar(T));
+  for (let i = 0; i < sides; i++) { const a = turn + ((i + (rng() - 0.5) * 0.6) * 6.283) / sides; at(a, (lean[0] + rng() * (lean[1] - lean[0])) * (X / T), Math.hypot(X * Math.cos(a), Z * Math.sin(a)) * (0.84 + rng() * 0.16)); }
+  for (let i = 0; i < chamfers; i++) { const a = rng() * 6.283, h = Math.hypot(X * Math.cos(a), Z * Math.sin(a)); at(a, (0.75 + rng() * 0.5) * (h / T), h * (1.25 + rng() * 0.2)); }
+  return out;
+}
+// Stones put together into one rock: each { planes, pw, rings, segs, m }, drawn in to stand inside `foot` (FOOT)
+function wornRock(rng, stones, foot, o = {}) {
+  const B = new RockBuilder();
+  for (const st of stones) {
+    const g = worn(st.planes, st.pw, st.rings, st.segs), from = B.count;
+    g.P.forEach((p, i) => B.vert(p, g.N[i], 0));
+    for (const i of g.idx) B.idx.push(from + i);
+    if (st.m) B.transform(from, st.m);
+  }
+  // how far it reaches past the foot's outline, and drawn in by that
+  let k = 1;
+  for (const p of B.p) k = Math.max(k, foot.x0 !== undefined ? Math.max(p.x / foot.x1, p.x / foot.x0, Math.abs(p.z) / foot.z) : Math.hypot(p.x / foot.x, p.z / foot.z));
+  if (k > 1) for (const p of B.p) { p.x /= k * 1.001; p.z /= k * 1.001; }
+  return finish(B, rng, o);
+}
+const SHARD_TILT = 0.48; // the tilt the slanted rock's occlusion is baked at, the middle of placement's
+// The slanted rock: a long back rising to its head (+x), which placement's tilt lifts, its tail deep in the ground
+function slantedRock(rng) {
+  const T = 0.42 + rng() * 0.16, planes = stonePlanes(rng, 1.25, 0.68, T, { lean: [0.1, 0.34], tilt: 0.1, sides: 6 });
+  return wornRock(rng, [{ planes, pw: 9 + rng() * 6, rings: 6, segs: 18, m: new THREE.Matrix4().makeTranslation(-0.25, 0, 0) }], FOOT.block, { ground: 0.95 * Math.sin(SHARD_TILT) - 0.03, reach: 0.8, bakeTilt: SHARD_TILT });
+}
+// The whaleback: a long low back the ice rode over, a second and a third sheet of the granite lying on it as often as not,
+// set back toward one end, so a broad ledge shows below it
+function whaleback(rng) {
+  const T = 0.3 + rng() * 0.16, X = 1.1, Z = 0.8 + rng() * 0.12, stones = [{ planes: stonePlanes(rng, X, Z, T, { lean: [0.22, 0.6], tilt: 0.1 }), pw: 8 + rng() * 6, rings: 6, segs: 20 }];
+  const n = rng() < 0.4 ? 0 : rng() < 0.7 ? 1 : 2, a0 = rng() * 6.283;
+  for (let i = 0; i < n; i++) {
+    const s = 0.66 - i * 0.18 + rng() * 0.08, a = a0 + i * (1.6 + rng()), d = 0.26 + 0.1 * i;
+    // (its base stands on the ground inside the first, so nothing hangs and the walker meets one solid)
+    stones.push({ planes: stonePlanes(rng, X * s, Z * s, T * (1.3 + 0.22 * i + rng() * 0.12), { lean: [0.05, 0.2], tilt: 0.09 }), pw: 8 + rng() * 5, rings: 4, segs: 14, m: new THREE.Matrix4().makeTranslation(Math.cos(a) * d, 0, Math.sin(a) * d * 0.7).multiply(new THREE.Matrix4().makeRotationY(rng() - 0.5)) });
+  }
+  return wornRock(rng, stones, FOOT.slab, { ground: 0, reach: 0.6 });
+}
+// The glacial boulder: a rounded block, now and then opened in two by the frost
 function erratic(rng) {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    // its outline at the ground about the 0.8 x scale circle tiles.js holds the walker off with
-    const X = 0.82 + rng() * 0.1, Z = 0.7 + rng() * 0.13, top = 0.6 + rng() * 0.26, cy = 0.01 + rng() * 0.03;
-    const ry = top - cy;
-    const planes = roundPlanes(rng, 20 + Math.floor(rng() * 7), X, ry, Z, cy, -0.12, 0.05);
-    // the broad facets: deep cuts at the side and the shoulder
-    const nf = 2 + (rng() < 0.45 ? 1 : 0), a0 = rng() * Math.PI * 2;
-    for (let i = 0; i < nf; i++) {
-      const a = a0 + (i * Math.PI * 2) / nf + (rng() - 0.5) * 1.2, y = -0.05 + rng() * (i === 0 ? 0.9 : 0.6), r = Math.sqrt(Math.max(0, 1 - y * y));
-      const d = new V3(r * Math.cos(a), y, r * Math.sin(a)).normalize();
-      const p = { n: d, h: (Math.sqrt((X * d.x) ** 2 + (ry * d.y) ** 2 + (Z * d.z) ** 2) + d.y * cy) * (0.8 + rng() * 0.08), flat: true };
-      planes.push(p);
-    }
-    planes.push({ ...plane(0, -1, 0, 0), flat: true });
-    const softNormal = (p) => new V3(p.x / (X * X), (p.y - cy) / (ry * ry), p.z / (Z * Z)).normalize();
-    // the crack's lips only a narrow chamfer
-    const o = { bevel: 0.07 + rng() * 0.04, seg: 1.4, soft: (f) => !f.plane.flat, softNormal, edgeW: (n1, n2, pa, pb, r, P, Q) => (P.crack || Q.crack ? 0.3 : edgeWidth(n1, n2, pa, pb, r, { plain: 0.1 })) };
-    const B = new RockBuilder();
-    const crack = rng() < 0.55, divots = crack ? 1 + Math.floor(rng() * 2) : 2 + Math.floor(rng() * 2);
-    let ok;
-    if (crack) {
-      const a = rng() * Math.PI * 2, n = new V3(Math.cos(a), (rng() - 0.5) * 0.3, Math.sin(a)).normalize(), h = (rng() - 0.5) * 0.5, gap = 0.006 + rng() * 0.008;
-      // each half leans away from the crack about a line along its foot
-      const axis = new V3(0, 1, 0).cross(n).normalize(), foot = n.clone().multiplyScalar(h).setY(0), open = 0.008 + rng() * 0.012;
-      const lean = (sgn) => new THREE.Matrix4().makeTranslation(foot.x, foot.y, foot.z).multiply(new THREE.Matrix4().makeRotationAxis(axis, sgn * open)).multiply(new THREE.Matrix4().makeTranslation(-foot.x, -foot.y, -foot.z));
-      const half1 = Math.round(divots / 2);
-      ok = addBlock(B, [...planes, { n: n.clone(), h: h - gap, flat: true, crack: true }], { ...o, dimples: half1, matrix: lean(-1) }, rng)
-        && addBlock(B, [...planes, { n: n.clone().negate(), h: -h - gap, flat: true, crack: true }], { ...o, dimples: divots - half1, matrix: lean(1) }, rng);
-    } else ok = addBlock(B, planes, { ...o, dimples: divots }, rng);
-    if (!ok || !inFoot(B, 0, FOOT.boulder)) continue;
-    return finish(B, rng, { ground: 0, reach: 0.9, lichen: 1.2 });
-  }
-  return fallbackRock(rng);
+  const T = 0.62 + rng() * 0.24, planes = stonePlanes(rng, 0.92, 0.8, T, { lean: [0.02, 0.36], tilt: 0.24, chamfers: 2 + Math.floor(rng() * 2) }), pw = 8 + rng() * 7;
+  if (rng() < 0.75) return wornRock(rng, [{ planes, pw, rings: 6, segs: 16 }], FOOT.boulder, { reach: 0.9 });
+  const a = rng() * 6.283, half = (sg) => ({ planes: [...planes, new V3(Math.cos(a) * sg, 0.04, Math.sin(a) * sg).divideScalar(0.5)], pw: pw + 3, rings: 5, segs: 14, m: new THREE.Matrix4().makeTranslation(-Math.cos(a) * sg * 0.53, 0, -Math.sin(a) * sg * 0.53).multiply(new THREE.Matrix4().makeScale(0.94, sg > 0 ? 1 : 0.92, 0.94)) });
+  return wornRock(rng, [half(1), half(-1)], FOOT.boulder, { reach: 0.9 });
 }
 
 function fallbackRock(rng) {
@@ -577,8 +482,8 @@ function fallbackRock(rng) {
 // triangles): a box of six jittered planes, no two parallel, one or two corners knocked off, crisp edges with a
 // narrow chamfer on a few (the drybrush), its base on y = 0 inside placement.js TALUS_FOOT (an ellipse 1 by 0.85),
 // about 0.8 tall. Coloured from the cliff it fell from: the dark green-grey, its edges lighter.
-const SCREE = [0x6d7268, 0x676c63, 0x72746b, 0x62675f].map((h) => new THREE.Color(h));
-const SCREE_EDGE = new THREE.Color(0xaeb1a2);
+const SCREE = [0x9a8f87, 0x90887f, 0xa09389, 0x89837d].map((h) => new THREE.Color(h));
+const SCREE_EDGE = new THREE.Color(0xc9b8a8);
 export function screeBlock(rng) {
   for (let attempt = 0; attempt < 12; attempt++) {
     const X = 0.62 + rng() * 0.18, Z = 0.5 + rng() * 0.16, Y = 0.55 + rng() * 0.3, j = () => (rng() - 0.5) * 0.35;
@@ -639,11 +544,10 @@ export function farRock(rng, { scree = false } = {}) {
   return fallbackRock(rng);
 }
 
-// The families by the names vegetation.js asks for: 'slab' the layered flats, 'block' the slanted rock (the
-// cheapest; it was every rock's far twin until farRock, round A-C), 'boulder' the erratic. All are about two units across and
+// The families by the names vegetation.js asks for: 'slab' the whaleback, 'block' the slanted rock, 'boulder' the erratic. All are about two units across and
 // stand on their base at y = 0 inside FOOT (the slanted rock's tail goes deep below the ground once tilted);
 // tiles.js holds the walker off a rock with a circle of 0.8 x its scale, props.js off an outcrop with 0.95 x.
-export const ROCK_FAMILIES = { slab: layeredFlats, block: slantedRock, boulder: erratic };
+export const ROCK_FAMILIES = { slab: whaleback, block: slantedRock, boulder: erratic };
 export function angularRock(rng, kind = 'block') {
   return (ROCK_FAMILIES[kind] || slantedRock)(rng);
 }

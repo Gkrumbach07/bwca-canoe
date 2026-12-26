@@ -1,3 +1,4 @@
+import { rockUniforms } from './rock-paint.js';
 import { QH, QS } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { glslWaves, glslRipples, waveHeight, windWeights, windHeight, N as WAVE_DIRS, CHOP, CHOP_W, CHOP_PH } from './waves.js';
@@ -1028,6 +1029,7 @@ export class WaterSystem {
     this.uniforms.uTea.value.set(...TEA.tea); this.uniforms.uTeaShape.value.set(...TEA.shape); // d2 water (live)
     // the bed's caustics (terrain.js) run on the water's clock and the sun the day cycle gives the water
     groundUniforms.uBedTime.value = this.time;
+    rockUniforms.uRockWater.value = this.world.levelAt(cx, cz); // the rocks' cream line and wet band (rock-paint.js)
     groundUniforms.uBedSun.value.copy(this.uniforms.uSunDir.value);
     const w = this.world, s = w.cell; // snap to the lattice so the patch edge lies on far-mesh edges
     const px = Math.round(cx / s) * s, pz = Math.round(cz / s) * s;

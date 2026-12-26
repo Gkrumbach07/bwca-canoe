@@ -23,7 +23,7 @@ const C = {
   // the lake bed by depth, seen through the water where it is clear: pale sand in the shallows, then
   // boulder-and-weed olive, then the dark green of a drop-off, then the near-black of a deep hole
   bedSand: hex(0xc4b894), bedShelf: hex(0x9fa478), bedWeed: hex(0x6f8a66), bedDeep: hex(0x4d6a63), bedHole: hex(0x3a5250),
-  rock: hex(0x9e958a), rockDark: hex(0x666a70), rockLichen: hex(0xa4a58d),
+  rock: hex(0xc2ab9a), rockDark: hex(0xab9a90), rockLichen: hex(0xb6ab92),
   // the forest floor is needle duff, not grass: a calm warm tan in the sun (forest), golden in the sunny
   // stands (forestLight), a cool grey-brown under a thick canopy (forestDark); moss comes in below. The
   // meadow is a light yellow-green, the burn an olive (its fireweed, grass, bracken and blueberry over the old char: the
@@ -150,12 +150,12 @@ export const SPLAT = [
   { name: 'moss', lit: MOSS.lit, shade: MOSS.shade, shadeK: 1 },
   { name: 'meadow', lit: C.meadow, shade: SHADE.meadow, shadeK: 0.7 },
   { name: 'burn', lit: C.burn, shade: SHADE.burn, shadeK: 0.7 },
-  { name: 'rock', lit: C.rock, shade: hex(0x77736e), shadeK: 0.6 },
-  { name: 'rockDark', lit: C.rockDark, shade: hex(0x52565c), shadeK: 0.6 },
-  { name: 'rockLichen', lit: C.rockLichen, shade: hex(0x7c7d6c), shadeK: 0.6 },
+  { name: 'rock', lit: C.rock, shade: hex(0x8d8380), shadeK: 0.6 },
+  { name: 'rockDark', lit: C.rockDark, shade: hex(0x7a7374), shadeK: 0.6 },
+  { name: 'rockLichen', lit: C.rockLichen, shade: hex(0x868070), shadeK: 0.6 },
   { name: 'shore', lit: SHORE.lit, shade: SHORE.shade, shadeK: 0.5 },
-  { name: 'cliff', lit: C.cliff, shade: hex(0x484d47), shadeK: 0.5 },
-  { name: 'talus', lit: C.talus, shade: hex(0x51514d), shadeK: 0.5 },
+  { name: 'cliff', lit: hex(0xa9988c), shade: hex(0x776e69), shadeK: 0.5 },
+  { name: 'talus', lit: hex(0x948a82), shade: hex(0x716a65), shadeK: 0.5 },
   // the shoreline pass: the sand of the few real beaches (a little warmer and darker than the bed's sand, dry), and
   // the wet margin under the trees at the waterline, dark duff and roots
   { name: 'sand', lit: hex(0xbaa784), shade: hex(0x857a63), shadeK: 0.5 },
