@@ -4,6 +4,7 @@
 // of their key: the same person is always the same, and no draw of the people's own random numbers is taken. The result is
 // look.folk, plain values people-mesh.js builds from.
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); return (h ^ (h >>> 13)) >>> 0; };
+const lift = (c, k) => (Math.min(255, Math.round(((c >> 16) & 255) * k)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * k)) << 8) | Math.min(255, Math.round((c & 255) * k));
 const draws = (key) => { let a = hash(key); return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 // the Unity game's own eight, by the names they have here too
@@ -24,7 +25,7 @@ const NAMED = {
   'Bev Kangas': { ...W, belly: 0.2, skin: 0xcf9a78, hair: 0x9a8f84, shirt: 0x5a7a8a, plaid: 0x2f4452, pants: 0x4f4a3c, overCol: 0x8a7a4c, over: 'vest', sleeves: 'rolled', hairs: 'bob' },
   'Arvid Strand': { broad: 0.98, belly: 0.15, skin: 0xb98260, hair: 0xd9d5cb, shirt: 0x6f7f8a, pants: 0x4a4234, overCol: 0x6d5a3a, hat: 0x4f4a3c, band: 0x2b2622, over: 'vest', hats: 'felt', beard: 'full', hairs: 'short' },
   'Lise Thibodeau': { ...W, hips: 0.25, broad: 0.88, skin: 0xd29a74, hair: 0x4a2f20, shirt: 0xb4553a, plaid: 0x3a3038, pants: 0x41566e, sleeves: 'rolled', hairs: 'braid' },
-  'Leon Kastelic': { broad: 0.96, deep: 0.94, skin: 0xc79070, hair: 0x7d766c, shirt: 0xd8d6cb, pants: 0x4b5560, overCol: 0x3d5a4a, over: 'jacket', beard: 'moustache', hairs: 'fringe' },
+  'Leon Kastelic': { broad: 0.96, deep: 0.94, skin: 0xc79070, hair: 0x7d766c, shirt: 0xd8d6cb, pants: 0x4b5560, overCol: 0x567a66, over: 'jacket', beard: 'moustache', hairs: 'fringe' },
   'Hal Vukelich': { broad: 1.05, belly: 0.5, skin: 0xc08a68, hair: 0xe0dcd2, shirt: 0x7f3a34, plaid: 0x35302e, pants: 0x3f434a, overCol: 0x6b5a3e, hat: 0x3f5a46, hatFront: 0xe6dcc6, band: 0xc8452e, over: 'coat', hats: 'seed', beard: 'full', hairs: 'short' },
   'Joanne Kauppi': { ...W, belly: 0.25, hips: 0.5, skin: 0xd6a486, hair: 0xb08a58, shirt: 0xe6dcc6, pants: 0x4c5a6a, overCol: 0xb98a3e, over: 'cardigan', hairs: 'bob' },
   'René Belanger': { broad: 1.1, deep: 1.06, belly: 0.4, arms: 1.1, skin: 0xb87e5c, hair: 0x3a2c22, shirt: 0x5b7a52, plaid: 0x26342c, pants: 0x4a4436, braces: 0x5a2f28, hat: 0x3a3f46, hats: 'ball', beard: 'full', sleeves: 'rolled', hairs: 'short' },
@@ -37,7 +38,7 @@ const NAMED = {
 const CAST = { // the story's people (story-data/cast.js)
   josie: JOSIE, tauno: TAUNO, marlys: MARLYS, hap: HAP, tasha: TASHA, wade: WADE,
   len: { over: 'jacket', overCol: 0x4a5f7a, shirt: 0xb8ae96, hats: 'ball', beard: 'moustache', belly: 0.3 }, mary: { over: 'cardigan', overCol: 0x8a6a8a, shirt: 0xe6dcc6, hairs: 'bob', belly: 0.3 },
-  brekke: { over: 'jacket', overCol: 0x2e3a48, shirt: 0xe6e2d6, hairs: 'fringe', hats: null, belly: 0.3 }, sheila: { over: null, sleeves: 'rolled', shirt: 0xa83a2a, hairs: 'tail' }, rick: { over: 'vest', hats: 'felt', beard: 'full' },
+  brekke: { over: 'jacket', overCol: 0x455a70, shirt: 0xe6e2d6, hairs: 'fringe', hats: null, belly: 0.3 }, sheila: { over: null, sleeves: 'rolled', shirt: 0xa83a2a, hairs: 'tail' }, rick: { over: 'vest', hats: 'felt', beard: 'full' },
   nate: { sleeves: 'short', over: null, hats: 'ball', beard: null }, aili: { over: 'cardigan', overCol: 0x7a5a4a, shirt: 0xe0d6bc, hairs: 'bun' }, jon: { sleeves: 'rolled', hats: 'ball', braces: 0x3a3228, over: null, beard: 'full' },
   liisa: { sleeves: 'short', over: null, hairs: 'tail' }, gord: { plaid: 0x33302b, hats: 'ball', beard: 'full', over: null, belly: 0.6, broad: 1.1 }, danielle: { ...RANGER, hairs: 'braid' },
   carol: { over: 'apron', overCol: 0xcdbd96, sleeves: 'rolled', hairs: 'bob' }, bob: { over: 'vest', overCol: 0x7d7452, hats: 'seed', hatFront: 0xe6dcc6, beard: null }, frank: { over: null, sleeves: 'long', shirt: 0x8a8f90, beard: 'moustache', hats: null, hairs: 'fringe' },
@@ -51,7 +52,7 @@ const PALE = [0xe6dcc6, 0xc9c6ba, 0xb8c0be, 0xd0c4a4], TEE = [0x5f8a56, 0xc8683c
 export function folkFor(look, { key, name = '', role = 'party', manner = null, young = false } = {}) {
   if (!look || look.folk) return look;
   const r = draws(`folk:${key}`), pick = (l) => l[Math.floor(r() * l.length)], v = look.voice || {}, w = look.wear || {}, woman = !!v.female, old = v.age === 'old', kid = v.age === 'kid' || role === 'kid', bearded = look.beard !== look.skin && !woman && !kid;
-  const f = { woman, skin: look.skin, hair: look.hair, shirt: look.shirt, pants: look.pants, boot: look.boot, hat: look.hat, band: look.band, pfd: look.pfd,
+  const f = { woman, skin: look.skin, hair: look.hair, shirt: look.shirt, pants: lift(look.pants, 1.4), boot: look.boot, hat: look.hat, band: look.band, pfd: look.pfd,
     broad: (woman ? 0.86 : 0.94) + r() * 0.16, deep: 0.92 + r() * 0.14, belly: old || r() < 0.3 ? r() * 0.7 : r() * 0.15, hips: woman ? 0.25 + r() * 0.4 : 0, arms: woman ? 0.82 + r() * 0.06 : 0.94 + r() * 0.12, head: 1,
     hairs: woman ? pick(old ? ['bun', 'bob', 'bob', 'braid'] : ['tail', 'braid', 'bob', 'bun', 'tail']) : old ? pick(['short', 'fringe', 'fringe']) : 'short', beard: bearded ? pick(['full', 'moustache', 'full']) : null, hats: w.hat ? pick(['ball', 'felt', old ? 'seed' : 'ball']) : null, over: null, sleeves: 'long', plaid: 0 };
   if (f.hats === 'ball' || f.hats === 'seed') { f.hat = pick([0x7a4238, 0x3a4a5a, 0x4f6a4a, 0xb08a3a, 0x5a5a5e, look.hat]); if (f.hats === 'seed' || r() < 0.4) f.hatFront = 0xe9dfc6; }
@@ -76,6 +77,7 @@ export function folkFor(look, { key, name = '', role = 'party', manner = null, y
   // the ones with a look of their own
   const id = (/(?:^|:)(?:cast|field):([a-z]+)/.exec(String(key)) || [])[1] || FIRST[String(name).split(' ')[0]], own = role === 'keeper' ? NAMED[name] : CAST[id];
   if (own) Object.assign(f, { hats: null, plaid: 0, braces: 0, hatFront: 0, over: null, sleeves: 'long', beard: null, belly: 0 }, role === 'keeper' ? {} : { shirt: look.shirt, hat: look.hat, hair: look.hair }, own);
+  if (own && own.pants) f.pants = lift(own.pants, 1.15); // (this game's shade is deeper than that one's)
   if (f.hats && f.hairs === 'bun') f.hairs = woman ? 'braid' : 'short'; // (nothing stands up through a hat)
   for (const k of ['broad', 'deep', 'belly', 'hips', 'arms']) if (f[k] != null) f[k] = Math.round(f[k] * 100) / 100;
   look.folk = f; return look;

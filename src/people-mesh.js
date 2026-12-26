@@ -230,7 +230,7 @@ class Builder {
     let sleeve = l.sleeves === 'short' ? 0.19 : l.sleeves === 'rolled' ? 0.38 : 0.562; if (coat) sleeve = 0.12; // (the shirt's arms are inside the coat's)
     // the shirt
     const shirt = melt(0).mesh(full, cell, (x, y, z) => (seam(x, y, z) > 0 ? armT(x, y) - sleeve : max(WAIST - 0.01 - y, NECK(x, y, z), coat ? max(abs(x) - 0.125, -0.01 - z) : -1)));
-    if (l.plaid) { if (fine) this.plaid(shirt); else shirt.paint(() => blend(l.shirt, l.plaid, 0.45)); }
+    if (l.plaid) this.plaid(shirt);
     this.shirtMarks(shirt);
     this.put(shirt, l.shirt, TW);
     if (!coat && l.sleeves !== 'short') { const from = l.sleeves === 'rolled' ? sleeve - 0.052 : sleeve - 0.045, m = (from + sleeve) / 2, h = (sleeve - from) / 2; this.put(grown(arms, 0.0055).mesh(full, cell, (x, y) => abs(armT(x, y) - m) - h), l.plaid || shade(l.shirt, 0.86), TW); }
@@ -241,23 +241,23 @@ class Builder {
     if (l.sleeves === 'short') this.put(grown(torso, 0.0028).mesh(nb, F(0.011, 0.022), (x, y, z) => max(abs(NECK(x, y, z) + 0.0045) - 0.0065, 1.41 - y)), shade(l.shirt, 0.84), TW);
     // trousers and a belt
     const tr = legs.mesh([-0.27, 0.27, 0.03, 1.08, -0.2, 0.2], cell, (x, y, z) => max(y - WAIST, 0.082 + 0.12 * max(0, z) - y));
-    if (fine) { const s2 = shade(l.pants, 0.7); for (const s of [-1, 1]) { tr.line(1, 0.148 * s, 0.985, 0.112 * s, 0.885, 0.0017, s2); tr.line(-1, 0.045 * s, 0.9, 0.115 * s, 0.9, 0.0017, s2); } tr.line(1, 0, 0.99, 0, 0.88, 0.0017, s2); }
+    if (fine) { const s2 = shade(l.pants, 0.82); for (const s of [-1, 1]) { tr.line(1, 0.148 * s, 0.985, 0.112 * s, 0.885, 0.0028, s2); tr.line(-1, 0.045 * s, 0.9, 0.115 * s, 0.9, 0.0028, s2); } tr.line(1, 0, 0.99, 0, 0.88, 0.0028, s2); }
     this.put(tr, l.pants, LW);
     const girth = new Clay(0.0065).add(torso).add(legs), BW = (x, y) => trunkW(0, y, 1, []);
     this.put(girth.mesh([-0.27, 0.27, 0.93, 1.07, -0.22, 0.24], cell, (x, y) => abs(y - WAIST) - 0.0165), l.braces ? shade(l.pants, 0.8) : l.belt, BW);
     if (!l.braces && l.over !== 'apron') { let z = 0.3; for (let k = 0; k < 40; k++) { const e = girth.at(0, WAIST, z); if (e < 0.0003) break; z -= e; } this.put(new Clay().block(0, WAIST, z + 0.002, 0.022, 0.0175, 0.0045, 0.003).mesh([-0.035, 0.035, 0.97, 1.03, z - 0.02, z + 0.02], F(0.005, 0.009)), 0xc2a468, () => trunkW(0, WAIST, 1, []), null, 0); }
-    if (l.sleeves !== 'short') this.collar(coat ? shade(l.shirt, 0.94) : l.plaid ? l.shirt : shade(l.shirt, 0.92), 0.0585, 0, coat ? 0.72 : 1);
+    if (l.sleeves !== 'short') this.collar(coat ? shade(l.shirt, 0.94) : l.plaid ? blend(l.shirt, l.plaid, 0.4) : shade(l.shirt, 0.92), 0.0585, 0, coat ? 0.72 : 1);
     for (const s of [-1, 1]) this.hand(s, coat || l.sleeves === 'long' ? ARM - 0.04 : sleeve - 0.03);
     // what goes over it, open down the front by gap to each side
-    const outer = (thick, hem, arm, gap, cuff, col, mark = null) => {
+    let vest = null; const outer = (thick, hem, arm, gap, cuff, col, mark = null) => {
       const c = melt(thick); if (hem < 0.99) { c.ball(0, 0.9, 0.004 * b, 0.16 * w + 0.016 * l.hips + 0.012 * b, 0.24, 0.119 * d + 0.026 * b, 0.06); for (const s of [-1, 1]) c.ball(0.055 * s, 0.885, -0.034, 0.092 + 0.01 * l.hips, 0.14, 0.086 + 0.008 * l.hips, 0.05); }
       const box = [-0.62, 0.62, hem - 0.05, 1.6, -0.26, 0.26], cl = (x, y, z) => {
-        const front = min(gap(y) - abs(x), z - 0.02), neck = min(0.062 - hypot(x, z + 0.012), y - 1.44), q = seam(x, y, z), at = arm < 0.1 ? q - 0.004 : q > 0 ? armT(x, y) - arm : -1; return max(front, at, q > 0 ? -1 : hem - y, neck);
+        const front = min(gap(y) - abs(x), z - 0.02), neck = min(0.062 - hypot(x, z + 0.012), y - 1.44), q = seam(x, y, z), at = arm < 0.1 ? q + (thick > 0.02 ? 0.014 : -0.004) : q > 0 ? armT(x, y) - arm : -1; return max(front, at, q > 0 ? -1 : hem - y, neck);
       };
-      const s = c.mesh(box, cell, cl); if (mark && fine) mark(s); this.put(s, col, SW);
+      const s = c.mesh(box, cell, cl); if (mark && fine) mark(s); const i0 = this.I.length; this.put(s, col, SW); if (l.over === 'vest' && col === l.overCol && !vest) { vest = this.I.splice(i0); }
       if (cuff > 0) this.put(grown(arms, thick + 0.003).mesh(box, cell, (x, y) => abs(armT(x, y) - arm + cuff) - cuff), shade(col, 0.84), TW);
     };
-    const over = l.overCol, edge = shade(over, 0.68), E = (s, ...q) => s.line(1, ...q, 0.0019, edge);
+    const over = l.overCol, edge = shade(over, 0.8), E = (s, ...q) => s.line(1, ...q, 0.003, edge);
     if (l.over === 'coat') {
       outer(0.012, 0.8, 0.566, (y) => 0.03 + 0.03 * ease(1.25, 1.46, y) + 0.016 * ease(1.0, 0.8, y), 0.018, over, (s) => {
         for (const g2 of [-1, 1]) { const x = 0.112 * g2, y = 0.985; E(s, x - 0.05, y, x + 0.05, y); E(s, x - 0.05, y, x - 0.05, y - 0.125); E(s, x + 0.05, y, x + 0.05, y - 0.125); E(s, x - 0.05, y - 0.125, x + 0.05, y - 0.125); }
@@ -276,11 +276,13 @@ class Builder {
     }
     if (l.over === 'coat' || l.over === 'jacket') this.collar(shade(over, l.over === 'coat' ? 0.72 : 0.88), 0.0665, 0.006, 1.62);
     this.head(); this.hats(); this.feet();
+    // (a vest first in the index: with the life jacket on it is left off, by the range's start)
+    if (vest) this.I = vest.concat(this.I); const vestAt = vest ? vest.length : 0;
     // the life jacket, last: figure.js draws the index's range before it where it is off
-    const pfdAt = this.I.length, t = l.over && l.over !== 'apron' ? 0.036 : 0.028; let zip = null;
+    const pfdAt = this.I.length, t = l.over && l.over !== 'apron' && l.over !== 'vest' ? 0.036 : 0.028; let zip = null;
     if (fine) zip = (s) => { const dk = shade(l.pfd, 0.68); s.split((x, y) => y - 1.375); s.paint((x, y) => (y > 1.375 ? dk : null)); s.line(1, -0.15, 1.13, 0.15, 1.13, 0.008, dk); s.line(1, -0.15, 1.25, 0.15, 1.25, 0.008, dk); };
     outer(t, 1.035, 0.02, (y) => 0.001 + 0.05 * ease(1.36, 1.46, y), 0, l.pfd, zip);
-    return { pos: new Float32Array(this.P), nor: new Float32Array(this.N), col: new Float32Array(this.C), si: new Uint8Array(this.SI), sw: new Uint8Array(this.SW), idx: this.P.length / 3 > 65535 ? new Uint32Array(this.I) : new Uint16Array(this.I), pfdAt };
+    return { pos: new Float32Array(this.P), nor: new Float32Array(this.N), col: new Float32Array(this.C), si: new Uint8Array(this.SI), sw: new Uint8Array(this.SW), idx: this.P.length / 3 > 65535 ? new Uint32Array(this.I) : new Uint16Array(this.I), pfdAt, vestAt };
   }
   // checks woven in: bands round the body and the sleeves, and up and down them, cut on planes through each one's axis
   plaid(s) {
@@ -297,14 +299,14 @@ class Builder {
     });
   }
   shirtMarks(s) { // (the far mesh keeps the broad ones: the braces, the apron's straps)
-    const l = this.l, { fine } = this, st = shade(l.shirt, 0.7), ap = shade(l.overCol, 0.86);
+    const l = this.l, { fine } = this, st = shade(l.shirt, 0.84), ap = shade(l.overCol, 0.86);
     if (fine && l.sleeves !== 'short' && l.over !== 'apron') {
-      if (!l.plaid) s.line(1, 0.012, 1.0, 0.012, 1.47, 0.0017, st); for (let k = 0; k < 6; k++) s.dot(0, 1.045 + k * 0.075, 0.0056, shade(l.shirt, 0.45));
-      if (!l.over && !l.plaid) for (const g of [-1, 1]) { const x = 0.088 * g; s.line(1, x - 0.036, 1.352, x + 0.036, 1.352, 0.0017, st); s.line(1, x - 0.036, 1.262, x + 0.036, 1.262, 0.0017, st); s.line(1, x - 0.036, 1.262, x - 0.036, 1.352, 0.0017, st); s.line(1, x + 0.036, 1.262, x + 0.036, 1.352, 0.0017, st); }
+      if (!l.plaid) s.line(1, 0.012, 1.0, 0.012, 1.47, 0.0028, st); for (let k = 0; k < 6; k++) s.dot(0, 1.045 + k * 0.075, 0.0056, shade(l.shirt, 0.45));
+      if (!l.over && !l.plaid) for (const g of [-1, 1]) { const x = 0.088 * g; s.line(1, x - 0.036, 1.352, x + 0.036, 1.352, 0.0028, st); s.line(1, x - 0.036, 1.262, x + 0.036, 1.262, 0.0028, st); s.line(1, x - 0.036, 1.262, x - 0.036, 1.352, 0.0028, st); s.line(1, x + 0.036, 1.262, x + 0.036, 1.352, 0.0028, st); }
     }
     if (fine && l.badge && !l.over) { s.dot(0.088, 1.372, 0.0125, 0xd9b24a); s.line(1, -0.118, 1.385, -0.066, 1.385, 0.0052, 0x5a3b28); }
     if (l.braces) { for (const g of [-1, 1]) { s.line(1, 0.098 * g, 0.95, 0.074 * g, 1.52, 0.0145, l.braces); s.line(-1, 0.074 * g, 1.52, 0, 1.24, 0.0145, l.braces); if (fine) s.dot(0.0945 * g, 1.035, 0.0085, 0xc9a25a); } s.line(-1, 0, 1.24, 0, 0.95, 0.0145, l.braces); }
-    if (l.over === 'apron') for (const g of [-1, 1]) { s.line(1, 0.078 * g, 1.34, 0.06 * g, 1.52, 0.0085, ap); s.line(-1, 0.06 * g, 1.52, 0.02 * g, 1.475, 0.0085, ap); }
+    if (l.over === 'apron') for (const g of [-1, 1]) { s.line(1, 0.078 * g, 1.34, 0.06 * g, 1.52, 0.0085, ap); if (l.sleeves === 'short') s.line(-1, 0.06 * g, 1.52, 0.02 * g, 1.475, 0.0085, ap); }
   }
   // a collar turned down round the neck, its two points at the front
   collar(col, r, lift, size) {
@@ -319,8 +321,8 @@ class Builder {
   hand(side, from) {
     const { fine, l } = this, a = l.arms, g = lerp(1, a, 0.6), b = side < 0 ? BL : BR, sx = SHX * side, c = new Clay();
     c.rod(0, -ARM, 0, 0, -FORE, 0, 0.044 * a, 0.04 * a).rod(0, -FORE, 0, 0, -FORE + 0.09, 0, 0.04 * a, 0.0385 * a, 0.02).rod(0, -FORE + 0.09, 0, 0, 0, 0, 0.0385 * a, 0.0245 * g, 0.02).block(0, 0.046, -0.004, 0.0385 * g, 0.041, 0.0135 * g, 0.012, 0.03);
-    for (let f = 0; f < 4; f++) { const x = (0.0285 - f * 0.0192) * g, t = f === 1 ? 1.06 : f === 3 ? 0.84 : 1, r = 0.0102 * g; c.rod(x, 0.08, -0.005, x, 0.08 + 0.03 * t, 0.012, r, r * 0.95, 0.004).rod(x, 0.08 + 0.03 * t, 0.012, x * 0.97, 0.08 + 0.022 * t, 0.012 + 0.032 * t, r * 0.95, r * 0.88, 0.004).rod(x * 0.97, 0.08 + 0.022 * t, 0.012 + 0.032 * t, x * 0.95, 0.08 - 0.002 * t, 0.012 + 0.04 * t, r * 0.88, r * 0.76, 0.003); }
-    c.rod(0.026, 0.016, 0.004, 0.05, 0.046, 0.02, 0.0165 * g, 0.0122 * g, 0.014).rod(0.05, 0.046, 0.02, 0.044, 0.076, 0.036, 0.0118 * g, 0.0092 * g, 0.004);
+    for (let f = 0; f < 4; f++) { const x = (0.0285 - f * 0.0192) * g, t = f === 1 ? 1.06 : f === 3 ? 0.84 : 1, r = 0.0102 * g; c.rod(x, 0.08, -0.005, x, 0.08 + 0.026 * t, 0.009, r, r * 0.95, 0.004).rod(x, 0.08 + 0.026 * t, 0.009, x * 0.97, 0.08 + 0.018 * t, 0.008 + 0.027 * t, r * 0.95, r * 0.88, 0.004).rod(x * 0.97, 0.08 + 0.018 * t, 0.008 + 0.027 * t, x * 0.95, 0.08 - 0.012 * t, 0.007 + 0.03 * t, r * 0.88, r * 0.76, 0.003); }
+    c.rod(0.026, 0.016, 0.004, 0.047, 0.048, 0.016, 0.0165 * g, 0.0122 * g, 0.014).rod(0.047, 0.048, 0.016, 0.034, 0.078, 0.036, 0.0118 * g, 0.0092 * g, 0.004);
     const W = (x, y) => { const k = ease(-0.04, 0.012, y); if (k <= 0) return armW(b, y + ARM, 1, []); return [...armW(b, y + ARM, 1 - k, []), b.hand, k]; };
     // the hand's axes in the bind pose: x ahead, y down the arm, z toward the body
     const ux = AX * side, uy = AY, zx = AY * side, zy = -AX, wx = sx + ux * ARM, wy = SHY + uy * ARM;
@@ -341,9 +343,12 @@ class Builder {
       const c = this.skull(hatted ? 0.0085 : big ? 0.014 : 0.009); if (l.woman && !hatted) c.ball(0, 0.18, -0.02, 0.082, 0.092, 0.092, 0.03);
       const low = l.hairs === 'bob' ? 0.045 : l.hairs === 'short' ? 0.085 : 0.078;
       // the hair's edge: across the brow, down in front of the ear, round the nape
-      this.put(c.mesh([-0.13, 0.13, 0, 0.3, -0.165, 0.145], hc, (x, y, z) => {
+      const edge = (x, y, z) => {
         const brow = (l.woman ? 0.221 : 0.213) - 7.5 * x * x + (l.woman ? 0.1 : 0.04) * x; let d = lerp(low - 0.03, brow, ease(-0.012, 0.052, z)) - y; if (l.hairs === 'fringe') d = max(d, y - (0.178 + 0.012 * ease(0.02, -0.08, z))); return d * 0.8;
-      }), l.hair, HW, place);
+      }, s = c.mesh([-0.13, 0.13, 0, 0.3, -0.165, 0.145], hc, edge);
+      // (it lies down to the skin at its edge: cut off square, its sides stood out from the head like wings)
+      for (let k = 0; k < s.v.length; k += 3) { const t = 1 - ease(0, 0.024, -edge(s.v[k], s.v[k + 1], s.v[k + 2])); if (t > 0) for (let j = 0; j < 3; j++) s.v[k + j] -= s.n[k + j] * (c.grow + 0.003) * t; }
+      this.put(s, l.hair, HW, place);
       const m = new Clay(), fc = F(0.0085, 0.015);
       if (l.hairs === 'bun') m.ball(0, 0.222, -0.105, 0.04, 0.038, 0.036);
       if (l.hairs === 'tail') m.ball(0, hatted ? 0.15 : 0.205, -0.112, 0.021, 0.022, 0.024).rod(0, hatted ? 0.15 : 0.205, -0.122, 0, hatted ? 0.1 : 0.135, -0.146, 0.021, 0.03, 0.02).rod(0, hatted ? 0.1 : 0.135, -0.146, 0, 0.02, -0.13, 0.03, 0.01, 0.02);

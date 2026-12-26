@@ -482,9 +482,9 @@ export function buildFigure(mat, cols = FIGURE_COLORS) {
   // r4 body: the life jacket on or off (its shell is the index's last triangles: the range before them is
   // drawn without it; one mesh either way, no program added)
   let pfdOn = true, worn = { geo, pfdAt };
-  const range = () => worn.geo.setDrawRange(0, pfdOn ? Infinity : worn.pfdAt);
+  const range = () => worn.geo.setDrawRange(pfdOn ? worn.vestAt || 0 : 0, pfdOn ? Infinity : worn.pfdAt);
   const setPfd = (on) => { on = !!on; if (on === pfdOn) return; pfdOn = on; range(); };
-  // another body on the same bones and material (people-bodies.js: { geo, pfdAt }, its jacket last in the index too);
+  // another body on the same bones and material (people-bodies.js: { geo, pfdAt, vestAt }: its life jacket last in the index too, what the jacket goes in place of first);
   // null: the paddler's own back
   const wearMesh = (m) => { m = m || { geo, pfdAt }; if (m.geo === worn.geo) return; worn = m; mesh.geometry = m.geo; range(); };
   return { wearMesh, group, mesh, hat, bones, joints, poser, bind: P, setPfd, get pfd() { return pfdOn; } };

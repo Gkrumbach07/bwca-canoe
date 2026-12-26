@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
-const APP = process.env.APP || 'http://localhost:5313', OUT = path.resolve(arg('out', 'out-people')), SETS = arg('set', 'line,pose,store,camp,cost').split(','), MAP = arg('map', 'small'), EP = Number(arg('ep', '30'));
+const APP = process.env.APP || 'http://localhost:5313', OUT = path.resolve(arg('out', 'out-people')), SETS = arg('set', 'line,pose,store,camp,cost').split(','), MAP = arg('map', 'small'), EP = Number(arg('ep', '25'));
 mkdirSync(OUT, { recursive: true });
 function findPw() { if (process.env.PW) return process.env.PW; const base = path.join(homedir(), '.npm/_npx'); for (const d of existsSync(base) ? readdirSync(base) : []) { const p = path.join(base, d, 'node_modules/playwright-core'); if (existsSync(p)) return p; } return 'playwright-core'; }
 const { chromium } = createRequire(import.meta.url)(findPw());
@@ -23,7 +23,7 @@ const check = (name, pass, more) => { log(pass ? 'PASS' : 'FAIL', name, more); i
 try {
   await P.goto(`${APP}/?map=${MAP}`, { timeout: 200000, waitUntil: 'domcontentloaded' });
   await until(() => !!(window.__game && window.__game.title && typeof window.__game.step === 'function'));
-  await P.evaluate(async (EP) => { const g = window.__game, ep = g.world.entryPoints.find((e) => e.ep === EP); g.title.setPick('sandbox'); await g.title.newSeason(ep, { confirm: false }); }, EP);
+  await P.evaluate(async () => { const g = window.__game, ep = g.world.entryPoints.find((e) => e.ep === 30); g.title.setPick('sandbox'); await g.title.newSeason(ep, { confirm: false }); });
   await until(() => window.__game.title.state === 'game' && !window.__game.player.teleporting); await sleep(2500);
   await P.evaluate(async () => {
     const g = window.__game, T = g.THREE; window.requestAnimationFrame = () => 0; await new Promise((r) => setTimeout(r, 200));
@@ -56,11 +56,12 @@ try {
     window.__poseRow = (dt) => { const S = window.__S; S.bodies.forEach((b, i) => { const f = S.fs[i]; if (f.v) { f.x += Math.cos(f.heading) * f.v * dt; f.z -= Math.sin(f.heading) * f.v * dt; } b.pose(f, dt, () => S.y - 3); }); };
   });
   const take = async (name) => { const u = await P.evaluate(() => { window.__snap(); return window.__snap(); }); writeFileSync(path.join(OUT, `${name}.jpg`), Buffer.from(u.split(',')[1], 'base64')); log('shot', name); };
-  if (SETS.includes('line') || SETS.includes('pose')) await P.evaluate(() => window.__stage());
+  if (SETS.some((s) => ['line', 'near', 'pose'].includes(s))) await P.evaluate(() => window.__stage());
   if (SETS.includes('line')) for (const set of arg('rows', 'keepers,cast,visitors,party').split(',')) {
     const n = await P.evaluate((s) => window.__looks[s].length, set);
     for (let k = 0, j = 0; k < n; k += 7, j++) for (const back of [false, true]) { log(set, j, await P.evaluate(async ([s, k, back]) => { const row = window.__looks[s].slice(k, k + 7); await window.__row(row, { back }); return row.map((q) => q.name).join(', '); }, [set, k, back])); await take(`${set}-${j}-${back ? 'back' : 'front'}`); }
   }
+  if (SETS.includes('near')) for (const [n, set, ids] of [['a', 'keepers', [0, 1, 4]], ['b', 'keepers', [8, 9, 12]], ['c', 'cast', [0, 1, 7]], ['d', 'party', [4, 1, 6]]]) for (const back of [false, true]) { await P.evaluate(([s, i, back]) => window.__row(i.map((k) => window.__looks[s][k]), { gap: 0.8, dist: 2.1, look: 1.35, fov: 40, back }), [set, ids, back]); await take(`near-${n}-${back ? 'back' : 'front'}`); }
   if (SETS.includes('pose')) {
     for (const [name, i] of [['a', [1, 0, 5, 3, 2]], ['b', [6, 8, 9, 11, 12]]]) {
       const row = `window.__looks.keepers.filter((_, i) => ${JSON.stringify(i)}.includes(i))`;
@@ -88,14 +89,14 @@ try {
       for (let i = 0; i < 40; i++) { g.advance(1 / 60, 4); await new Promise((q) => setTimeout(q, 60)); } window.__calm();
       window.__from = (e2, l, f) => { const [ex, ez] = at(e2[0], e2[2]), [lx, lz] = at(l[0], l[2]); window.__view([ex, L.floorY + e2[1], ez], [lx, L.floorY + l[1], lz], f); };
       return { who: g.npcs.bodies.filter((q) => q.who).map((q) => `${q.who.person.name}: ${q.folk && q.folk.e ? q.folk.e.state : 'paddler'} ${q.folk && q.folk.isFar ? 'far' : 'near'}`), stats: window.__B.folkStats() };
-    }, EP); log('store', r); check('the store has its people in their own bodies', r.who.length > 0 && r.who.every((w) => /ready near/.test(w)), r.who.length);
+    }, EP); log('store', r); check('the store has its people in their own bodies', r.who.length > 0 && r.who.every((w) => /ready (near|far)/.test(w)), r.who.length);
     await P.evaluate(() => window.__from([0.2, 1.6, 1.2], [0.5, 1.1, -3.5], 68)); await take('store-1'); await P.evaluate(() => window.__from([0.5, 1.6, -0.8], [0.9, 1.25, -3.9], 60)); await take('store-2');
     await P.evaluate(() => window.__from([-0.2, 1.5, -0.6], [-1.6, 1.0, -2.6], 62)); await take('store-3');
   }
   if (SETS.includes('cost')) {
     const c = await P.evaluate(async () => {
-      const g = window.__game, gl = g.renderer.getContext(), px = new Uint8Array(4), B = g.npcs.bodies.filter((b) => b.who || b.lent), R = { calls: {}, tris: {}, ms: {} }, info = g.renderer.info; window.__from([0.2, 1.6, 1.2], [0.5, 1.1, -3.5], 68);
-      const set = (mode) => { for (const b of B) { const e = b.folk.e; if (mode === 'old') { b.fig.wearMesh(null); b.fig.hat.visible = !!b.who.person.figs[b.who.fig].look.wear.hat; } else { b.fig.hat.visible = false; b.fig.wearMesh(e.near); } } };
+      const g = window.__game, gl = g.renderer.getContext(), px = new Uint8Array(4), B = g.npcs.bodies.filter((b) => b.who && b.folk.e), R = { calls: {}, tris: {}, ms: {} }, info = g.renderer.info; window.__from([0.2, 1.6, 1.2], [0.5, 1.1, -3.5], 68);
+      const set = (mode) => { for (const b of B) { const e = b.folk.e; if (mode === 'old') { b.fig.wearMesh(null); b.fig.hat.visible = true; } else { b.fig.hat.visible = false; b.fig.wearMesh(e.near); } } };
       const progs = info.programs.length; info.autoReset = false; const all = { old: [], folk: [] };
       for (let r = 0; r < 8; r++) for (const mode of r % 2 ? ['old', 'folk'] : ['folk', 'old']) { set(mode); for (let k = 0; k < 24; k++) { info.reset(); const t = performance.now(); g.step(1 / 60, 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = performance.now() - t; if (k > 5) all[mode].push(ms); R.calls[mode] = info.render.calls; R.tris[mode] = info.render.triangles; } }
       info.autoReset = true; for (const m of ['old', 'folk']) { all[m].sort((x, y) => x - y); R.ms[m] = +all[m][all[m].length >> 1].toFixed(2); } R.people = B.length; R.programs = [progs, info.programs.length]; return R;

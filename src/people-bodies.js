@@ -7,7 +7,7 @@ import * as THREE from 'three';
 // they are, so nobody is seen to change; after WAIT the paddler's figure stands in, should the worker have failed.
 const KEEP = 40;           // bodies kept once nobody wears them
 const WAIT = 2500;         // ms
-const FAR = [12, 13.5];    // metres from you: past the second the coarse mesh, within the first the fine one
+const FAR = [7.5, 9];    // metres from you: past the second the coarse mesh, within the first the fine one
 const made = new Map();    // the look's words -> { key, near, far, state, use, wait: [] }
 let worker = null, seq = 0; const asked = new Map();
 
@@ -16,7 +16,7 @@ function mesh(m) {
   g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(m.col, 3));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(m.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(m.sw, 4, true));
   g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeBoundingSphere();
-  return { geo: g, pfdAt: m.pfdAt };
+  return { geo: g, pfdAt: m.pfdAt, vestAt: m.vestAt };
 }
 function start() {
   if (worker || typeof Worker === 'undefined') return worker;
