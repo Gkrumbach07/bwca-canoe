@@ -778,7 +778,7 @@ export function drawRegion(canvas, world, view, opts = {}) {
   const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
   let cx, cz, span;
   if (view.span) ({ cx, cz, span } = view);
-  else { const m = view.margin ?? 0.12; cx = (view.x0 + view.x1) / 2; cz = (view.z0 + view.z1) / 2; span = Math.max((view.x1 - view.x0) * (1 + m), ((view.z1 - view.z0) * (1 + m) * W) / H, 1500); }
+  else { const m = view.margin ?? 0.12; cx = (view.x0 + view.x1) / 2; cz = (view.z0 + view.z1) / 2; span = Math.max((view.x1 - view.x0) * (1 + m), ((view.z1 - view.z0) * (1 + m) * W) / H, sx(1500)); }
   const mPerPx = span / W, v = { x0: cx - span / 2, z0: cz - (H * mPerPx) / 2, mPerPx };
   const k = opts.k || W / 1040, toPx = (x, z) => [(x - v.x0) / mPerPx, (z - v.z0) / mPerPx];
   const detail = opts.detail || null;

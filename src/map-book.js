@@ -17,6 +17,7 @@
 // mark does (hud.onMarkClick) and the lake page (hud.onLakePage); journal.js makes it and turns to it.
 import { esc, plural, word, shortDate, fishSilhouette } from './hud.js';
 import { markOf } from './ep-start.js'; // round 2, entry points true to life: an entry point found at its start
+import { sx } from './scale.js'; // the small map
 import { KINDS } from './tasks.js';
 import { names } from './names.js';
 import { sheets, sheetAt, publicPortages } from './sheets.js'; // (st-p: publicPortages, the hidden carry left out)
@@ -36,7 +37,7 @@ const INDEX_EVERY = 1;       // s: the index page follows the game this often wh
 const HINT_WORD = { laketrout: 'lakers, deep', walleye: 'walleye at dusk', pike: 'pike in the weeds', smallmouth: 'smallmouth, rocky points', crappie: 'crappie at dusk', perch: 'perch', moose: 'moose at dawn', carry: 'a long carry', bear: 'a bear about' };
 const KIND_WORD = { ep: 'entry point', lake: 'lake', bay: 'bay', narrows: 'narrows', point: 'point', island: 'island', summit: 'summit', place: 'place', portage: 'portage', site: 'campsite', dock: 'outfitter', falls: 'falls', rapids: 'rapids', burn: 'burn' };
 const ft = (m) => Math.round(m / FT);
-const acresOf = (l, w) => (l.cells * w.cell * w.cell) / ACRE;
+const acresOf = (l, w) => (l.cells * (w.realCell || w.cell) ** 2) / ACRE;
 const acreWords = (a) => `${(a >= 100 ? Math.round(a / 10) * 10 : Math.max(1, Math.round(a))).toLocaleString('en-US')} ${a < 1.5 ? 'acre' : 'acres'}`;
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 // the wetlands round: what kind of water it is, from the bake's lake record (scripts/creeks.mjs): its flow, a pond under
@@ -283,7 +284,7 @@ export class MapBook {
     if (!q) { box.innerHTML = ''; return; }
     const res = this.search(q);
     box.innerHTML = res.length ? res.map((r) => {
-      const span = r.kind === 'lake' || r.kind === 'burn' ? Math.max(2500, (r.r || 500) * 3.2) : 2500;
+      const span = r.kind === 'lake' || r.kind === 'burn' ? Math.max(sx(2500), (r.r || sx(500)) * 3.2) : sx(2500);
       return `<div class="mb-hit"><button type="button" class="mb-row" data-go="${Math.round(r.x)},${Math.round(r.z)},${Math.round(r.kind === 'lake' ? 0 : r.r || 0)},${Math.round(span)}"><span class="k">${KIND_WORD[r.kind] || r.kind}</span><span><b>${esc(r.name)}</b>${r.sub ? `<span class="soft">${esc(r.sub)}</span>` : ''}</span></button>${r.lake ? `<button type="button" class="pbtn" data-lake="${r.lake}">page ›</button>` : ''}</div>`;
     }).join('') : `<p class="empty">Nothing by that name ${sheets.profile && sheets.view() === 'owned' ? 'on your sheets. The whole map is on the wall at any outfitter.' : 'on the map.'}</p>`;
   }
@@ -399,13 +400,13 @@ export class MapBook {
   // the lake's water (every piece the bake cut it in: the same name within reach), and the box round it
   pieces(id) {
     const w = this.w, L = w.lakes[id - 1], ids = new Set([id]);
-    if (L && L.name) for (const q of w.lakes) if (q && q.name === L.name && Math.hypot(q.cx - L.cx, q.cz - L.cz) < 25000) ids.add(q.id);
+    if (L && L.name) for (const q of w.lakes) if (q && q.name === L.name && Math.hypot(q.cx - L.cx, q.cz - L.cz) < sx(25000)) ids.add(q.id);
     return ids;
   }
   extent(id) {
     const w = this.w, L = w.lakes[id - 1], ids = this.pieces(id);
     let cells = 0; for (const k of ids) cells += w.lakes[k - 1].cells;
-    const R = Math.sqrt((cells * w.cell * w.cell) / Math.PI), reach = Math.min(30000, R * 4 + 600);
+    const R = Math.sqrt((cells * w.cell * w.cell) / Math.PI), reach = Math.min(sx(30000), R * 4 + sx(600));
     const r = lakeBox(w, ids, L.cx, L.cz, reach);
     return { ...(r.box || { x0: L.cx - R, z0: L.cz - R, x1: L.cx + R, z1: L.cz + R }), ready: r.ready };
   }
@@ -449,7 +450,7 @@ export class MapBook {
         <div class="foot"><span>${L.maxDepth ? 'depth contours in feet, from the DNR’s lake survey' : ''}</span></div></section>
       <section class="page right mb-facts"><div class="ribbon" aria-hidden="true"></div><div class="sc kicker">From the outfitter’s map</div>
         <div class="grid">${rows.map(([k, v]) => `<div class="lab">${k}</div><div>${v}</div>`).join('')}</div>
-        <div class="foot"><span>lakes and depths: Minnesota DNR · clarity: UMN LakeBrowser and the DNR</span><span><button type="button" class="pbtn" data-go="${Math.round(L.cx)},${Math.round(L.cz)},0,${Math.round(Math.max(2500, Math.sqrt(L.cells) * w.cell * 3))}">show it on the map ›</button></span></div></section>`;
+        <div class="foot"><span>lakes and depths: Minnesota DNR · clarity: UMN LakeBrowser and the DNR</span><span><button type="button" class="pbtn" data-go="${Math.round(L.cx)},${Math.round(L.cz)},0,${Math.round(Math.max(sx(2500), Math.sqrt(L.cells) * w.cell * 3))}">show it on the map ›</button></span></div></section>`;
     this.lakeEl.hidden = false;
     this.el.classList.add('lake-open');
     this.drawPortrait(id);

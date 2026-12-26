@@ -1,3 +1,4 @@
+import { Arrival } from './arrival.js';
 import { HS, KM, sx } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { clamp } from './rng.js';
@@ -177,7 +178,7 @@ export function lakeWords(l) {
 }
 // the Fisher-style sheet code for a point: letters east across the wilderness, numbers south
 export function sheetCode(world, x, z) {
-  const col = clamp(Math.floor((x - world.minX) / 20000), 0, 25), row = clamp(Math.floor((z - world.minZ) / 15000), 0, 98);
+  const col = clamp(Math.floor((x - world.minX) / sx(20000)), 0, 25), row = clamp(Math.floor((z - world.minZ) / sx(15000)), 0, 98);
   return `${String.fromCharCode(65 + col)}-${row + 1}`;
 }
 // an ink fish for the catch card, by species
@@ -249,6 +250,7 @@ export class Hud {
     this.host = null;            // 'book' while the sheet lies in the book's map tab (map-book.js)
     this.bookHost = null;        // the book, which M opens at its map tab (map-book.js sets it)
     this.overview = null;
+    this.arrival = new Arrival($('arrive'), { world, onName: (k, name) => this.showPlace(k, name, '', 2.6) });
     this.scaleShown = '';
     this._v = new THREE.Vector3();
     // round A join (load time): the overview (3.6 MB, the largest download at the start, a third of it) is wanted only
@@ -866,6 +868,7 @@ export class Hud {
     air.classList.toggle('lines', this.el.lines.children.length > 0); // the place title keeps above live lines
     this.updateCompass(ctx);
     this.updateTitles(ctx);
+    if (!ctx.shell) this.arrival.update(!!this.paper);
     this.updatePrompt(ctx);
     this.updateBalance(ctx);
     this.updateFishing(ctx);
@@ -929,12 +932,11 @@ export class Hud {
     if (id > 0 && id !== this.lastLakeId) {
       const name = w.lakeName(id);
       if (name) {
-        const l = w.lakes[id - 1], trip = outfitter && outfitter.trip;
         const dayW = this.dayWords(ctx);
         const kicker = `${dayW ? `${dayW} · ` : ''}${clock12(day.hours)}${wind ? ` · ${wind.label.toLowerCase()} from the ${wind.compassLong}` : ''}`;
         // (the owner, 2026-10-31: the lake's name, not "two portages from the landing · 12 km paddled": the trip's count
         // is chatter here)
-        this.showPlace(kicker, name, lakeWords(l));
+        this.arrival.at(id, kicker, !!(this.settings && !this.settings.showTitles)); // (the card: arrival.js)
       }
       this.lastLakeId = id;
     } else if (id > 0) this.lastLakeId = id;
