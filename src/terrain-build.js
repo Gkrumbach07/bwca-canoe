@@ -23,7 +23,7 @@ const C = {
   // the lake bed by depth, seen through the water where it is clear: pale sand in the shallows, then
   // boulder-and-weed olive, then the dark green of a drop-off, then the near-black of a deep hole
   bedSand: hex(0xc4b894), bedShelf: hex(0x9fa478), bedWeed: hex(0x6f8a66), bedDeep: hex(0x4d6a63), bedHole: hex(0x3a5250),
-  rock: hex(0xc2ab9a), rockDark: hex(0xab9a90), rockLichen: hex(0xb6ab92),
+  rock: hex(0xe0c6b0), rockDark: hex(0xc6b1a3), rockLichen: hex(0xd0bfa4),
   // the forest floor is needle duff, not grass: a calm warm tan in the sun (forest), golden in the sunny
   // stands (forestLight), a cool grey-brown under a thick canopy (forestDark); moss comes in below. The
   // meadow is a light yellow-green, the burn an olive (its fireweed, grass, bracken and blueberry over the old char: the
@@ -150,9 +150,9 @@ export const SPLAT = [
   { name: 'moss', lit: MOSS.lit, shade: MOSS.shade, shadeK: 1 },
   { name: 'meadow', lit: C.meadow, shade: SHADE.meadow, shadeK: 0.7 },
   { name: 'burn', lit: C.burn, shade: SHADE.burn, shadeK: 0.7 },
-  { name: 'rock', lit: C.rock, shade: hex(0x8d8380), shadeK: 0.6 },
-  { name: 'rockDark', lit: C.rockDark, shade: hex(0x7a7374), shadeK: 0.6 },
-  { name: 'rockLichen', lit: C.rockLichen, shade: hex(0x868070), shadeK: 0.6 },
+  { name: 'rock', lit: C.rock, shade: hex(0x9c9290), shadeK: 0.6 },
+  { name: 'rockDark', lit: C.rockDark, shade: hex(0x878083), shadeK: 0.6 },
+  { name: 'rockLichen', lit: C.rockLichen, shade: hex(0x938c80), shadeK: 0.6 },
   { name: 'shore', lit: SHORE.lit, shade: SHORE.shade, shadeK: 0.5 },
   { name: 'cliff', lit: hex(0xa9988c), shade: hex(0x776e69), shadeK: 0.5 },
   { name: 'talus', lit: hex(0x948a82), shade: hex(0x716a65), shadeK: 0.5 },

@@ -314,7 +314,7 @@ function cut(planes, n, depth) {
 
 // The granite's colours (linear, via THREE.Color): a pink-grey and a cooler grey for the faces, the pale warm
 // grey the drybrush lifts the edges to, a pale sage lichen and a dark one.
-const GRANITE = [0xc4ab9b, 0xbda89b, 0xc8b09c, 0xb8a79c].map((h) => new THREE.Color(h));
+const GRANITE = [0xdcc0ae, 0xd3bbac, 0xe0c5af, 0xcdb9ac].map((h) => new THREE.Color(h));
 
 // Paint and bake: the colour per vertex, then the occlusion against a ground plane.
 // `bakeTilt`: turn the rock this far about z for the bake (a slanted rock stands tilted, its tail in the ground).

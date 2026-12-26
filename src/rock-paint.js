@@ -66,7 +66,7 @@ vec3 rockPaint(vec3 albedo, vec3 p, vec3 n, float px, float marks) {
     float up = smoothstep(0.35, 0.7, n.y);
     float s1 = lookFbm(p.xz / 0.9 + p.y * 0.7, 301u, 2), s0 = lookNoise(p.xz / 5.0, 303u), w1 = max(0.02, px * 0.6);
     float sage = smoothstep(0.68 - 0.14 * s0 - w1, 0.68 - 0.14 * s0 + w1, s1) * up * lookFade(0.9, px);
-    albedo = mix(albedo, uRockLichen[0], 0.6 * sage);
+    albedo = mix(albedo, uRockLichen[0], 0.42 * sage);
     float s2 = lookNoise(p.xz / 0.22 + p.y * 2.0, 305u), w2 = max(0.03, px * 2.5);
     float dab = smoothstep(0.84 - w2, 0.84 + w2, s2 * (0.55 + 0.75 * lookNoise(p.xz / 1.7 + 9.0, 307u))) * smoothstep(0.1, 0.5, n.y) * lookFade(0.3, px);
     albedo = mix(albedo, uRockLichen[1], 0.65 * dab);
