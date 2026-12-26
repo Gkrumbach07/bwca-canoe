@@ -300,7 +300,10 @@ B = await openGame(GB, `&join=${code}`);
 await until(B, () => { const c = document.getElementById('coop-card'); return c && !c.hidden && document.getElementById('coop-code'); });
 await B.click('#coop-go');
 await until(B, () => window.__game.coop.role === 'guest' && window.__game.title.state === 'game' && !window.__game.player.teleporting, null, 120000);
-await until(B, () => window.__game.coopGive.mine, null, 20000);
+// (asked again every few seconds until the host answers: how long it took, and what each side saw if it is slow)
+{ const t0 = Date.now(); let said = 0; const look = () => ({ mine: window.__game.coopGive.mine, claimAgo: Math.round(performance.now() - window.__game.coopGive.claimT), host: !!window.__game.coopGive.host(), live: window.__game.coop.live, relay: window.__game.coop.relay && window.__game.coop.relay.state, role: window.__game.coop.role, peers: window.__game.coop.peers().map((q) => [q.id, !!q.host]), hidden: document.hidden, frames: window.__game.renderer.info.render.frame });
+  while (!(await B.evaluate(() => window.__game.coopGive.mine))) { const d = Date.now() - t0; if (d > 60000) break; if (d > 15000 * (said + 1)) { said++; log('slow', d, JSON.stringify({ guest: await B.evaluate(look), host: await A.evaluate(look) })); } await new Promise((r) => setTimeout(r, 200)); }
+  const ms = Date.now() - t0; check('the host answers a friend who is back within 20 s', ms < 20000, { ms }); }
 const backSig = await B.evaluate(invSig), backMoney = await B.evaluate(() => window.__game.profile.money);
 check('rejoin: the same inventory and purse from the host', backSig === keepSig && backMoney === keepMoney, { money: [keepMoney, backMoney], sameInventory: backSig === keepSig, bytes: keepSig.length });
 await B.evaluate(() => window.__game.coop.leave());

@@ -32,6 +32,7 @@ import { PropBuilder, propMaterial, movingPropMaterial, TILE } from './prop-kit.
 import { itemDef } from './items.js';
 import { restBow } from './bow-model.js';
 import { clayModel, CLAY_KEYS } from './clay-shapes.js';
+import { fishTris, lureTris } from './catch-models.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);
@@ -54,7 +55,7 @@ const cord = (b, pts, r, col, sides = 4) => b.tube(pts, r, sides, TILE.ROPE, col
 // --- the colours ----------------------------------------------------------------------------------------------------
 const COL = { rope: 0xcbbf9a };
 // the length a fish is drawn at when none is known (cm)
-const FISH_CM = { walleye: 45, pike: 70, smallmouth: 38, laketrout: 60, crappie: 25, perch: 22 };
+const FISH_CM = { walleye: 45, pike: 70, smallmouth: 38, laketrout: 60, crappie: 25, perch: 22, fish: 40 };
 // what a forage item looks like in its cup
 const FORAGE_LOOK = {
   strawberries: 0xc8302a, juneberries: 0x4c2a48, blueberries: 0x3c4c8c, raspberries: 0xb8323a, pincherries: 0xb02424,
@@ -66,12 +67,17 @@ const FORAGE_LOOK = {
 // (a point in the rest frame; defaults per hold), and tinted: true when the def's tint colours it (a geometry per tint).
 const MODELS = {};
 // The Unity game's pack items (clay-shapes.js) are most of them: here only how a hand takes each. The rest are below.
-const UPRIGHT = 'bowl plate fillet pancakes bannock bar granola cup stove canister tube camera map toque cap lure card brooch reel book tin paper radio tincup makersplate board cartridge can butt lens foxfire chaga pie'.split(' ');
+const UPRIGHT = 'bowl plate fillet pancakes bannock bar granola cup stove canister tube camera map toque cap card brooch reel book tin paper radio tincup makersplate board cartridge can butt lens foxfire chaga pie'.split(' ');
 const POINT = 'saw axe hatchet knife net spoon pan'.split(' '), BY_THE_TOP = 'headlamp secchi crate berrypail'.split(' ');
 for (const key of CLAY_KEYS) MODELS[key] = { clay: true, hold: UPRIGHT.includes(key) ? 'upright' : POINT.includes(key) ? 'point' : 'hang', up: BY_THE_TOP.includes(key) ? 'y' : 'x' };
 // the ones whose look goes by the item itself (a sack of flour is not a bag of apricots): a geometry an item
-const BY_ITEM = new Set('bag pouch bowl cup coffee tube tentbag stove sleepbag jacket net spoon lure can tin axe book glassbottle cedaryoke pad'.split(' '));
+const BY_ITEM = new Set('bag pouch bowl cup coffee tube tentbag stove sleepbag jacket net spoon can tin axe book glassbottle cedaryoke pad'.split(' '));
 const model = (key, spec) => { MODELS[key] = { hold: 'hang', up: 'x', ...spec }; };
+// the fish and the tackle: the ones on your line and your stringer too (catch-models.js)
+// a fish lying on its side, built 1 m long (scaled to its length): head +x, back toward +z, the up side +y
+model('fish', { grip: [0.44, 0.03, 0.02], tinted: false, build: (b, o) => fishTris(o.species, true).into(b, TILE.PLAIN) });
+const LURE_LONG = { jig: 0.104, jigminnow: 0.104, spinner: 0.128, spinnerbait: 0.152, crankbait: 0.165, lazyike: 0.144, topwater: 0.144, cedarminnow: 0.144 }; // (metres; a spoon 0.128: a little bigger than life, so they read)
+model('lure', { hold: 'upright', tinted: true, build: (b, o) => { const T = lureTris(o.lure || 'jig', o.tint), [x0, x1] = T.spanX(); return T.into(b, TILE.PLAIN, (LURE_LONG[o.lure] || 0.128) / (x1 - x0)); } });
 
 // wood and the woods' things -------------------------------------------------------------------------------------------
 // a dead branch, a short log, a dead pole, an armful of split wood (as chores.js's pieces, lying on the ground)
@@ -141,7 +147,7 @@ const KEY_OF_ID = {
   'wood:branch': ['branch'], 'wood:log': ['log'], pole: ['pole'], firewood: ['firewood'],
   hatchet: ['hatchet'], chaga: ['chaga'],
   // the found and the kept things (the def's own model, where it names one, is a plain box)
-  waltmatches: ['tin'], ertin: ['tin'], oldtin: ['can'], coffeecan: ['can'], woolsocks: ['socks'], guestbook: ['book'], redlens: ['lens'], foxfire: ['foxfire'],
+  'lure:hapjigs': ['tin'], waltmatches: ['tin'], ertin: ['tin'], oldtin: ['can'], coffeecan: ['can'], woolsocks: ['socks'], guestbook: ['book'], redlens: ['lens'], foxfire: ['foxfire'],
   rye1928: ['glassbottle'], samplebottle: ['glassbottle'], leolid: ['board'], shovelblade: ['blade'], cigbutt: ['butt'], scanner: ['radio'],
   waltpan: ['pan'], waltspoon: ['spoon'], flarecase: ['cartridge'], geneslide: ['paper'], dennycard: ['paper'], dancard: ['paper'], receipt19: ['paper'], kosirfolder: ['paper'],
   mackinaw: ['jacket'], grandspoon: ['spoon'], builderplate: ['makersplate'], springcup: ['tincup'], 'snack:wildblue': ['berrypail'],
@@ -236,14 +242,18 @@ export function modelGeometry(itemId, data = null, { open = false } = {}) {
     GEOS.set(gk, g);
   }
   // the size it is drawn at: a fish by its length (built a metre long), anything else as built
-  const cm = data && Number.isFinite(+data.length) ? +data.length : key === 'fish' ? FISH_CM[v.species] || 40 : null;
+  const cm = data && Number.isFinite(+data.length) ? +data.length : key === 'fish' ? FISH_CM[v.species] || FISH_CM.fish : null;
   return { ...g, scale: key === 'fish' ? cm / 100 : 1 };
 }
 // the same thing upright and facing you, its parts told apart: for its icon (scripts/bake-icons.mjs), never in the game
 export function pictureGeometry(itemId) {
-  const l = look(itemId); if (!l || !(MODELS[l.key] || {}).clay) return null;
-  const v = variantOf(l, itemId);
-  return { key: l.key, ...v, geo: clayModel(l.key, { tint: l.tint != null ? C(l.tint) : null, def: l.def, id: itemId, data: null, ...v, icon: l.def.icon, picture: true }).geo };
+  const l = look(itemId); if (!l) return null;
+  const v = variantOf(l, itemId), clay = (MODELS[l.key] || {}).clay, catches = l.key === 'fish' || l.key === 'lure'; if (!clay && !catches) return null;
+  const tint = l.tint != null ? C(l.tint) : null;
+  if (clay) return { key: l.key, ...v, geo: clayModel(l.key, { tint, def: l.def, id: itemId, data: null, ...v, icon: l.def.icon, picture: true }).geo };
+  // (a fish's side, a lure's up side toward you; its head up)
+  const geo = MODELS[l.key].build(new PropBuilder(), { tint, ...v }).build(); geo.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1));
+  return { key: l.key, ...v, geo };
 }
 export function itemMaterial() { return movingPropMaterial(); }
 // a mesh of an item at rest (stream C's uniques lying in the world): bottom at y = 0, centred, the long side along +x

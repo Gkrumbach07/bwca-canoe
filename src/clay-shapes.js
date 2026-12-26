@@ -22,7 +22,6 @@ const shape = (key, frame, long, make, sx = 1, sy = 1) => { S[key] = { frame, lo
 // --- small helpers
 const buckle = (c, x, y, z, s, col) => c.tube(col, s * 0.18, true, [P(x - s * 0.7, y - s * 0.6, z), P(x + s * 0.7, y - s * 0.6, z), P(x + s * 0.7, y + s * 0.6, z), P(x - s * 0.7, y + s * 0.6, z)], { sides: 4 });
 const bail = (c, col, r, half, y0, rise) => c.tube(col, r, false, Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * PI; return P(-Math.cos(a) * half, y0 + Math.sin(a) * rise); }), { sides: 4 });
-const eye = (c, x, y, r = 0.55) => c.tube(hex(0x9a9fa6), 0.16, true, hoop(x, y, 0, r, r, 8));
 function hook(c, x, y, s, treble, rz = 0) {
   for (const ry of treble ? [0, 180] : [0]) { c.at(x, y, 0.1, 0, ry, rz, s).tube(H.hook, 0.2, false, way(2, false, P(0, 0.4), P(0, -2.6), P(0.35, -3.9), P(1.4, -4.3), P(2.3, -3.6), P(2.4, -2.3))); c.tube(H.hook, 0.15, false, [P(2.4, -2.3), P(1.8, -2.9)]); }
   c.at();
@@ -143,44 +142,10 @@ shape('cup', 'stand', 0.13, (c, o, t) => {
   c.tube(hex(0x453731), (f) => 0.2 + 0.75 * Math.sin(PI * (0.08 + 0.86 * f)) ** 0.8, false, way(3, false, P(-1.6, 8, 1), P(0.4, 9, 3.4), P(1.8, 7.4, 4.9), P(1.2, 4.6, 4.8), P(2.4, 2.6, 4.4)), { sides: 6 });
 });
 
-// --- the fish: made head up, the back to the left; the same marks on both faces (one may see either) -------------------
-const FISH = {
-  walleye: [0x6a6430, 0xc0a648, 0xf6eed2, 0xa8924a, 0x5a5530, 5.7], pike: [0x4f6638, 0x7d9450, 0xefe6c4, 0xb87a3a, 0xe2dc9c, 4.1], smallmouth: [0x5a5630, 0x9a8a4c, 0xefe2bc, 0x7a7042, 0x57502c, 7],
-  laketrout: [0x4f6266, 0x7f9496, 0xf0e6cc, 0xc9764a, 0xe6e2c6, 5.4], perch: [0x5f6a30, 0xe0b840, 0xf6ecc8, 0xe0702a, 0x4c5a2c, 6.8], crappie: [0x57646a, 0xb9c4bc, 0xf4efdc, 0x7a878a, 0x3f4a52, 9.6],
-};
-shape('fish', 'fish', 1.08, (c, o) => {
-  const sp = FISH[o.species] ? o.species : 'walleye', F = FISH[sp], [back, side, belly, fin, mark] = F.slice(0, 5).map(hex), deep = F[5], pike = sp === 'pike', crap = sp === 'crappie', trout = sp === 'laketrout';
-  const both = (fn) => { fn((a) => a); fn((a) => 2 * PI - a); };
-  // the fins, behind the body; y is along it: the tail's root at 7, the nose at 45
-  c.cut(fin, 0.5, 0, -deep * 0.2, 8.6, -deep * 0.62, 4, -deep * 0.86 - 1, -0.8, 0, 3.2, deep * 0.86 + 1, -0.8, deep * 0.62, 4, deep * 0.2, 8.6);
-  if (sp === 'walleye') c.slab(H.white, 0.7, 0, deep * 0.86 + 0.9, -0.7, deep * 0.5, 0.9, deep * 0.62, 2.8, deep * 0.8, 2.4);
-  let bx = -deep * 0.86;
-  const dorsal = (y0, y1, h, spiny) => { const p = []; for (let k = 0; k < 7; k++) { const f = k / 6, up = spiny ? Math.sin(PI * (0.18 + 0.76 * f)) * (k % 2 ? 1.04 : 0.82) : Math.sin(PI * (0.12 + 0.74 * f)); p.push(bx - h * up, y0 + (y1 - y0) * f - h * 0.3); } p.push(bx + deep * 0.5, y1, bx + deep * 0.6, y0); c.slab(spiny ? dark(fin, 0.1) : fin, 0.45, 0, ...p); };
-  if (crap) dorsal(16, 28, 4, false);
-  else if (pike) { bx = -deep * 0.62; dorsal(11.5, 18, 3.2, false); }
-  else if (trout) { dorsal(22.5, 28.5, 3, false); bx = -deep * 0.34; dorsal(12, 14, 1.4, false); }
-  else { dorsal(24.5, 34, 3.2, true); dorsal(15, 23.5, 2.8, false); }
-  const vx = deep * (pike ? 0.42 : 0.52); c.cut(fin, 0.45, 0, vx, 18.5, vx + 3.4, 14.4, vx + 2.2, 12, vx - 1.6, 12.6).cut(fin, 0.45, 0, deep * 0.8, 29.5, deep * 0.8 + 3.2, 24.4, deep * 0.8 + 1, 23.6, deep * 0.5, 26);
-  const k1 = pike ? 0.86 : 1, k2 = pike ? 0.8 : 1;
-  c.loft((t, a) => { const x = Math.cos(a); return x > 0.52 ? belly : x < -0.5 ? back : side; }, 40, 2, [6.5, deep * 0.24, 0.7], [11, deep * 0.3, 1.2], [18, deep * 0.72, 2.5, 2, 0.1], [26, deep, 3.4, 2, 0.2], [33, deep * 0.97, 3.4, 2, 0.1], [38.5, deep * 0.74 * k1, 2.8], [42.5, deep * 0.44 * k2, 1.9, 2.2, 0.2], [45, deep * 0.16, 0.7, 2.4, 0.3]);
-  const spots = (n, a0, da, m, rt, ra) => { for (let k = 0; k < n; k++) both((A) => c.dab(mark, 0.9 + 3.7 * ((k * 0.618) % 1), A(PI * (a0 + da * (k % m))), rt * (0.8 + 0.5 * hash(k, 2)), ra, 0.1, 5)); };
-  if (sp === 'walleye') for (let k = 0; k < 5; k++) both((A) => c.patch(mark, 1.0 + k * 0.72, 1.38 + k * 0.72, A(PI * 0.98), A(PI * 0.6), 0.1, 0.55));
-  else if (pike) spots(20, 0.36, 0.09, 5, 0.11, 0.1);
-  else if (sp === 'smallmouth') for (let k = 0; k < 8; k++) both((A) => c.patch(mark, 0.95 + k * 0.46, 1.13 + k * 0.46, A(PI * 0.84), A(PI * 0.38), 0.1, 0.5));
-  else if (trout) spots(24, 0.36, 0.1, 6, 0.08, 0.08);
-  else if (sp === 'perch') for (let k = 0; k < 6; k++) both((A) => c.patch(mark, 1.0 + k * 0.62, 1.3 + k * 0.62, A(PI * 0.98), A(PI * 0.33), 0.1, 0.75));
-  else spots(22, 0.34, 0.11, 6, 0.12, 0.09);
-  // the gill's edge, the side fin, the eye, the mouth
-  const small = 5.7 / Math.max(5, deep), et = 5.42, ea = PI * 0.655, gx = deep * 0.18;
-  both((A) => {
-    c.patch(dark(side, 0.42), 4.4, 4.54, A(PI * 0.3), A(PI * 0.74), 0.12); c.patch(dark(side, 0.55), 6.05, 6.8, A(PI * 0.38), A(PI * 0.43), 0.12);
-    c.dab(hex(sp === 'walleye' ? 0xf2ecc8 : sp === 'smallmouth' ? 0xc84a2a : 0xe8c860), et, A(ea), 0.26, 0.21 * small, 0.13, 9).dab(hex(0x262731), et, A(ea), 0.16, 0.13 * small, 0.22, 8);
-  });
-  for (const s of [1, -1]) c.at(gx, 31.2, 3.35 * s, 8 * s, 0, 200).slab(pale(fin, 0.15), 0.35, 0, 0, 0, 1.6, 2.4, 1.1, 5.6, -0.6, 5.8, -1.3, 2.6); c.at();
-  c.grip = P(0, 42, 0);
-});
+// --- fish, off the bone and on a plate (the whole ones are catch-models.js's); its side's colour shows in the crust
+const SIDE = { walleye: 0xc0a648, pike: 0x7d9450, smallmouth: 0x9a8a4c, laketrout: 0x7f9496, perch: 0xe0b840, crappie: 0xb9c4bc };
 shape('fillet', 'lie', 0.24, (c, o, t) => {
-  const meat = o.species === 'game' ? t : o.species === 'laketrout' ? hex(0xe89a78) : hex(0xf0d8c4), skin = o.species === 'game' ? dark(t, 0.2) : hex((FISH[o.species] || FISH.walleye)[1]);
+  const meat = o.species === 'game' ? t : o.species === 'laketrout' ? hex(0xe89a78) : hex(0xf0d8c4), skin = o.species === 'game' ? dark(t, 0.2) : hex(SIDE[o.species] || SIDE.walleye);
   for (const [x, z, r] of [[-3.2, 0, 5], [3.2, 0.3, -5]]) {
     c.at(x, 0, z, 0, 0, r).loft((q, a) => (a > PI * 1.02 ? skin : meat), 36, 2, [0, 0.5, 0.4], [3, 1.7, 0.8], [10, 2.9, 1.2], [18, 3.1, 1.3], [23, 2.3, 1], [25, 0.6, 0.5]).patch(dark(meat, 0.16), 0.5, 4.5, PI * 0.47, PI * 0.53);
     for (let k = 0; k < 5; k++) for (const [a0, a1] of [[0.56, 0.86], [0.44, 0.14]]) c.patch(mix(meat, H.white, 0.6), 0.9 + k * 0.75, 1.04 + k * 0.75, PI * a0, PI * a1, 0.1, 0.6);
@@ -188,52 +153,12 @@ shape('fillet', 'lie', 0.24, (c, o, t) => {
 });
 shape('plate', 'stand', 0.27, (c, o) => {
   c.loft(H.enamel, 40, 1, [0, 11, 5.4], [1.4, 15, 8.4], [1.9, 15.4, 8.8], [1.5, 13, 7]).loft(H.white, 40, 1, [1.7, 15.6, 9], [2.3, 15.6, 9], [2.31, 14.4, 8], [1.75, 14.4, 8]);
-  const gold = o.species === 'game' ? hex(0x8a4a28) : mix(hex(0xd08a34), hex((FISH[o.species] || FISH.walleye)[1]), 0.22);
+  const gold = o.species === 'game' ? hex(0x8a4a28) : mix(hex(0xd08a34), hex(SIDE[o.species] || SIDE.walleye), 0.22);
   for (const [x, y, z, r] of [[-0.6, 2.6, -2.4, 7], [0.8, 3.4, 2.2, -6]]) { c.at(x, y, z, 0, r, 90).loft(gold, 28, 2, [-11, 0.5, 0.6], [-8, 1.3, 2.2], [0, 1.6, 3], [7, 1.4, 2.4], [11, 0.5, 0.7]); for (let k = 0; k < 5; k++) c.dab(k % 2 ? pale(gold, 0.3) : dark(gold, 0.35), 0.9 + k * 0.55, PI * (0.05 + 0.09 * (k % 3)), 0.17, 0.3); }
   c.at(); leaf(c, hex(0x6f9a4a), 10, 2.6, 4.4, 5, -60, -60);
 });
 
 // --- tackle ------------------------------------------------------------------------------------------------------------
-shape('lure', 'lie', 0.115, (c, o, t0) => {
-  const k = o.lure || 'jig', t = o.tint;
-  if (o.id === 'lure:hapjigs') return tin(c, 'jigs', hex(0xa0a4a8));
-  if (k === 'jig' || k === 'jigminnow') {
-    const min = k === 'jigminnow', q = t || hex(min ? 0xd96a2a : 0xd0b83a);
-    c.tube(H.hook, 0.24, false, way(2, false, P(0, 5.6), P(0.2, 1), P(0.4, -3.4), P(1.6, -5), P(3.4, -4.4), P(3.9, -2.2))).tube(H.hook, 0.18, false, [P(3.9, -2.2), P(3, -3)]);
-    if (min) c.loft((x, a) => hex(Math.cos(a) < -0.1 ? 0x5f7078 : 0xdfe4dc), 22, 1, [-7.4, 0.4, 0.3], [-3, 1.5, 0.9], [1.4, 1.8, 1.1], [4.4, 1.1, 0.9]).cut(hex(0x8fa0a4), 0.3, 0, 0, -6.8, -1.9, -10, 0, -9, 1.9, -10);
-    else { c.loft(q, 22, 1, [-4.4, 1.1, 0.9], [-1, 1.4, 1.2], [3.6, 1.5, 1.3]); for (let i = 0; i < 4; i++) c.patch(dark(q, 0.25), 0.35 + i * 0.42, 0.48 + i * 0.42, PI * 0.12, PI * 0.88); c.tube(q, (f) => 1 - 0.55 * f, false, way(3, false, P(0, -4), P(-0.6, -6.6), P(-3, -7.8), P(-4.2, -5.6), P(-3, -4.2)), { sides: 5 }); }
-    c.ball(min ? q : H.red, 0, 5.4, 0, 2.2).ball(H.white, 0.6, 5.9, 1.8, 0.75, 0.75, 0.4, 12).ball(H.black, 0.6, 5.9, 2.1, 0.4, 0.4, 0.3, 10); return eye(c, -1.6, 7.4);
-  }
-  if (k === 'spinner') {
-    const b = t || H.brass; c.tube(hex(0x9a9fa6), 0.2, false, [P(0, 8), P(0, -6)]); eye(c, 0, 8.6, 0.7);
-    c.at(1.4, 3.4, 0.9, 0, 0, -14).cut(b, 0.35, 0, 0, 4.6, 1.7, 2.4, 2.1, -1.4, 0, -4.4, -2.1, -1.4, -1.7, 2.4).at().lathe(H.red, 16, 0.5, -0.6, 1.05, 0, 1.05, 0.9, 0.5, 1.5).lathe(b, 18, 0.7, -4.4, 1.3, -3.6, 1.3, -1.6, 0.7, -0.8); return hook(c, 0, -5.6, 1.05, true);
-  }
-  if (k === 'spinnerbait') {
-    const q = t || hex(0xb8d03a); c.tube(hex(0x9a9fa6), 0.24, false, way(2, false, P(-1, -2), P(-3.6, 3.4), P(-4.2, 5.2), P(-2.4, 5.4), P(4, 5.8))).at(5.4, 3.2, 0.5, 0, 0, 12).cut(H.brass, 0.35, 0, 0, 3.6, 1.5, 1.4, 1.4, -1.8, 0, -4.8, -1.4, -1.8, -1.5, 1.4).at(); hook(c, 0.2, -3, 1.1, false);
-    for (let i = 0; i < 9; i++) { const f = i / 8 - 0.5; c.tube(i % 3 === 0 ? H.white : i % 3 === 1 ? q : dark(q, 0.2), (r) => 0.5 - 0.2 * r, false, [P(-0.8, -2, 0.4), P(0.6 + f * 4, -4.6, 0.9), P(1.2 + f * 8.4, -9.4 + Math.abs(f) * 2, 0.6)], { sides: 3 }); }
-    return c.ball(q, -1.1, -1.4, 0.3, 1.7, 1.5, 1.7).ball(H.black, -0.8, -1, 1.8, 0.45, 0.45, 0.3, 10);
-  }
-  if (k === 'spoon' || k === 'silverminnow' || k === 'copperspoon') {
-    const weed = k === 'silverminnow', copper = k === 'copperspoon', q = t || hex(copper ? 0xc8703a : weed ? 0xc7c9cc : 0xc8322e); hook(c, 0, -5.8, 1.05, !weed);
-    c.loft(q, 24, 2, [-6.4, 0.7, 0.25], [-4.6, 2.3, 0.6], [-1, 3, 0.75], [3.4, 2.1, 0.6], [6.6, 1, 0.35], [7.6, 0.4, 0.25]);
-    if (weed) c.tube(hex(0x8d939b), 0.18, false, way(2, false, P(0.2, 5.6, 0.8), P(1.7, 1, 1.6), P(2.4, -6, 1.4), P(2.5, -8.4, 0.6)));
-    else if (copper) for (let i = 0; i < 14; i++) c.dab(i % 2 ? dark(q, 0.2) : pale(q, 0.4), 0.7 + 3.6 * ((i * 0.618) % 1), PI * (0.28 + 0.44 * hash(i, 3)), 0.17, 0.17, 0.08, 5);
-    else c.patch(H.cream, 0.6, 3.9, PI * 0.38, PI * 0.62, 0.08);
-    return eye(c, 0, 8.2, 0.6);
-  }
-  const top = k === 'topwater', ban = k === 'lazyike', joint = k === 'crankbait', q = t || hex(ban ? 0xd8b83a : top ? 0xe8e2d0 : 0x6f8a52);
-  const back = joint ? hex(0x3a4f68) : top ? H.red : ban ? hex(0x3b3c46) : dark(q, 0.25), belly = ban ? q : top ? H.cream : H.white, side = joint ? hex(0xc3ced2) : top ? H.cream : ban ? q : hex(0xd9c88a);
-  const pt = (n) => (u, a) => { const x = Math.cos(a); return top ? (u > 3.05 ? back : belly) : x < -0.35 ? back : x > 0.6 ? belly : side; };
-  hook(c, 0.9, 2.6, 0.82, true, 24); hook(c, 0, -7.4, 0.82, true);
-  if (ban) c.loft(pt(), 24, 2, [-7.4, 0.6, 0.6, 2, 1.4], [-4, 1.7, 1.5, 2, 0.1], [0, 2.1, 1.9, 2, -0.6], [4, 1.9, 1.8, 2, 0], [7.2, 1.5, 1.4, 2, 1.4], [8, 0.6, 0.6, 2, 1.8]);
-  else if (joint) c.loft(pt(), 24, 1, [-7.6, 0.5, 0.4], [-4, 1.4, 1.1], [-1.4, 1.7, 1.3]).tube(H.steel, 0.2, true, hoop(0, -0.7, 0, 0.5, 0.9, 6)).loft(pt(), 24, 2, [0, 1.7, 1.3], [3.4, 2.1, 1.7], [6.6, 1.6, 1.3], [8.4, 0.5, 0.5]);
-  else c.loft(pt(), 24, 2, [-7.6, 0.5, 0.4], [-4.6, 1.4, 1.1], [0.4, 2, 1.6], [5, 1.9, 1.6], [8, top ? 1.3 : 0.7, top ? 1.2 : 0.6], [8.6, top ? 0.9 : 0.2, top ? 0.8 : 0.2]);
-  if (ban) for (let i = 0; i < 4; i++) c.dab(H.red, 1 + i * 0.7, PI * 0.45, 0.17, 0.35, 0.08, 6);
-  else if (!top && !joint) for (let i = 0; i < 4; i++) c.patch(back, 1.1 + i * 0.6, 1.36 + i * 0.6, PI * 0.72, PI * 0.34, 0.08, 0.7);
-  const et = joint ? 1.9 : 3.55; c.dab(H.white, et, PI * 0.55, 0.28, 0.42, 0.09, 8).dab(H.black, et, PI * 0.55, 0.15, 0.24, 0.16, 6);
-  if (joint) c.at(1.4, 9, 0, 0, 0, -38).cut(hex(0xcfe0e2), 0.3, 0, -0.9, -1.4, 0.9, -1.4, 1.4, 2, 0, 3.2, -1.4, 2).at();
-  eye(c, ban ? 0.6 : 0, ban ? 8.2 : 9.2);
-});
 // a flat tin, open: jigs in it, matches, or a letter; the match safe, shut
 function tin(c, what, t) {
   c.box(t, 0, 1.5, 0, 14, 3, 10, 0.8).at(0, 3, -4.8, -52).box(pale(t, 0.1), 0, 0.4, 4.8, 14.2, 1.2, 10.2, 0.5).box(dark(t, 0.24), 0, -0.25, 4.8, 12.4, 0.2, 8.6).at().box(dark(t, 0.45), 0, 3.02, 0.1, 12.4, 0.2, 8.4);
@@ -242,7 +167,7 @@ function tin(c, what, t) {
   else for (let k = 0; k < 7; k++) c.at(-4.6 + k * 1.5, 3.6 + 0.1 * (k % 2), 0.2, 0, ((k % 3) - 1) * 5, 0).box(hex(0xe6cd9a), 0, 0, 0, 0.7, 0.7, 6).ball(H.red, 0, 0.1, 3.4, 0.62, 0.62, 0.8, 10);
   c.at();
 }
-shape('tin', 'stand', 0.13, (c, o, t) => tin(c, o.id === 'waltmatches' ? 'matches' : 'paper', o.id === 'waltmatches' ? hex(0xa8322a) : hex(0x4a6a4a)));
+shape('tin', 'stand', 0.13, (c, o, t) => o.id === 'lure:hapjigs' ? tin(c, 'jigs', hex(0xa0a4a8)) : tin(c, o.id === 'waltmatches' ? 'matches' : 'paper', o.id === 'waltmatches' ? hex(0xa8322a) : hex(0x4a6a4a)));
 shape('net', 'down', 0.72, (c, o) => {
   const ash = o.id !== 'net', loop = hex(ash ? 0xc99a62 : 0x8fa6a0), cloth = hex(ash ? 0xe9dfc6 : 0x8fbaa4), knot = hex(ash ? 0xb8a478 : 0x5a8874), hy = 47;
   // (it lies flat: the bag fills the hoop and slumps to the ground under it)

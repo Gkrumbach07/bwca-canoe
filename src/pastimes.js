@@ -172,13 +172,23 @@ export class Pastimes {
     const mesh = new THREE.Mesh(s.build({ reach: 0.2 }), this.fauna.materials.solid); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); g.name = `pastime ${q.k}`; this.scene.add(g); return g;
   }
 
+  // the least speed (m/s) at which a leap from here goes over what is in front and into water a dive deep; 0 where none does
+  clearLeap(p, ft) {
+    const w = this.world, lv = w.levelAt(p.x, p.z, 3), c = cos(p.heading), s = -sin(p.heading); if (ft.y - lv < 0.25 || w.shoreAt(p.x + c * 3, p.z + s * 3) > 0) return 0;
+    const near = this.tiles.treesNear(p.x + c * 2, p.z + s * 2, 5), top = (x, z) => p.supportAt(x, z, lv + 9, near);
+    for (const v of [p.speed * (p.boost || 1), 2.4, 3, 3.6, 4.2]) { let y = ft.y, vy = ft.vy, d = 0, ok = true; while (ok && y > lv - 0.2 && d < 9) { vy -= 9.81 * 0.04; y += vy * 0.04; d += v * 0.04; if (d > 0.35 && top(p.x + c * d, p.z + s * d) > y - 0.05) ok = false; } if (ok && y <= lv - 0.2 && max(top(p.x + c * d, p.z + s * d), top(p.x + c * (d + 1), p.z + s * (d + 1))) < lv - 0.9) return max(v, 0.1); }
+    return 0;
+  }
+
   // --- the frame: before the pose, after it, and once the camera stands ------------------------------------------------------------
   before(dt, shell) {
     const p = this.player, inp = this.input, st = this.canoe.state; this.t += dt; if (this.game) { inp.paused = true; if (shell || p.mode !== 'walk') this.away(); }
-    // off a rock, head first: in the air over water deep enough, moving
-    const ft = p.foot, w = this.world, over = p.mode === 'walk' && ft && ft.air && !p.act && w.shoreAt(p.x, p.z) < 1.2; let deep = 0;
-    if (over) { const f = 1.1; deep = w.levelAt(p.x, p.z, 3) - this.tiles.groundAt(p.x + cos(p.heading) * f, p.z - sin(p.heading) * f); }
-    if (over && deep > (this.high ? 0.45 : 0.75) && ft.vy < 2.2 && ft.peak - w.levelAt(p.x, p.z, 3) > 0.7) { this.dive = min(1, this.dive + dt * 2.6); this.high = ft.peak - w.levelAt(p.x, p.z, 3); } else if (p.mode === 'swim' && this.dive > 0) { // in: the splash, and the glide
+    // off a rock, head first: moving, and only where a leap carries clear of the rock into deep water; the legs give it that much
+    const ft = p.foot, w = this.world, over = p.mode === 'walk' && ft && ft.air && !p.act;
+    if (!over) this.up = false; else if (!this.up) { this.up = true; this.leap = p.speed > 0.15 ? this.clearLeap(p, ft) : 0; }
+    if (over && this.leap) { p.speed = max(p.speed, this.leap / (p.boost || 1)); if (ft.vy < 2.2) this.dive = min(1, this.dive + dt * 2.6); this.high = ft.peak - w.levelAt(p.x, p.z, 3); this.airT = this.t; }
+    else if (this.high && p.mode === 'walk' && this.t - this.airT < 0.8 && ft && ft.y < w.levelAt(p.x, p.z, 3)) { /* under, a moment before the swim begins: still the dive */ }
+    else if (p.mode === 'swim' && this.dive > 0) { // in: the splash, and the glide
       if (this.high) { const k = min(2.2, 0.6 + this.high * 0.5); this.fauna.splash(p.x, p.z, 0.8 * k, 16); this.fauna.ring(p.x, p.z, 0.4, 3 * k, 3); this.fauna.emit('splash', p.x, p.level, p.z, 0.8 * k); this.dives = (this.dives || 0) + 1; this.glide = 1.1; this.high = 0; }
       this.dive = max(0, this.dive - dt * 1.4);
     } else { this.dive = max(0, this.dive - dt * 5); this.high = 0; }

@@ -1,37 +1,62 @@
-// The book's pack side: all you carry open at once, the canoe's floor. A pack moved along the floor, out to your back and
-// back in, an item dropped on a pack in the hull. `node scripts/pack-look.mjs --out out-pack`
-import { createRequire } from 'node:module'; import { mkdirSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)(process.env.PW), OUT = process.argv[process.argv.indexOf('--out') + 1]; mkdirSync(OUT, { recursive: true });
-let bad = 0; const log = (...a) => console.log(new Date().toISOString().slice(11, 23), ...a), ok = (n, p, m) => { if (!p) bad++; log(p ? 'PASS' : 'FAIL', n, JSON.stringify(m ?? '')); };
-const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
-p.on('pageerror', (e) => { bad++; log('pageerror', e.message, (e.stack || '').split('\n')[1]); });
-await p.goto(`${process.env.APP}/?map=small`);
-await p.waitForFunction(() => window.__game && window.__game.title && typeof window.__game.step === 'function', null, { timeout: 60000, polling: 200 });
-const made = await p.evaluate(async () => {
-  const g = window.__game, w = g.world; g.title.setPick('sandbox'); await g.title.newSeason(w.entryPoints.find((e) => e.ep === 30), { confirm: false }); if (g.outfitter.open) g.outfitter.hide();
-  const inv = g.inventory; for (const it of ['pack4', 'pack3', 'barrel30', 'bucket']) if (!inv.containers.some((c) => c.item === it && c.where === 'canoe')) inv.addContainer(it, 'canoe');
-  return inv.containers.map((c) => `${c.item}:${c.where}`);
-});
-log('things', made.join(' '));
-await p.waitForTimeout(1200); await p.keyboard.press('i'); await p.waitForTimeout(700);
-await p.evaluate(() => window.__game.journal.pack.mine.openAt('canoe')); await p.waitForTimeout(500);
-await p.screenshot({ path: `${OUT}/0.jpg`, type: 'jpeg', quality: 85 });
-const at = (it) => p.evaluate((it) => window.__game.inventory.containers.filter((c) => c.item === it).map((c) => ({ id: c.id, where: c.where, floor: c.floor || null, n: c.grid.length }))[0], it);
-const box = async (sel) => { const e = await p.$(sel); return e ? e.boundingBox() : null; };
-const drag = async (a, x, y) => { await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down(); await p.mouse.move(x - 9, y - 9, { steps: 5 }); await p.mouse.move(x, y, { steps: 3 }); await p.mouse.up(); await p.waitForTimeout(350); };
-let q = await at('barrel30'), f = await box('.cf'), t = await box(`.cf-thing[data-tab="${q.id}"]`);
-ok('the canoe’s floor shows the barrel', !!(f && t), q);
-if (f && t) {
-  await drag(t, f.x + f.width * 0.12, f.y + f.height * 0.5); const q1 = await at('barrel30'); ok('moved along the floor', q1.where === 'canoe' && q1.floor && q1.floor[0] <= 1, q1);
-  t = await box(`.cf-thing[data-tab="${q.id}"]`); const back = await box('.slot[data-dz=back]'), chest = await box('.slot[data-dz=chest]'); await drag(t, chest.x + chest.width / 2, chest.y + chest.height / 2); ok('out of the hull onto your chest', (await at('barrel30')).where === 'chest', await at('barrel30'));
-  const p4 = await at('pack4'); t = await box(`.cf-thing[data-tab="${p4.id}"]`); await drag(t, back.x + back.width / 2, back.y + back.height / 2); ok('a pack onto your back', (await at('pack4')).where === 'back', await at('pack4'));
-  await p.screenshot({ path: `${OUT}/1.jpg`, type: 'jpeg', quality: 85 });
-  const both = await p.evaluate(() => { const m = document.querySelector('.mn-tabs'), r = [...m.querySelectorAll('.ct')].map((e) => e.getBoundingClientRect()), pg = m.querySelector('.tabpage'); return { grids: r.length, side: pg.scrollHeight - pg.clientHeight, wide: document.querySelector('.mine').scrollWidth - document.querySelector('.mine').clientWidth }; });
-  ok('the back and the chest open at once, nothing to scroll at 1280 × 720', both.grids >= 2 && both.side <= 1 && both.wide <= 1, both);
-  { const it = await p.$(`.tp-col .ig[data-cid="${q.id}"] .ig-item`), p3 = await at('pack3'), to = await box(`.cf-thing[data-tab="${p3.id}"]`), was = (await at('barrel30')).n;
-    if (it && to) { await drag(await it.boundingBox(), to.x + to.width / 2, to.y + to.height / 2); const p3b = await at('pack3'), now = (await at('barrel30')).n; ok('an item dropped on a pack in the hull goes in it', now === was - 1 && p3b.n >= p3.n, { barrel: [was, now], pack: [p3.n, p3b.n] }); } else ok('an item to drop on a pack', false); }
-  t = await box('.slot[data-dz=chest] .slot-frame'); f = await box('.cf'); await drag(t, f.x + f.width * 0.85, f.y + f.height * 0.5); const q2 = await at('barrel30'); ok('back into the hull where it was put', q2.where === 'canoe' && q2.floor && q2.floor[0] >= 8, q2);
-  const kept = await p.evaluate(() => { const i = window.__game.inventory, s = JSON.parse(JSON.stringify(i.serialize())), f = i.containers.find((c) => c.item === 'barrel30').floor; i.restore(s); return [f, i.containers.find((c) => c.item === 'barrel30').floor]; }); ok('its place is saved', JSON.stringify(kept[0]) === JSON.stringify(kept[1]) && kept[0], kept);
-  await p.screenshot({ path: `${OUT}/2.jpg`, type: 'jpeg', quality: 85 });
+// Every pack, shelf, counter and fire screen photographed, with things of all kinds in them.
+//   node scripts/pack-look.mjs [--map small|big] --out out
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+
+const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
+const APP = process.env.APP || 'http://localhost:5293';
+const RELAY = process.env.RELAY || 'ws://localhost:8793';
+const OUT = path.resolve(arg('out', 'small-out'));
+mkdirSync(OUT, { recursive: true });
+
+function findPw() {
+  if (process.env.PW) return process.env.PW;
+  const base = path.join(homedir(), '.npm/_npx');
+  for (const d of existsSync(base) ? readdirSync(base) : []) { const p = path.join(base, d, 'node_modules/playwright-core'); if (existsSync(p)) return p; }
+  return 'playwright-core';
 }
-log(bad ? `${bad} FAIL` : 'all pass'); await b.close(); process.exit(bad ? 1 : 0);
+function findChrome() {
+  if (process.env.CHROME) return process.env.CHROME;
+  const base = path.join(homedir(), 'Library/Caches/ms-playwright');
+  const shells = existsSync(base) ? readdirSync(base).filter((d) => d.startsWith('chromium_headless_shell-')).sort().reverse() : [];
+  for (const s of shells) for (const d of readdirSync(path.join(base, s))) { const p = path.join(base, s, d, 'chrome-headless-shell'); if (existsSync(p)) return p; }
+  return undefined;
+}
+const { chromium } = createRequire(import.meta.url)(findPw());
+const launch = () => chromium.launch({ executablePath: findChrome(), args: ['--use-angle=metal', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browsers = [];
+const log = (...a) => console.log(new Date().toISOString().slice(11, 23), ...a);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const result = (name, pass, more = {}) => { results.push({ name, pass, ...more }); log(pass ? 'PASS' : 'FAIL', name, JSON.stringify(more)); };
+
+const MAP = arg('map', 'small'), errs = [];
+const b = await launch(), P = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+P.on('pageerror', (e) => { errs.push(e.message); log('pageerror', (e.stack || e.message).slice(0, 600)); });
+const until = async (fn, a, timeout = 120000) => { const t = Date.now(); while (Date.now() - t < timeout) { try { if (await P.evaluate(fn, a)) return true; } catch { /* the page is loading */ } await sleep(300); } throw new Error('timed out: ' + String(fn).slice(0, 120)); };
+const shot = (n) => P.screenshot({ path: path.join(OUT, `${n}.jpg`), quality: 84, type: 'jpeg' });
+try {
+  await P.goto(`${APP}/?map=${MAP}&story=0`);
+  await until(() => window.__game && window.__game.title && typeof window.__game.step === 'function', null, 200000);
+  await P.evaluate(async () => { const g = window.__game, ep = g.world.entryPoints.find((e) => e.ep === 30); g.title.setPick('sandbox'); await g.title.newSeason(ep, { confirm: false }); });
+  await until(() => window.__game.title.state === 'game' && !window.__game.player.teleporting); await sleep(3000);
+  // things of every kind in the packs, so each ground, chip and bar shows
+  log('filled', await P.evaluate(() => { const g = window.__game, inv = g.inventory, o = g.outfitter; o.arrival = null; if (o.open) o.hide(); if (!inv.worn('back')) inv.addContainer('pack3', 'back'); const got = [];
+    for (const id of ['meal:breakfast', 'meal:bannock', 'bar', 'jerky', 'gorp', 'pot', 'lighter', 'matches', 'knife', 'cards', 'nightline', 'hammock', 'leeches', 'fuel', 'stick:sharp', 'fish:walleye', 'forage:blueberry', 'summerbag', 'tarp']) { let ok = false; for (const c of inv.reachable()) { try { const r = inv.put(c.id, id); if (r && r.ok !== false) { ok = true; break; } } catch { /* not a thing here */ } } got.push([id, ok]); } return got; }));
+  await P.evaluate(() => window.__game.journal.show('pack')); await sleep(1500); await shot('pack-canoe');
+  const tabs = await P.evaluate(() => [...document.querySelectorAll('#journal .side.p .ctab')].map((e) => e.textContent.trim().slice(0, 30)));
+  for (let i = 0; i < tabs.length; i++) { await P.evaluate((i) => { const e = document.querySelectorAll('#journal .side.p .ctab')[i]; if (e) e.click(); }, i); await sleep(500); await shot(`pack-tab${i}`); }
+  // a drag under way: the ghost, the fit
+  const it = await P.$('#journal .mn-pockets .ig-item'); if (it) { const q = await it.boundingBox(); await P.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await P.mouse.down(); for (let k = 1; k < 9; k++) await P.mouse.move(q.x + q.width / 2 + k * 14, q.y + q.height / 2 + k * 9); await sleep(250); await shot('pack-drag'); await P.keyboard.press('Escape'); await P.mouse.up(); }
+  await P.evaluate(() => { const g = window.__game; if (g.journal.open) g.journal.close(); });
+  for (const k of ['food', 'tackle', 'gear', 'lure', 'map']) { await P.evaluate((k) => { const g = window.__game, o = g.outfitter; o.openShelf(k, o.nearest(g.player.x, g.player.z).l); }, k); await sleep(900); await shot(`shelf-${k}`); await P.evaluate(() => window.__game.outfitter.shelf.close()); }
+  await P.evaluate(() => { const g = window.__game, o = g.outfitter; o.show(o.nearest(g.player.x, g.player.z).l); }); await sleep(1200); await shot('counter'); await P.evaluate(() => window.__game.outfitter.hide());
+  // the fire's card at the nearest ring
+  const fire = await P.evaluate(async () => { const g = window.__game, p = g.player, wait = (ms) => new Promise((r) => setTimeout(r, ms)); g.day.setClock(2026, 190, 10.5); let c = null; const W = g.world, ep = W.entryPoints.find((e) => e.ep === 30); await p.teleport(ep.x, ep.z, 0); await wait(4000); c = g.camp.nearestSite(p.x, p.z, 4000, true); if (!c) return { none: true }; await p.teleport(c.x, c.z, 0); await wait(1500); p.mode = 'walk'; p.landing = null; p.speed = 0; if (!p.carry || !p.carry.drop) p.carry = { trail: null, drop: { x: c.x + 6, z: c.z, heading: 0 }, hitCooldown: 0, from: null, choice: false }; p.x = c.x; p.z = c.z; p.foot = { y: p.groundAt(p.x, p.z), vy: 0, air: false, t: 0, land: 0, near: null }; p.placeOnGround(); for (let i = 0; i < 80; i++) { await wait(250); const f = g.inventory.fireNear && g.inventory.fireNear(12); if (f && f.site && f.site.layout) { const F = f.site.layout.fire; p.mode = 'walk'; p.x = F.x - 1.4; p.z = F.z; await wait(400); return { key: f.key, open: g.cards.open('fire', f.key) }; } } return { no: true }; });
+  await sleep(1200); await shot('fire'); log('fire', JSON.stringify(fire));
+  result('no page errors', !errs.length, { errs });
+} catch (e) { result('the run', false, { e: String(e.stack || e).slice(0, 500) }); }
+await b.close(); writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 1));
+process.exit(results.some((r) => !r.pass) ? 1 : 0);

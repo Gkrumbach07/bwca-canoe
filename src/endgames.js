@@ -24,6 +24,7 @@
 //                           giant(id, o), land(id), shoot(id), keeper(ep) }
 import * as THREE from 'three';
 import { PropBuilder, propMaterial, TILE } from './prop-kit.js';
+import { cobble, granite, timber, nest, hullUp, heron } from './place-models.js';
 import { defineItem, definePage, itemDef } from './items.js';
 import { KINDS } from './tasks.js';
 import * as G from './story-data/endgames.js';
@@ -51,7 +52,7 @@ function defineThings() {
 }
 
 // --- the props: one merged mesh each, the props' material; `at` the E point (local), `face` toward the water ----------
-function propGeo(kind, rng = Math.random) {
+export function propGeo(kind, rng = Math.random) {
   const b = new PropBuilder();
   const grey = C(0x6d6a64), dark = C(0x1b1a18), bark = C(0x5a4632), wood = C(0x6e5638), green = C(0x3f5a34);
   let at = V(0, 1, 0), r = 1.2;
@@ -67,16 +68,21 @@ function propGeo(kind, rng = Math.random) {
   } else if (kind === 'cabin') {
     // four log walls, chest high, no roof; the roof's poles fallen in; a tin trunk in the corner
     const H = 1.2;
-    for (const [cx, cz, w, d] of [[0, -2, 2.4, 0.15], [0, 2, 2.4, 0.15], [-2.3, 0, 0.15, 2], [2.3, 0, 0.15, 2]]) b.box(V(cx, H / 2, cz), X, Y, Z, w, H / 2, d, TILE.BARK, C(0x6a5440));
-    for (let k = 0; k < 5; k++) b.cyl(V(-2 + k, 0.2, -1.8), V(-1.6 + k * 0.9, 1.0 - k * 0.12, 1.9), 0.08, 0.08, 6, TILE.BARK, C(0x5d4a38));
+    for (const [cx, cz, w, d] of [[0, -2, 2.4, 0.15], [0, 2, 2.4, 0.15], [-2.3, 0, 0.15, 2], [2.3, 0, 0.15, 2]]) for (let k = 0; k < 5; k++) { // (round logs let into one another at the corners, the top course part gone)
+      const lr = H / 10, ax = w > d, y = lr + k * lr * 2 + (ax ? 0 : lr) - 0.02, e = 0.18 + rng() * 0.12, half = (ax ? w : d) + e, cut = k === 4 ? half * (0.5 + rng() * 0.7) : half * 2, r = lr * (1.02 + rng() * 0.12);
+      timber(b, ax ? V(cx - half, y, cz) : V(cx, y, cz - half), ax ? V(cx - half + cut, y, cz) : V(cx, y, cz - half + cut), r, r * 0.92, rng, C(0x7b6f60).multiplyScalar(0.8 + rng() * 0.25), { bend: 0.015, end: C(0xa8977c) });
+    }
+    for (let k = 0; k < 5; k++) timber(b, V(-2 + k, 0.2, -1.8), V(-1.6 + k * 0.9, 1.0 - k * 0.12, 1.9), 0.085, 0.065, rng, C(0x6f6252), { bend: 0.06, sides: 7 });
     b.box(V(1.5, 0.28, 1.4), X, Y, Z, 0.45, 0.28, 0.3, TILE.METAL, C(0x5d6366));            // the trunk
     b.box(V(1.5, 0.58, 1.4), X, Y, Z, 0.47, 0.03, 0.32, TILE.METAL, C(0x4a4f52));
     at = V(1.5, 0.5, 1.4); r = 0.8;
   } else if (kind === 'canoe') {
     // a wood-and-canvas canoe upside down on two logs, the canvas gone to green lace, brush round it
     const hull = C(0x4d6b4a), rib = C(0x9a7a52);
-    for (let k = -6; k <= 6; k++) { const u = k / 6, half = 0.42 * Math.sqrt(Math.max(0.05, 1 - u * u)), y = 0.62 + 0.12 * u * u; b.box(V(0, y, u * 2.5), X, Y, Z, half, 0.16, 0.2, TILE.CANVAS, k % 2 ? hull : rib); }
-    for (const z of [-1.4, 1.4]) b.cyl(V(-0.9, 0.18, z), V(0.9, 0.18, z), 0.15, 0.15, 7, TILE.BARK, bark);
+    const lace = Array.from({ length: 20 }, () => [rng(), Math.floor(rng() * 7), 2 + Math.floor(rng() * 4)]); // (where the canvas has gone and the cedar shows)
+    hullUp(b, 2.6, 0.43, 0.36, 0.38, (i, j) => (lace[i][0] < 0.4 && j >= lace[i][1] && j < lace[i][1] + lace[i][2] ? rib : hull));
+    for (const s of [-1, 1]) b.tube(Array.from({ length: 11 }, (_, i) => { const t = i / 5 - 1; return V(s * (0.43 * (1 - Math.abs(t) ** 2.6) + 0.015), 0.36 + 0.11 * t * t, t * 2.6); }), 0.018, 5, TILE.WOOD, C(0x8a6a44)); // the rails
+    for (const z of [-1.4, 1.4]) timber(b, V(-0.9, 0.18, z), V(0.9, 0.18, z), 0.16, 0.14, rng, C(0x6e6050));
     b.box(V(0, 0.8, 2.45), X, Y, Z, 0.08, 0.02, 0.05, TILE.METAL, C(0xc9a24a));              // the plate on the deck
     for (let k = 0; k < 6; k++) { const a = rng() * Math.PI * 2; b.cyl(V(Math.cos(a) * 1.4, 0, Math.sin(a) * 2.6), V(Math.cos(a) * 1.5, 0.9 + rng() * 0.5, Math.sin(a) * 2.7), 0.35, 0.05, 5, TILE.PLAIN, green); }
     at = V(0, 0.8, 0); r = 1.4;
@@ -86,8 +92,8 @@ function propGeo(kind, rng = Math.random) {
       const x = (k - 2.5) * 5 + (rng() - 0.5) * 2, z = (rng() - 0.5) * 6, h = 14 + rng() * 6;
       b.cyl(V(x, 0, z), V(x, h, z), 0.35, 0.12, 7, TILE.BARK, C(0x8a8580));
       for (let a = 0; a < 3; a++) { const yy = h * (0.55 + a * 0.12), ang = rng() * 6.28; b.cyl(V(x, yy, z), V(x + Math.cos(ang) * 2, yy + 0.6, z + Math.sin(ang) * 2), 0.08, 0.03, 4, TILE.BARK, C(0x7d7873)); }
-      b.box(V(x, h - 0.4, z), X, Y, Z, 0.75, 0.22, 0.75, TILE.PLAIN, C(0x4e4234));                 // the nest
-      if (k % 2 === 0) { b.box(V(x, h + 0.25, z), X, Y, Z, 0.16, 0.28, 0.42, TILE.PLAIN, C(0x7a8794)); b.cyl(V(x, h + 0.5, z + 0.3), V(x, h + 0.95, z + 0.4), 0.05, 0.04, 5, TILE.PLAIN, C(0x7a8794)); }
+      nest(b, V(x, h - 0.6, z), 0.8, 0.45, rng, C(0x5e5040));
+      if (k % 2 === 0) heron(b, V(x, h - 0.2, z), rng() * 6.28, C(0x7a8794));
     }
     at = V(0, 2, 0); r = 0;
   } else if (kind === 'pine') {
@@ -97,8 +103,9 @@ function propGeo(kind, rng = Math.random) {
     at = V(0, 1.3, 0); r = 1.6;
   } else if (kind === 'cairn') {
     // a cairn of lichened stones on the bare top
-    for (let k = 0; k < 9; k++) { const lay = Math.floor(k / 3), a = (k % 3) * 2.1 + lay; const s = 0.42 - lay * 0.1; b.box(V(Math.cos(a) * (0.45 - lay * 0.15), 0.25 + lay * 0.42, Math.sin(a) * (0.45 - lay * 0.15)), X, Y, Z, s, 0.2, s * 0.85, TILE.ROCK, k % 2 ? grey : C(0x7d7a6e)); }
-    b.box(V(0, 1.45, 0), X, Y, Z, 0.26, 0.12, 0.2, TILE.ROCK, C(0x8a877c));
+    for (let k = 0; k < 9; k++) { const lay = Math.floor(k / 3), a = (k % 3) * 2.1 + lay; const s = 0.42 - lay * 0.1; cobble(b, V(Math.cos(a) * (0.42 - lay * 0.15), 0.24 + lay * 0.4, Math.sin(a) * (0.42 - lay * 0.15)), s * 2.2, 0.46, s * 1.8, rng, granite(C(0x8f8c86), k)); }
+    for (let k = 0; k < 4; k++) { const a = k * 1.6 + 0.9, w = 0.26 - k * 0.02; cobble(b, V(Math.cos(a) * 0.5, 0.42 + k * 0.1, Math.sin(a) * 0.5), w, w * 0.55, w * 0.8, rng, granite(C(0x8f8c86), k + 2)); } // (chinked)
+    cobble(b, V(0, 1.27, 0), 0.62, 0.24, 0.5, rng, granite(C(0x8f8c86), 1)); cobble(b, V(0.02, 1.46, 0), 0.42, 0.22, 0.34, rng, C(0xb98a5a)); // the top one orange with lichen
     at = V(0, 1.4, 0); r = 0.7;
   } else if (kind === 'spring') {
     // water out of the rock at the shore, a cedar with a cup on a nail

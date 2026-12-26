@@ -16,6 +16,7 @@
 // surveyLath, surveyTag, shovelBlade, twoStumps, cafeTable, urn, coolers, launch.
 import * as THREE from 'three';
 import { PropBuilder, TILE, chunkStone } from './prop-kit.js';
+import { cobble, granite, timber, mound, sticks, dam, BEAVER } from './place-models.js';
 import { KITS_7B } from './story-props-7b.js'; // 7b
 import { FAR_KITS } from './story-props-far.js'; // f: the far end's kits (Round 3)
 import { KITS_7A } from './story-props-7a.js'; // 7a
@@ -46,7 +47,7 @@ function quartzCobble({ rng }) {
   chunkStone(b, m, rng, COL.quartz);
   return { geo: b.build(), dots: [{ y: 0.06, r: 0.18 }] };
 }
-// 20 §11.2: a box of squared logs notched at the corners, soft with rot, the top course gone; rock fills it; a rusted
+// 20 §11.2: a box of round logs let into one another at the corners, soft with rot, the top course gone; rock fills it; a rusted
 // iron ring spiked into the corner log where the boats tied up. Its foot on the bed, its top a hand over the water.
 function crib({ rng, level = 0.6, opts = {} }) {
   const b = new PropBuilder(), W = 1.6, D = 1.25, lr = 0.13, top = Number.isFinite(opts.under) ? Math.max(0.3, level - opts.under) : Math.max(0.35, level + 0.22); // e: opts.under: its top that far under the surface (60 S7's dock cribs, a metre under)
@@ -56,15 +57,16 @@ function crib({ rng, level = 0.6, opts = {} }) {
     if (c === courses - 1 && rng() < 0.6) continue; // (the last course half gone)
     for (const s of [-1, 1]) {
       const sag = (rng() - 0.5) * 0.04;
-      if (alongX) b.box(V(0, y + sag, s * D), V(1, 0, 0), V(0, 1, 0), V(0, 0, 1), W + 0.18, lr, lr, TILE.WOOD, col, { grain: 'x', endTile: TILE.END, endCol: COL.cutOld });
-      else b.box(V(s * W, y + sag, 0), V(0, 0, 1), V(0, 1, 0), V(1, 0, 0), D + 0.18, lr, lr, TILE.WOOD, col, { grain: 'x', endTile: TILE.END, endCol: COL.cutOld });
+      const e0 = 0.16 + rng() * 0.14, e1 = 0.16 + rng() * 0.14, o = { end: COL.cutOld, bend: 0.025 }, r = lr * (1 + rng() * 0.12), tone = col.clone().multiplyScalar(0.9 + rng() * 0.22);
+      if (alongX) timber(b, V(-W - e0, y + sag, s * D), V(W + e1, y - sag, s * D), r, r * 0.93, rng, tone, o);
+      else timber(b, V(s * W, y + sag, -D - e0), V(s * W, y - sag, D + e1), r, r * 0.93, rng, tone, o);
     }
   }
   // the rock fill, spilling out on the water side
   for (let k = 0; k < 14; k++) {
     const x = (rng() - 0.5) * W * 1.7, z = (rng() - 0.5) * D * 1.7 - (k > 9 ? D * 1.2 : 0), s = 0.14 + rng() * 0.16;
     const y = k > 9 ? 0 : Math.min(top - 0.1, 0.1 + rng() * top);
-    chunkStone(b, new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * 6, 0)), V(s, s * 0.8, s * 0.9)), rng, COL.rock);
+    cobble(b, V(x, y + s * 0.4, z), s * 2, s * 1.15, s * 1.6, rng, granite(COL.rock, k), { tilt: 0.5 });
   }
   // the iron ring on the corner log (the shore-side corner)
   const ry = Math.max(lr, top - lr * 1.6), cx = W, cz = D + lr;
@@ -217,7 +219,7 @@ function beaverDam({ rng }) {
   const b = new PropBuilder(), R = 7;
   const ring = []; for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; ring.push(V(Math.cos(a) * R, 0.06, -R - 1 + Math.sin(a) * R * 0.7)); }
   b.face(ring, TILE.PLAIN, COLA.water);
-  for (let k = 0; k < 22; k++) { const x = -3 + (k / 21) * 6 + (rng() - 0.5) * 0.3; b.cyl(V(x, 0.05, 0.1 + (rng() - 0.5) * 0.4), V(x + (rng() - 0.5) * 0.8, 0.35 + rng() * 0.3, -0.6 + rng() * 0.5), 0.04, 0.025, 4, TILE.BARK, COLA.mud); }
+  dam(b, 6.4, 0.5, 1.5, -0.03, -0.1, rng, 150);
   return { geo: b.build(), dots: [{ y: 0.35, r: 1.4 }] };
 }
 // the dig on Pietro's hill (30 §4.7): a rectangle of turned ground grassed over and sunk, spoil heaped on two sides
@@ -335,7 +337,7 @@ function foundation({ rng }) {
     for (let t = -along; t <= along; t += 0.55) {
       const x = ax ? t : off, z = ax ? off : t, s = 0.2 + rng() * 0.12;
       if (rng() < 0.12) continue; // (a stone gone)
-      chunkStone(b, new THREE.Matrix4().compose(V(x, 0.02 + rng() * 0.06, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * 6, 0)), V(s, s * 0.6, s * 0.85)), rng, COL_E.field);
+      cobble(b, V(x, 0.02 + rng() * 0.06 + s * 0.12, z), s * 2.2, s * 0.95, s * 1.6, rng, granite(COL_E.field, Math.floor(rng() * 5)), { yaw: (ax ? 0 : Math.PI / 2) + (rng() - 0.5) * 0.5 }); // (laid along the wall)
     }
   }
   return { geo: b.build(), dots: [{ y: 0.2, r: 1.2 }, { y: 0.2, r: 1.2, part: 'corner' }] };
@@ -353,7 +355,7 @@ function bedFrame() {
 // the sauna's footing: a ring of stones by the water
 function stoneRing({ rng }) {
   const b = new PropBuilder(), R = 1.5;
-  for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, s = 0.18 + rng() * 0.1; chunkStone(b, new THREE.Matrix4().compose(V(Math.cos(a) * R, 0.03, Math.sin(a) * R), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), V(s, s * 0.65, s)), rng, COL_E.field); }
+  for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, s = 0.18 + rng() * 0.1; cobble(b, V(Math.cos(a) * R, 0.03 + s * 0.15, Math.sin(a) * R), s * 1.7, s * 1.0, s * 2.1, rng, granite(COL_E.field, k), { yaw: -a }); }
   return { geo: b.build(), dots: [{ y: 0.2, r: 1.4 }] };
 }
 // the flat swimming rock: a shelf at waist depth, then deep (it stands in the water: its top about level with the
@@ -625,11 +627,9 @@ function rustRow({ rng }) {
 // a beaver house at the creek's mouth: a dome of peeled sticks and mud standing in the water
 function beaverLodge({ rng, level = 0.6 }) {
   const b = new PropBuilder(), R = 2.6, H = Math.max(1.3, level + 1.1);
-  chunkStone(b, new THREE.Matrix4().compose(V(0, -level - 0.2, 0), new THREE.Quaternion(), V(R, H + 0.2, R * 0.85)), rng, COL_S.mud);
-  for (let k = 0; k < 26; k++) {
-    const a = rng() * Math.PI * 2, r0 = R * (0.3 + rng() * 0.7), y0 = (1 - r0 / R) * H - level;
-    b.cyl(V(Math.cos(a) * r0, y0, Math.sin(a) * r0 * 0.85), V(Math.cos(a + 0.6) * (r0 + 0.5), y0 - 0.25, Math.sin(a + 0.6) * (r0 + 0.5) * 0.85), 0.03, 0.025, 4, TILE.BARK, COL_S.sticks);
-  }
+  // (its outline and its lumps wander; the sticks lie on it as they were dragged up)
+  const w = [rng() * 6.28, rng() * 6.28, rng() * 6.28], y0 = -level - 0.2, at = (u, a) => { const r = R * Math.cos(u * Math.PI / 2) ** 0.8 * (1 + 0.07 * Math.cos(2 * a + w[0]) + 0.05 * Math.cos(5 * a + w[1] + u * 3)); return V(Math.cos(a) * r, y0 + (H + 0.2) * 0.92 * Math.sin(u * Math.PI / 2) + 0.05 * Math.cos(3 * a + w[2]) * Math.sin(u * Math.PI), Math.sin(a) * r * 0.85); };
+  mound(b, at, 18, 7, BEAVER.mud, BEAVER.wet, 0); sticks(b, at, 210, rng, BEAVER.sticks, { len: [0.6, 1.7], r: [0.024, 0.055], top: 0.97, foot: y0 });
   return { geo: b.build(), dots: [{ y: Math.max(0.4, H - level) * 0.6, r: 2.4 }] };
 }
 // a brass spinner hooked into a crack in the rock

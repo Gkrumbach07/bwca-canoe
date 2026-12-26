@@ -45,7 +45,7 @@ const r = await p.evaluate(async ({ PX, Q, VIEW, LURE, BY_HAND }) => {
   const thing = (id, d) => {
     if (BY_HAND.includes(id)) return null;
     const m = M.pictureGeometry(id);
-    if (m) return m.key === 'sack' ? null : { geo: m.geo, view: m.key === 'lure' ? [0, 0, /^lure:hapjigs/.test(id) ? 0 : LURE[m.lure] ?? 26] : m.forage ? (/chanterelle|hedgehog|lobster/.test(id) ? [12, 0] : [26, -8]) : VIEW[m.key], key: m.key };
+    if (m) return m.key === 'sack' ? null : { geo: m.geo, view: m.key === 'lure' ? [0, 0, LURE[m.lure] ?? 26] : m.forage ? (/chanterelle|hedgehog|lobster/.test(id) ? [12, 0] : [26, -8]) : VIEW[m.key], key: m.key };
     if (d.kind !== 'container' || !cont) return null;
     const k = cont.meshKey(id); if (!k || !/^(gear|food|packdry|barrel|bucket|tacklebox|pot:)/.test(k)) return null;
     let g = cont.geo(k); g = g.index ? g.toNonIndexed() : g.clone(); const pack = /^(gear|food|packdry)/.test(k); if (pack) g.applyMatrix4(PACK);
@@ -84,7 +84,8 @@ const r = await p.evaluate(async ({ PX, Q, VIEW, LURE, BY_HAND }) => {
   const list = [], skip = [], keys = {}, seen = new Map(), of = {}; let nan = 0;
   for (const [id, d] of Object.entries(ITEMS)) {
     const t = thing(id, d); if (!t) { skip.push(id); continue; }
-    const g = t.geo, n = g.getAttribute('position').count; for (const [k, v] of [['aPropTile', 0], ['aPart', 1]]) if (!g.getAttribute(k)) g.setAttribute(k, new T.BufferAttribute(new Float32Array(n).fill(v), 1));
+    if (!t.geo.getAttribute('aPart')) parts(t.geo);
+    const g = t.geo, n = g.getAttribute('position').count; for (const [k, v] of [['aPropTile', 0]]) if (!g.getAttribute(k)) g.setAttribute(k, new T.BufferAttribute(new Float32Array(n).fill(v), 1));
     const at = (roll) => { const [a, y, z = 0] = t.view || [16, -24], m = new T.Matrix4().makeRotationZ((z + roll) * D).multiply(new T.Matrix4().makeRotationX(a * D)).multiply(new T.Matrix4().makeRotationY(y * D)), v = new T.Vector3(), bb = new T.Box3(), P = g.getAttribute('position'); for (let i = 0; i < n; i++) bb.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(m)); return { m, bb, s: bb.getSize(new T.Vector3()) }; };
     const W = (d.w || 1) * PX, H = (d.h || 1) * PX, unit = PX / 32, edge = unit * ((d.w || 1) * (d.h || 1) <= 1 ? 1.7 : 2.6), fit = (s) => Math.min((W - edge * 2) / s.x, (H - edge * 2) / s.y);
     const v = at(0), f = fit(v.s); if (!Number.isFinite(f)) { nan++; skip.push(id); continue; }
