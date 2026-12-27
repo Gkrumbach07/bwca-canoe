@@ -1456,7 +1456,7 @@ function rodRack(b, g, rng, occ) {
   for (let k = 0; k < 8; k++) {
     const a = g.a - 0.25 + k * 0.071, c = c0 + 0.09 + (rng() - 0.5) * 0.03, lean = (rng() - 0.5) * 0.05, top = 1.95 + rng() * 0.15;
     const p0 = V(a, 0.12, c), p1 = V(a + lean, top, c + 0.04 + rng() * 0.03), blank = C([0x2e2e30, 0x5a3a2a, 0x3d4a5a, 0x6a6a5a][k % 4]);
-    b.cyl(p0, p1, 0.0085, 0.0055, 4, TILE.PLAIN, blank.lerp(C(0x9a7048), 0.45), {}); // (thinner and darker, a rod seen from the door came and went in dashes against the pine)
+    b.cyl(p0, p1, 0.007, 0.0028, 4, TILE.PLAIN, blank.lerp(C(0x9a7048), 0.45), {}); // (darker, a rod came and went in dashes against the pine; thicker, its shadow crawls over the shelf end in a low sun)
     const g0 = p0.clone().lerp(p1, 0.02), g1 = p0.clone().lerp(p1, 0.17);
     b.cyl(g0, g1, 0.013, 0.012, 5, TILE.CANVAS, C(0xb39467), { cap0: true, capTile: TILE.CANVAS });
     const r0 = p0.clone().lerp(p1, 0.2);
