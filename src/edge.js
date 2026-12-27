@@ -18,7 +18,7 @@
 //   loadMapRoads() · paintRoads(ctx, v, W, H, { k, lettered, inView })   the roads and the towns on the map
 //   new EdgeWatch({ hud, permits, coop }) · watch.update(dt, player)     the notice (main.js, each frame)
 //   watch.state → 'in' | 'out' (what the notice says now) · watch.raw (the zone under you this frame)
-import { sx } from './scale.js'; // the small map
+import { HS, sx } from './scale.js'; // the small map
 import './edge.css';
 
 export const ZONE = { OUT: 0, WILD: 1, DOOR: 2, QUETICO: 3 }; // (QUETICO: the table's own code only; zoneAt never returns it)
@@ -264,7 +264,7 @@ export function paintRoads(ctx, v, W, H, { k = 1, lettered = null, inView = null
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // the minor roads (round 5: every road of the 3D world): the roads under 60 m a pixel, the driveways only close in
   for (const c of ROADS.minor || []) {
-    if ((c.cls === 2 ? mPerPx > 60 : mPerPx > 8) || !view(...c.bbox)) continue;
+    if ((c.cls === 2 ? mPerPx / HS > 60 : mPerPx / HS > 8) || !view(...c.bbox)) continue;
     ctx.strokeStyle = ROAD_INK; ctx.lineWidth = (c.cls === 2 ? 1 : 0.7) * k * mPerPx; ctx.setLineDash([3 * k * mPerPx, 2.5 * k * mPerPx]); ctx.stroke(c.path); ctx.setLineDash([]);
   }
   for (const pass of [1, 0]) for (const r of ROADS.lines) {
@@ -281,7 +281,7 @@ export function paintRoads(ctx, v, W, H, { k = 1, lettered = null, inView = null
   const boxes = lettered || [];
   const clear = (bx) => !boxes.some((q) => bx.x0 < q.x1 && q.x0 < bx.x1 && bx.y0 < q.y1 && q.y0 < bx.y1); // (hud.js's lettered boxes)
   for (const t of ROADS.towns) {
-    if (!t.big && mPerPx > 40) continue;
+    if (!t.big && mPerPx / HS > 40) continue;
     if (!view(t.x, t.z, t.x, t.z)) continue;
     const a = (t.x - x0) / mPerPx, b = (t.z - z0) / mPerPx, size = (t.big ? 12 : 9.5) * k;
     ctx.font = `600 ${size}px ${SERIF}`;

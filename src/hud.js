@@ -11,7 +11,7 @@ import { miles, fmtDepth, fmtFtIn, fmtIn, fmtLbOz, fmtF, fmtMphMs, fmtMphKmh, fm
 import { names } from './names.js'; // d1 names: the bays, points, islands, narrows, summits and named portages on the map
 import { KIND, FOREST, REGIME, WCLASS, HGM, nwiCode, wetRegime, wetBeaver, wetHgm, wclass1 } from './land.js'; // 2026-10-31: the land under you, in the developer rows
 import { GROUND } from './terrain-build.js';
-import { paintGround, paintBurns, burnsInView, burnWords, paintBoundary, loadBoundary, BOUNDARY, paintPmas, paintPmaNames, paintEntries, tileGeo, tileCache, INK, lakeAt, lodOf, SMALL_LAKE, paintCreeks } from './map-render.js'; // the map as vectors (the wetlands round: paintCreeks)
+import { paintGround, paintBurns, burnsInView, burnWords, paintBoundary, loadBoundary, BOUNDARY, paintPmas, paintPmaNames, paintEntries, tileGeo, tileCache, INK, lakeAt, lodOf, SMALL_LAKE, paintCreeks, paintLakeNames, entryBoxes } from './map-render.js'; // the map as vectors (the wetlands round: paintCreeks)
 import { paintEdge, paintRoads, paintMapNotice, EDGE, ROADS } from './edge.js'; // the edge round: the paper past the edge washed, the roads and towns, the notice
 import './hud.css';
 const KIND_NAMES = Object.keys(KIND); // ground kind value -> its key (land.js KIND runs 0..13 in order)
@@ -476,7 +476,7 @@ export class Hud {
           const t = L2 ? clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1) : 0;
           m = Math.min(m, Math.hypot(x - ax - dx * t, z - az - dz * t));
         }
-        if (m / mPerPx < 7 * k) take(h, m / mPerPx, 5);
+        if (m / mPerPx / HS < 7 * k) take(h, m / mPerPx, 5);
       }
     }
     return best;
@@ -1566,6 +1566,7 @@ export class Hud {
   // its own zoom (STYLE max: metres a pixel); the first lettered keeps its place and a later one that would lie on it is
   // left out (narrows and falls first, the points and islands last), and none on a lake's own name.
   drawPlaceNames(ctx, { toPx, inView, onMine, k, mPerPx, lettered }) {
+    const m = (mPerPx / HS) * Math.max(1, k); // real metres a design px, as the lakes' names go
     const water = `rgba(${WATER.join(',')}, 0.9)`, paper = 'rgba(233, 225, 204, 0.9)';
     const STYLE = {
       narrows: { size: 12, italic: true, fill: '#2d4f66', halo: water, max: 30 },
@@ -1584,7 +1585,7 @@ export class Hud {
     // white water first: the tick across the river, named or not
     ctx.lineCap = 'round';
     for (const q of ww) {
-      if (!q || !Number.isFinite(q.x) || !inView(q.x, q.z, q.x, q.z) || !onMine(q.x, q.z, q.x, q.z) || mPerPx > STYLE[q.kind === 'falls' ? 'falls' : 'rapids'].max * 1.5) continue;
+      if (!q || !Number.isFinite(q.x) || !inView(q.x, q.z, q.x, q.z) || !onMine(q.x, q.z, q.x, q.z) || m > STYLE[q.kind === 'falls' ? 'falls' : 'rapids'].max * 1.5) continue;
       ctx.strokeStyle = '#2b6d96'; ctx.lineWidth = (q.kind === 'falls' ? 2.4 : 1.6) * k;
       const [a0, b0] = q.a ? toPx(q.a[0], q.a[1]) : toPx(q.x - 12, q.z), [a1, b1] = q.b ? toPx(q.b[0], q.b[1]) : toPx(q.x + 12, q.z);
       const dx = a1 - a0, dy = b1 - b0, L = Math.hypot(dx, dy) || 1, ext = Math.max(0, 7 * k - L) / 2, ux = dx / L, uy = dy / L;
@@ -1595,7 +1596,7 @@ export class Hud {
     ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     for (const kind of ORDER) {
       const S = STYLE[kind], lh = S.size * k;
-      if (mPerPx > S.max) continue;
+      if (m > S.max) continue;
       ctx.font = `${S.italic ? 'italic ' : ''}600 ${lh}px ${SERIF}`;
       for (const q of items) {
         if (q.kind !== kind || !inView(q.x, q.z, q.x, q.z) || !onMine(q.x, q.z, q.x, q.z)) continue;
@@ -1716,7 +1717,7 @@ export class Hud {
         ctx.imageSmoothingEnabled = true;
         ctx.drawImage(this.overview, a, b, w.sizeX / mPerPx, w.sizeZ / mPerPx);
       }
-      if (w.tiles) ready = paintGround(ctx, w, v, W, H, { k, budget: { build: 2 }, depths: lay.depths, ink: explored.world ? explored.lakes : null, inkV: explored.lakeV, detail: clipped ? onMine : null, labels: depthLabels });
+      if (w.tiles) ready = paintGround(ctx, w, v, W, H, { k, budget: this.mode === 'sheet' ? { build: 40, until: performance.now() + 22 } : { build: 2 }, depths: lay.depths, ink: explored.world ? explored.lakes : null, inkV: explored.lakeV, detail: clipped ? onMine : null, labels: depthLabels });
       paintCreeks(ctx, w, v, W, H, { k, onMine: clipped ? onMine : null, hits }); // the wetlands round: the brooks, the beaver dams
       paintRoads(ctx, v, W, H, { k, towns: false }); // the edge round: the roads, faint (OpenStreetMap)
       // the burns by the season's date, and the wilderness's own edge
@@ -1730,7 +1731,7 @@ export class Hud {
     if (!blank) {
       clip();
       // depth figures on the sounded lakes, in feet as the outfitters' maps letter them, haloed in the water colour
-      if (depthLabels.length && mPerPx < 6) {
+      if (depthLabels.length && mPerPx / HS < 6) {
         ctx.font = `600 ${11 * k}px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
         ctx.lineWidth = 3 * k; ctx.fillStyle = '#2d4f66';
         for (const [ft, x, z] of depthLabels) { if (!inView(x, z, x, z)) continue; const [a, b] = toPx(x, z); ctx.strokeStyle = explored.hasLake(w.lakeIdAt(x, z)) ? INK.inked : INK.water; ctx.strokeText(String(ft), a, b); ctx.fillText(String(ft), a, b); }
@@ -1741,10 +1742,10 @@ export class Hud {
       // (the overview, map-render.js lodOf: these gates were in canvas pixels, so a retina sheet kept its campsite dots and
       // portages out to twice the span; on the sheet they are in design pixels too, dp, the same span at any DPR, and the
       // campsites go a little sooner, where every lake was ringed in red dots. The glance and the corner keep their own.)
-      const dp = sheet ? mPerPx / k : 0, close = mPerPx < 16, mid = mPerPx < 60 && dp < 72;
+      const dp = sheet ? (mPerPx / HS) * k : 0, close = mPerPx / HS < 16 && dp < 16, mid = mPerPx / HS < 60 && dp < 72;
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.font = `italic 600 ${13 * k}px ${SERIF}`;
-      if (lay.portages && mPerPx < 40 && dp < 48) for (const { p, i: pi } of publicPortages(w)) { // (further out the red dashes were all you saw; st-p: the public ones)
+      if (lay.portages && mPerPx / HS < 40 && dp < 48) for (const { p, i: pi } of publicPortages(w)) { // (further out the red dashes were all you saw; st-p: the public ones)
         const [bx0, bz0, bx1, bz1] = p.bbox;
         if (!inView(bx0, bz0, bx1, bz1) || !onMine(bx0, bz0, bx1, bz1)) continue;
         ctx.beginPath();
@@ -1759,8 +1760,8 @@ export class Hud {
           ctx.fillStyle = '#b4321f'; ctx.textAlign = 'left';
           ctx.fillText(`${p.rods} rods`, mx + 7 * k, my - 6 * k);
           // d1 names: a portage with a name of its own (Height of Land, Prairie) says it under its rods, up close
-          if (p.proper && mPerPx < 9) { ctx.font = `italic 600 ${11 * k}px ${SERIF}`; ctx.fillText(p.name, mx + 7 * k, my + 8 * k); ctx.font = `italic 600 ${13 * k}px ${SERIF}`; }
-        } else if (p.proper && mid && mPerPx < 30) { // (further out, the name alone: the border route's carries)
+          if (p.proper && mPerPx / HS < 9) { ctx.font = `italic 600 ${11 * k}px ${SERIF}`; ctx.fillText(p.name, mx + 7 * k, my + 8 * k); ctx.font = `italic 600 ${13 * k}px ${SERIF}`; }
+        } else if (p.proper && mid && mPerPx / HS < 30 && dp < 30) { // (further out, the name alone: the border route's carries)
           ctx.font = `italic 600 ${11 * k}px ${SERIF}`; ctx.fillStyle = '#b4321f'; ctx.textAlign = 'left';
           ctx.fillText(p.name, mx + 6 * k, my - 5 * k); ctx.font = `italic 600 ${13 * k}px ${SERIF}`;
         }
@@ -1777,7 +1778,7 @@ export class Hud {
           if (close) { ctx.beginPath(); ctx.arc(a, b, r * 0.38, 0, 6.28); ctx.fillStyle = '#f4e9d6'; ctx.fill(); }
           hits.push({ kind: 'site', i: ci, x: s.x, z: s.z, px: 8 });
           // d1 names: the Forest Service's number, small, to the left of the dot (the pencil tick goes right)
-          if (close && c.usfs != null && mPerPx < 10) { ctx.font = `600 ${9.5 * k}px ${SERIF}`; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(160, 45, 30, 0.9)'; ctx.fillText(String(c.usfs), a - r - 2 * k, b + 3.5 * k); }
+          if (close && c.usfs != null && mPerPx / HS < 10) { ctx.font = `600 ${9.5 * k}px ${SERIF}`; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(160, 45, 30, 0.9)'; ctx.fillText(String(c.usfs), a - r - 2 * k, b + 3.5 * k); }
           // round A-B: a night slept there, ticked in pencil beside it
           if (explored.stayed(ci)) {
             const t = (close ? 1 : 0.75) * k;
@@ -1787,25 +1788,17 @@ export class Hud {
         }
       }
       // lake names, letter-spaced serif capitals, for lakes wide enough on screen to carry one
-      const lettered = []; // d1 names: the boxes lettered so far, so the place names keep off them
+      const dockK = k * (1 - 0.35 * lodOf(mPerPx, k).gen);
+      const lettered = entryBoxes(ctx, w, toPx, dockK, mid); // d1 names: the boxes lettered so far, so the place names keep off them (the signs and stores first: they go over everything)
       if (lay.lakes) {
-        ctx.font = `italic 600 ${(close ? 17 : 14) * k}px ${SERIF}`; ctx.fillStyle = '#2d4f66'; ctx.textAlign = 'center';
-        ctx.lineJoin = 'round'; ctx.lineWidth = 3 * k;
-        const minCells = Math.max(600, (5 * mPerPx) ** 2), lh = (close ? 17 : 14) * k;
-        for (const l of w.lakes) {
-          if (!l || !l.name || l.cells < minCells || !inView(l.cx, l.cz, l.cx, l.cz) || !onMine(l.cx, l.cz, l.cx, l.cz)) continue;
-          const [a, b] = toPx(l.cx, l.cz), txt = spaced(l.name.toUpperCase());
-          ctx.strokeStyle = explored.hasLake(l.id) ? INK.inked : INK.water;
-          ctx.strokeText(txt, a, b + 6 * k); ctx.fillText(txt, a, b + 6 * k);
-          const tw = ctx.measureText(txt).width; lettered.push({ x0: a - tw / 2, x1: a + tw / 2, y0: b + 6 * k - lh * 0.8, y1: b + 6 * k + lh * 0.25 });
-        }
+        paintLakeNames(ctx, w, v, W, H, { k, dy: 1.5, lettered, detail: onMine, halo: (l) => (explored.hasLake(l.id) ? INK.inked : INK.water) });
         if (mid) this.drawPlaceNames(ctx, { toPx, inView, onMine, k, mPerPx, lettered });
       }
       // r2: the primitive areas' names, small italics, off the lake names already lettered
       if (lay.pmas) paintPmaNames(ctx, w, v, W, H, { k, lettered, onMine: clipped ? (x, z) => onMine(x, z, x, z) : null, focus: this.pmaFocus || null, paper: PAPER });
       paintRoads(ctx, v, W, H, { k, lettered, lines: false }); // the edge round: the towns, and where the roads leave for town
       // burn names, in the burn's own brown, once the view is close enough to letter them
-      if (lay.burns && mPerPx < 45) {
+      if (lay.burns && mPerPx / HS < 45 && dp < 72) {
         ctx.font = `italic 600 ${11.5 * k}px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3 * k; ctx.strokeStyle = 'rgba(236, 228, 207, 0.9)';
         for (const r of burnsInView(v, W, H)) {
           if (r.kind === 2 || r.acres < 200) continue;
@@ -1822,7 +1815,6 @@ export class Hud {
       // round 2 markers: every entry point, its number in a box at its put-in, and every outfitter a little store where
       // its store stands (outfitters.js placeOf), its name beside it from the middle zoom in (smaller on the overview,
       // where fifty-five of them full size were most of what you saw: lodOf)
-      const dockK = k * (1 - 0.35 * lodOf(mPerPx, k).gen);
       paintEntries(ctx, w, toPx, W, H, dockK, { names: mid, hits, inView });
       ctx.restore();
     }
@@ -1837,7 +1829,7 @@ export class Hud {
       placed.push(box(yy));
       return yy;
     };
-    const mid = mPerPx < 60;
+    const mid = mPerPx / HS < 60;
     // (the start round, starter.js: a way pencilled for you, the first night out: a soft dashed line from the landing to the
     // site, what for at its far end and who drew it. Drawn on blank paper too: someone drew it there for you)
     if (lay.notes) for (const h of told.notes) {
@@ -1854,11 +1846,11 @@ export class Hud {
       ctx.beginPath(); ctx.arc(ea, eb, 7 * k, 0.3, 6.0); ctx.lineWidth = 1.8 * k; ctx.stroke();
       ctx.restore();
       hits.push({ kind: 'note', note: h, x: end.x, z: end.z, r: 60, px: 12 });
-      if (mPerPx < 60) {
+      if (mPerPx / HS < 60) {
         ctx.font = `600 ${17 * k}px ${PENCIL}`; ctx.fillStyle = 'rgba(74, 64, 54, 0.9)'; ctx.textAlign = 'center';
         const tx = clamp(ea, 70 * k, W - 70 * k), y = place(h.label || 'first night out', tx, clamp(eb - 14 * k, 24 * k, H - 12 * k), 'center', 19 * k);
         ctx.fillText(h.label || 'first night out', tx, y);
-        if (h.who && mPerPx < 30) { ctx.font = `600 ${13 * k}px ${PENCIL}`; ctx.fillStyle = 'rgba(74, 64, 54, 0.7)'; ctx.fillText(`— ${h.who}`, tx, y + 14 * k); placed.push({ x0: tx - 50 * k, x1: tx + 50 * k, y0: y + 4 * k, y1: y + 18 * k }); }
+        if (h.who && mPerPx / HS < 30) { ctx.font = `600 ${13 * k}px ${PENCIL}`; ctx.fillStyle = 'rgba(74, 64, 54, 0.7)'; ctx.fillText(`— ${h.who}`, tx, y + 14 * k); placed.push({ x0: tx - 50 * k, x1: tx + 50 * k, y0: y + 4 * k, y1: y + 18 * k }); }
       }
     }
     if (!blank && lay.notes) for (const h of told.notes) {
@@ -1877,7 +1869,7 @@ export class Hud {
         const ty = clamp(r > 26 * k ? b - r + 21 * k : b - r - 6 * k, 24 * k, H - 12 * k), tx = clamp(a, 70 * k, W - 70 * k);
         const text = h.label || HINT_LABEL[h.kind] || 'a keeper’s word', y = place(text, tx, ty, 'center', 19 * k);
         ctx.fillText(text, tx, y);
-        if (h.who && mPerPx < 30) { ctx.font = `600 ${13 * k}px ${PENCIL}`; ctx.fillStyle = 'rgba(74, 64, 54, 0.7)'; ctx.fillText(`— ${h.who}`, tx, y + 14 * k); placed.push({ x0: tx - 50 * k, x1: tx + 50 * k, y0: y + 4 * k, y1: y + 18 * k }); }
+        if (h.who && mPerPx / HS < 30) { ctx.font = `600 ${13 * k}px ${PENCIL}`; ctx.fillStyle = 'rgba(74, 64, 54, 0.7)'; ctx.fillText(`— ${h.who}`, tx, y + 14 * k); placed.push({ x0: tx - 50 * k, x1: tx + 50 * k, y0: y + 4 * k, y1: y + 18 * k }); }
       }
     }
     if (!blank && told.story && told.story.length) this.drawPencil(ctx, told.story, { toPx, inView, mPerPx, k, hits, place, W, H, mid }); // st-p
@@ -1892,7 +1884,7 @@ export class Hud {
         const [a, b] = toPx(h.x, h.z), r = Math.max(h.r / mPerPx, 7 * k);
         pencilRing(ctx, a, b, r, k, Math.abs(Math.round(h.x * 7 + h.z * 13)));
         hits.push({ kind: 'task', task: h, x: h.x, z: h.z, r: h.r, px: 12 }); // (the ring is what the pointer takes: hitAt)
-        if (h.label && (mPerPx < 60 || h.tight)) {
+        if (h.label && (mPerPx / HS < 60 || h.tight)) {
           ctx.font = `600 ${16 * k}px ${PENCIL}`; ctx.fillStyle = 'rgba(176, 40, 30, 0.9)';
           if (r > 44 * k) { ctx.textAlign = 'center'; ctx.fillText(h.label, clamp(a, 70 * k, W - 70 * k), clamp(b - r + 20 * k, 24 * k, H - 12 * k)); }
           else { ctx.textAlign = 'left'; ctx.fillText(h.label, clamp(a + r * 0.78, 8 * k, W - 120 * k), clamp(b - r * 0.82 - 4 * k, 24 * k, H - 12 * k)); }
@@ -1937,7 +1929,7 @@ export class Hud {
           const ty = clamp(r > 26 * k ? b - r + 21 * k : b - r - 6 * k, 24 * k, H - 12 * k), tx = clamp(a, 70 * k, W - 70 * k);
           const y = place(q.label || '', tx, ty, 'center', 19 * k);
           ctx.fillText(q.label || '', tx, y);
-          if (q.who && mPerPx < 30) { ctx.font = `600 ${13 * k}px ${PENCIL}`; ctx.fillStyle = G(0.7 * f); ctx.fillText(`— ${q.who}`, tx, y + 14 * k); }
+          if (q.who && mPerPx / HS < 30) { ctx.font = `600 ${13 * k}px ${PENCIL}`; ctx.fillStyle = G(0.7 * f); ctx.fillText(`— ${q.who}`, tx, y + 14 * k); }
         }
       } else if (q.kind === 'name') {
         if (!inView(q.x, q.z, q.x, q.z)) continue;

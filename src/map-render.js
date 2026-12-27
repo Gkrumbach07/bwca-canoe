@@ -16,7 +16,7 @@
 //
 // Shared by the HUD's map (hud.js), the book's map tab, the lake page's portrait (map-book.js) and anyone else who wants
 // a piece of the map on a canvas: drawRegion(canvas, world, view, opts) (below) draws a region with markers.
-import { QH, sx } from './scale.js'; // the small map
+import { HS, QH, sx } from './scale.js'; // the small map
 import { BURNS, burnDate } from './burns.js';
 import { OUTFITTER_EPS, placeOf } from './outfitters.js'; // round 2 markers: an outfitter at its store, an entry point at its put-in
 import { markOf } from './ep-start.js'; // round 2, entry points true to life: an entry point marked at its start
@@ -41,7 +41,7 @@ export const DEPTH_FT = (() => { const a = []; for (let f = 5; f <= 30; f += 5) 
 // (the owner, 2026-10-31: "I also don't like the way the map gets super messy as I zoom all the way out ... especially the
 // burn areas and BWCA boundaries, they kind of turn into these craggly blobs. It should have different zoom levels that
 // make things a little bit more legible on full zoom out.") A paper map series generalises its overview sheets, and so
-// does this one, by dp, the metres a design pixel (mPerPx / k: the sheet taken as 1040 across, so a retina screen
+// does this one, by dp, the real metres a design pixel (mPerPx * k, k = W / 1040; it was divided until 2026-12-26, so a sharp screen kept everything on far too long: the sheet taken as 1040 across, so a retina screen
 // generalises just as a plain one does; the book's sheet at full zoom out is about 230):
 //   under LOD_NEAR   the sheet as it always was (everything up close is untouched)
 //   level 1          (32..64) the fires' and the boundary's rings simplified (Douglas-Peucker, TOL_DP design pixels) and
@@ -55,12 +55,12 @@ export const DEPTH_FT = (() => { const a = []; for (let f = 5; f <= 30; f += 5) 
 // Each level's shapes are made once and kept (simplifying every frame would be the hitch the vector sheet was to end).
 export const LOD_NEAR = 32, LOD_LEVELS = 3;
 const TOL_DP = 1.6, RING_MIN_DP = 5; // the simplification's tolerance, and the smallest ring kept (its side), in design px
-export const TINY_LAKE = 60000, SMALL_LAKE = 300000; // m²: a pond (about 250 m across), a small lake (about 550 m)
+export const TINY_LAKE = 60000 * HS * HS, SMALL_LAKE = 300000 * HS * HS; // m²: a pond (about 250 m across), a small lake (about 550 m)
 const ramp = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // { dp, level, cell (the level's metres a design px at its near end), tol (m), gen (0 up close .. 1 at the overview) }
 export function lodOf(mPerPx, k = 1) {
-  const dp = mPerPx / (k || 1), level = dp < LOD_NEAR ? 0 : Math.min(LOD_LEVELS, 1 + Math.floor(Math.log2(dp / LOD_NEAR)));
-  const cell = level ? LOD_NEAR * 2 ** (level - 1) : 0;
+  const dp = (mPerPx / HS) * (k || 1), level = dp < LOD_NEAR ? 0 : Math.min(LOD_LEVELS, 1 + Math.floor(Math.log2(dp / LOD_NEAR)));
+  const cell = level ? LOD_NEAR * HS * 2 ** (level - 1) : 0; // (in the map's own metres; dp and every gate on the zoom in real ones, so the small map lets go of things at the same miles across as the big one)
   return { dp, level, cell, tol: cell * TOL_DP, gen: ramp(dp, LOD_NEAR, LOD_NEAR * 4) };
 }
 // how much of a lake's rim is left at this zoom, by its size class (far tiles' shoreSmall / shoreTiny)
@@ -313,7 +313,7 @@ export function reinkTile(world, slot, out, ink, fine = true) {
 // --- painting a tile ---------------------------------------------------------------------------------------------------
 // view: { x0, z0, mPerPx } (the canvas's top-left in world metres, and metres a canvas pixel); k: the line scale (canvas
 // pixels for a design pixel). The tile at world (ox, oz), size metres across.
-export function paintTile(ctx, v, ox, oz, size, geo, { k = 1, depths = true, contours = true, layer = 'fill', all = false } = {}) {
+export function paintTile(ctx, v, ox, oz, size, geo, { k = 1, depths = true, contours = true, layer = 'fill', all = false, fineMax = FINE_BELOW } = {}) {
   const s = 1 / v.mPerPx, a = (ox - v.x0) * s, b = (oz - v.z0) * s, px = v.mPerPx;
   ctx.save();
   ctx.beginPath();
@@ -328,19 +328,21 @@ export function paintTile(ctx, v, ox, oz, size, geo, { k = 1, depths = true, con
     if (geo.water) { ctx.fillStyle = INK.water; ctx.fill(geo.water, 'evenodd'); }
     if (geo.ink) { ctx.fillStyle = INK.inked; ctx.fill(geo.ink, 'evenodd'); }
   } else {
-    if (contours && geo.contours && v.mPerPx < 14) {
-      if (v.mPerPx < 7) { ctx.strokeStyle = INK.contour; ctx.lineWidth = 0.9 * k * px; ctx.stroke(geo.contours); }
-      ctx.strokeStyle = INK.index; ctx.lineWidth = 1.3 * k * px; ctx.stroke(geo.index);
+    if (contours && geo.contours) { // (faded in as you come closer, gone just before the far tiles take over: nothing pops)
+      const m = v.mPerPx / HS, minor = 1 - ramp(m, fineMax * 0.38, fineMax * 0.56), index = 1 - ramp(m, fineMax * 0.7, fineMax * 0.96);
+      if (minor > 0.02) { ctx.globalAlpha = minor; ctx.strokeStyle = INK.contour; ctx.lineWidth = 0.9 * k * px; ctx.stroke(geo.contours); }
+      if (index > 0.02) { ctx.globalAlpha = index; ctx.strokeStyle = INK.index; ctx.lineWidth = 1.3 * k * px; ctx.stroke(geo.index); }
+      ctx.globalAlpha = 1;
     }
-    if (depths && geo.sound.length && (all || v.mPerPx < 9)) {
+    if (depths && geo.sound.length && (all || v.mPerPx / HS < 9)) {
       for (const q of geo.sound) {
-        if (!q.index && v.mPerPx > 5 && !(all && (q.ft % 20 === 0 || q.ft === 10))) continue;
+        if (!q.index && v.mPerPx / HS > 5 && !(all && (q.ft % 20 === 0 || q.ft === 10))) continue;
         ctx.strokeStyle = q.index ? INK.soundIndex : INK.sound; ctx.lineWidth = (q.index ? 1.25 : 0.8) * k * px; ctx.stroke(q.path);
       }
     }
     if (geo.shore) {
       // (the overview: the rims a touch finer, and the ponds' and small lakes' let go, their water a pale fleck: lodOf)
-      const dp = v.mPerPx / k, gen = ramp(dp, LOD_NEAR, LOD_NEAR * 4), lw = (v.mPerPx < 6 ? 1.35 : 1.05) * k * px * (1 - 0.25 * gen), ink = 1 - 0.3 * gen;
+      const dp = (v.mPerPx / HS) * k, gen = ramp(dp, LOD_NEAR, LOD_NEAR * 4), lw = (v.mPerPx / HS < 6 ? 1.35 : 1.05) * k * px * (1 - 0.25 * gen), ink = 1 - 0.3 * gen;
       ctx.strokeStyle = INK.shore; ctx.lineWidth = lw; ctx.globalAlpha = ink; ctx.stroke(geo.shore);
       for (const [p, small] of [[geo.shoreSmall, true], [geo.shoreTiny, false]]) {
         const a = p ? rimLeft(dp, small) * ink : 0;
@@ -386,7 +388,7 @@ export function burnsInView(v, W, H) {
 function burnsNow(mPerPx) {
   if (!BURNS.ready || !BURNS.records.length) return [];
   const { year, doy } = burnDate(), now = year + (doy - 1) / 365.25;
-  const minAcres = mPerPx > 40 ? 800 : mPerPx > 15 ? 40 : 0, rx = mPerPx < 10; // (far out, the big fires and the blowdown only; the prescribed burns up close)
+  const minAcres = mPerPx / HS > 40 ? 800 : mPerPx / HS > 15 ? 40 : 0, rx = mPerPx / HS < 10; // (far out, the big fires and the blowdown only; the prescribed burns up close)
   return BURNS.records.filter((r) => r.t <= now && (r.acres >= minAcres || r.kind === 3) && (rx || r.kind !== 2));
 }
 export function paintBurns(ctx, v, recs, k = 1) {
@@ -401,7 +403,7 @@ export function paintBurns(ctx, v, recs, k = 1) {
   // rather than going grey under its tint.
   const areaKinds = lod.level >= 2 ? [3, 1] : lod.level === 1 ? [3] : [];
   if (areaKinds.length) {
-    const all = burnsNow(v.mPerPx), al = lod.level >= 2 ? lod : { level: 2, cell: LOD_NEAR * 2 };
+    const all = burnsNow(v.mPerPx), al = lod.level >= 2 ? lod : { level: 2, cell: LOD_NEAR * HS * 2 };
     ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'multiply';
     for (const kind of areaKinds) {
       const a = burnArea(all.filter((r) => r.kind === kind), kind, al);
@@ -639,8 +641,8 @@ function spotsOf(p, lakes) {
 }
 // the names: lettered = boxes already taken on the canvas (the lake names); onMine(x, z) → bool (what may be shown)
 export function paintPmaNames(ctx, world, v, W, H, { k = 1, lettered = [], onMine = null, focus = null, paper = INK.paper } = {}) {
-  if (v.mPerPx / k > 90) return lettered; // (the whole country: twelve names crowding the overview)
-  const size = (v.mPerPx < 16 ? 12.5 : 11) * k;
+  if ((v.mPerPx / HS) * k > 90) return lettered; // (the whole country: twelve names crowding the overview)
+  const size = (v.mPerPx / HS < 16 ? 12.5 : 11) * k;
   if (size < 7) return lettered; // (too small to read: the corner sheet)
   const toPx = (x, z) => [(x - v.x0) / v.mPerPx, (z - v.z0) / v.mPerPx];
   ctx.save();
@@ -678,9 +680,13 @@ export function sketchPmas(ctx, X, Y, { stroke = INK.pma, width = 1, dash = [4, 
 }
 
 // --- tiles fetched for the map alone (shared by every map that draws) --------------------------------------------------
-const FETCHES = 4;
-const FINE_BELOW = 12; // m a canvas pixel: the 10 m tiles under this, the far field's 80 m ones over it
-export const tileCache = { fine: new Map(), far: new Map(), fetching: 0, tick: 0, MAX_FINE: 72, MAX_FAR: 48 };
+const FETCHES = 8;
+const FINE_BELOW = 12; // real m a canvas pixel: the 10 m tiles under this, the far field's 80 m ones over it
+export const tileCache = { fine: new Map(), far: new Map(), fetching: 0, tick: 0, MAX_FINE: 150, MAX_FAR: 60 };
+// the zoom (real m a pixel) the fine tiles come in at on a W x H canvas: FINE_BELOW, sooner on a big one, so that a view never
+// asks for more of them than are kept (the owner, 2026-12-26: "on some zooms it flips from contour and not back and forth")
+const FINE_IN_VIEW = 84;
+export const fineBelow = (world, W, H) => Math.min(FINE_BELOW, ((world.tileMetres / HS) * Math.sqrt(FINE_IN_VIEW)) / Math.sqrt(W * H));
 function decode(world, buf, far) {
   const s = far ? world.farSide : world.side, n = s * s;
   return { h: new Int16Array(buf, 0, n), lake: new Uint16Array(buf, n * 2, n), sd: new Int16Array(buf, n * 4, n), lvl: new Int16Array(buf, n * 6, n) };
@@ -691,8 +697,8 @@ export function tileGeo(world, tx, ty, far, budget, ink = null, inkV = 0) {
   const cache = far ? tileCache.far : tileCache.fine, key = `${tx},${ty}`;
   let t = cache.get(key);
   const live = far ? world.farSlots[ty * world.far.ntx + tx] : world.slots[ty * world.ntx + tx];
+  if (t) t.used = tileCache.tick;
   if (t && t.geo) {
-    t.used = tileCache.tick;
     if (ink && t.geo.inkV !== inkV && budget.build > 0) {
       const slot = live || t.slot;
       if (slot) { budget.build--; reinkTile(world, slot, t.geo, ink, !far); t.geo.inkV = inkV; }
@@ -702,7 +708,7 @@ export function tileGeo(world, tx, ty, far, budget, ink = null, inkV = 0) {
   if (!t) { t = { used: tileCache.tick, geo: null, slot: null, wait: false }; cache.set(key, t); }
   const slot = live || t.slot;
   if (slot) {
-    if (budget.build <= 0) return null;
+    if (budget.build <= 0 || (budget.until && performance.now() > budget.until)) return null; // (until: a drawing's share of time for it)
     budget.build--;
     const [ox, oz] = far ? [world.originX + tx * world.far.tile * world.cell * world.far.factor, world.originZ + ty * world.far.tile * world.cell * world.far.factor] : world.tileOrigin(tx, ty);
     t.geo = buildTile(world, slot, { fine: !far, ink, ox, oz }); t.geo.inkV = inkV;
@@ -722,7 +728,7 @@ export function tileGeo(world, tx, ty, far, budget, ink = null, inkV = 0) {
 }
 function prune(cache, max) {
   if (cache.size <= max) return;
-  const old = [...cache.entries()].filter(([, t]) => t.geo || t.slot).sort((a, b) => a[1].used - b[1].used);
+  const old = [...cache.entries()].filter(([, t]) => (t.geo || t.slot) && t.used !== tileCache.tick).sort((a, b) => a[1].used - b[1].used);
   for (let i = 0; i < old.length && cache.size > max; i++) cache.delete(old[i][0]);
 }
 export const farMetres = (world) => world.far.tile * world.cell * world.far.factor;
@@ -782,21 +788,20 @@ export function drawRegion(canvas, world, view, opts = {}) {
   const mPerPx = span / W, v = { x0: cx - span / 2, z0: cz - (H * mPerPx) / 2, mPerPx };
   const k = opts.k || W / 1040, toPx = (x, z) => [(x - v.x0) / mPerPx, (z - v.z0) / mPerPx];
   const detail = opts.detail || null;
-  tileCache.tick++;
   ctx.save();
   ctx.fillStyle = INK.paper; ctx.fillRect(0, 0, W, H);
   if (opts.boundary !== false && !BOUNDARY.ready) loadBoundary(); // (r5: the wash outside the line needs it: not ready until it is in)
-  const ground = paintGround(ctx, world, v, W, H, { k, budget: { build: opts.build ?? 3 }, depths: opts.soundAll || mPerPx < 6, ink: opts.ink || null, inkV: opts.inkV || 0, detail, far: opts.fine ? false : null, all: !!opts.soundAll });
+  const ground = paintGround(ctx, world, v, W, H, { k, budget: { build: opts.build ?? 3 }, depths: opts.soundAll || mPerPx / HS < 6, ink: opts.ink || null, inkV: opts.inkV || 0, detail, far: opts.fine ? false : null, all: !!opts.soundAll });
   const ready = ground && (opts.boundary === false || BOUNDARY.ready);
   if (opts.roads !== false) paintRoads(ctx, v, W, H, { k, towns: false }); // (the edge round)
   if (opts.boundary !== false && opts.edge !== false) paintEdge(ctx, v, k, { box: [world.minX, world.minZ, world.maxX, world.maxZ], bound: BOUNDARY.path }); // (r5: outside the real boundary washed, no bubble)
   if (opts.burns) paintBurns(ctx, v, burnsInView(v, W, H), k);
   if (opts.boundary !== false) { if (BOUNDARY.ready) paintBoundary(ctx, v, k); else loadBoundary(); }
   if (opts.pmas !== false) paintPmas(ctx, v, W, H, { k, focus: opts.pmaFocus || null, wash: !!opts.pmaWash });
-  const lettered = opts.names !== false ? paintLakeNames(ctx, world, v, W, H, { k, detail }) : [];
+  const lettered = opts.names !== false ? paintLakeNames(ctx, world, v, W, H, { k, detail, lettered: opts.docks !== false ? entryBoxes(ctx, world, toPx, k, mPerPx / HS < 60) : [] }) : [];
   if (opts.pmas !== false) paintPmaNames(ctx, world, v, W, H, { k, lettered, focus: opts.pmaFocus || null, onMine: detail ? (x, z) => detail(x, z, x, z) : null });
   if (opts.roads !== false && opts.names !== false) paintRoads(ctx, v, W, H, { k, lettered, lines: false }); // (the edge round: the towns, off the lake names)
-  if (opts.docks !== false) paintEntries(ctx, world, toPx, W, H, k, { names: mPerPx < 60 });
+  if (opts.docks !== false) paintEntries(ctx, world, toPx, W, H, k, { names: mPerPx / HS < 60 });
   if (opts.route && opts.route.length > 1) {
     ctx.beginPath(); opts.route.forEach(([x, z], i) => { const [a, b] = toPx(x, z); if (i) ctx.lineTo(a, b); else ctx.moveTo(a, b); });
     ctx.strokeStyle = 'rgba(54, 46, 38, 0.86)'; ctx.lineWidth = 2 * k; ctx.lineCap = ctx.lineJoin = 'round'; ctx.setLineDash([6 * k, 4 * k]); ctx.stroke(); ctx.setLineDash([]);
@@ -809,7 +814,8 @@ export function drawRegion(canvas, world, view, opts = {}) {
 // the far ones further out. Returns whether every tile in view was in.
 export function paintGround(ctx, world, v, W, H, { k = 1, budget = { build: 2 }, depths = true, contours = true, ink = null, inkV = 0, detail = null, labels = null, far = null, all = false } = {}) {
   const x1 = v.x0 + W * v.mPerPx, z1 = v.z0 + H * v.mPerPx;
-  const useFine = far === null ? v.mPerPx < FINE_BELOW : !far;
+  tileCache.tick++; // (each drawing its own, whoever asks: what is in view now is never what is let go)
+  const fineMax = far === false ? FINE_BELOW : fineBelow(world, W, H), useFine = far === null ? v.mPerPx / HS < fineMax : !far;
   let ready = true;
   const visible = (ox, oz, size) => !detail || detail(ox, oz, ox + size, oz + size);
   const jobs = []; // [ox, oz, size, geo, fine, clip?]
@@ -824,7 +830,7 @@ export function paintGround(ctx, world, v, W, H, { k = 1, budget = { build: 2 },
       if (!g) { ready = false; continue; }
       jobs.push([ox, oz, FM, g, false]);
     }
-    paintJobs(ctx, v, jobs, k, depths, contours, all);
+    paintJobs(ctx, v, jobs, k, depths, contours, all, fineMax);
     return ready;
   }
   const TM = world.tileMetres;
@@ -847,37 +853,64 @@ export function paintGround(ctx, world, v, W, H, { k = 1, budget = { build: 2 },
     jobs.push([ox, oz, TM, g, true]);
     if (labels && g.labels.length) labels.push(...g.labels);
   }
-  paintJobs(ctx, v, jobs, k, depths, contours, all);
+  paintJobs(ctx, v, jobs, k, depths, contours, all, fineMax);
   return ready;
 }
-function paintJobs(ctx, v, jobs, k, depths, contours, all = false) {
+function paintJobs(ctx, v, jobs, k, depths, contours, all = false, fineMax = FINE_BELOW) {
   for (const layer of ['fill', 'line']) {
     for (const [ox, oz, size, g, fine, cut] of jobs) {
       if (cut) { ctx.save(); ctx.beginPath(); ctx.rect((cut[0] - v.x0) / v.mPerPx - (layer === 'fill' ? 1 : 0), (cut[1] - v.z0) / v.mPerPx - (layer === 'fill' ? 1 : 0), cut[2] / v.mPerPx + (layer === 'fill' ? 2 : 0), cut[2] / v.mPerPx + (layer === 'fill' ? 2 : 0)); ctx.clip(); }
-      paintTile(ctx, v, ox, oz, size, g, { k, depths: fine && depths, contours: fine && contours, layer, all });
+      paintTile(ctx, v, ox, oz, size, g, { k, depths: fine && depths, contours: fine && contours, layer, all, fineMax });
       if (cut) ctx.restore();
     }
   }
 }
 // lake names, letter-spaced italic capitals, for lakes wide enough on screen to carry one. Returns the boxes lettered.
 const spaced = (s) => String(s).split('').join(String.fromCharCode(8202));
-export function paintLakeNames(ctx, world, v, W, H, { k = 1, detail = null, lettered = [] } = {}) {
-  const close = v.mPerPx < 16, size = (close ? 17 : v.mPerPx > 60 ? 12 : 14) * k, minCells = Math.max(600, (5 * v.mPerPx) ** 2);
+// The biggest lake first, each name kept clear of the ones already down, and one lake named once (the bake cuts a big one in
+// pieces, each with its name); a lake too small on the sheet for a name goes without until you come closer. onMine(x, z):
+// what may be shown; halo(l): the water colour behind the letters; dy: how far under the middle, in design px.
+const bySize = new WeakMap(); // world.lakes -> the named ones, biggest first
+export function paintLakeNames(ctx, world, v, W, H, { k = 1, detail = null, lettered = [], halo = null, dy = 0 } = {}) {
+  const m = v.mPerPx / HS, dp = m * k, close = m < 16 && dp < 16, size = (close ? 17 : dp > 60 ? 12.5 : 14) * k;
+  // how wide a lake must be to be named, and the room round a name, both growing as you go out (design px)
+  const out = ramp(dp, 10, 60), wide = 14 + 9 * out, gap = (5 + 13 * out) * k, far = 420 * k;
+  const minCells = Math.max(close ? 600 : 1500, ((wide * dp) / 10) ** 2);
+  let list = bySize.get(world.lakes);
+  if (!list) bySize.set(world.lakes, (list = world.lakes.filter((l) => l && l.name).sort((p, q) => q.cells - p.cells)));
+  const said = new Map();
   ctx.save();
   ctx.font = `italic 600 ${size}px ${SERIF}`; ctx.fillStyle = INK.lakeName; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(186, 210, 219, 0.85)'; ctx.lineWidth = 3 * k;
-  for (const l of world.lakes) {
-    if (!l || !l.name || l.cells < minCells) continue;
-    const a = (l.cx - v.x0) / v.mPerPx, b = (l.cz - v.z0) / v.mPerPx;
-    if (a < -200 || b < -20 || a > W + 200 || b > H + 20) continue;
+  ctx.lineJoin = 'round'; ctx.lineWidth = 3 * k;
+  for (const l of list) {
+    if (l.cells < minCells) break;
+    const a = (l.cx - v.x0) / v.mPerPx, b = (l.cz - v.z0) / v.mPerPx + dy * k;
+    if (a < -200 * k || b < -20 * k || a > W + 200 * k || b > H + 20 * k) continue;
     if (detail && !detail(l.cx, l.cz, l.cx, l.cz)) continue;
+    const at = said.get(l.name);
+    if (at && at.some((q) => Math.hypot(q[0] - a, q[1] - b) < far)) continue;
     const txt = spaced(l.name.toUpperCase()), tw = ctx.measureText(txt).width, box = { x0: a - tw / 2, x1: a + tw / 2, y0: b - size * 0.6, y1: b + size * 0.6 };
-    if (lettered.some((q) => box.x0 < q.x1 && q.x0 < box.x1 && box.y0 < q.y1 && q.y0 < box.y1)) continue;
+    if (lettered.some((q) => box.x0 - gap < q.x1 && q.x0 < box.x1 + gap && box.y0 - gap * 0.5 < q.y1 && q.y0 < box.y1 + gap * 0.5)) continue;
     lettered.push(box);
+    if (at) at.push([a, b]); else said.set(l.name, [[a, b]]);
+    ctx.strokeStyle = halo ? halo(l) : 'rgba(186, 210, 219, 0.85)';
     ctx.strokeText(txt, a, b); ctx.fillText(txt, a, b);
   }
   ctx.restore();
   return lettered;
+}
+// the boxes the entry points and the stores (with their names) will take, for the lettering to keep off: they go down last
+export function entryBoxes(ctx, world, toPx, k = 1, names = true) {
+  const out = [];
+  for (const ep of world.entryPoints || []) { const m = markOf(ep), [a, b] = toPx(m.x, m.z); out.push({ x0: a - 9 * k, x1: a + 9 * k, y0: b - 20 * k, y1: b + 2 * k }); }
+  ctx.save(); ctx.font = `600 ${11 * k}px ${SERIF}`;
+  for (const n of OUTFITTER_EPS) {
+    const pl = placeOf(n, world); if (!pl || !pl.store) continue;
+    const [a, b] = toPx(pl.store.x, pl.store.z);
+    out.push({ x0: a - 8 * k, x1: a + (names ? 10 * k + ctx.measureText(pl.name).width : 8 * k), y0: b - 10 * k, y1: b + 7 * k });
+  }
+  ctx.restore();
+  return out;
 }
 // The wetlands round (creeks.js): the brooks as thin blue lines, as the outfitters' maps draw a stream too small to paddle
 // (a running one solid, an intermittent one dashed), from about 30 m a pixel in; the beaver dams, close in (under 8 m a
@@ -885,11 +918,11 @@ export function paintLakeNames(ctx, world, v, W, H, { k = 1, detail = null, lett
 // clips to the sheets you own; hits (when given) gets { kind: 'dam', d, x, z } for the hover.
 export function paintCreeks(ctx, world, v, W, H, { k = 1, onMine = null, hits = null } = {}) {
   const C = world.creeks;
-  if (!C || v.mPerPx > 30) return;
+  if (!C || v.mPerPx / HS > 30) return;
   const x1 = v.x0 + W * v.mPerPx, z1 = v.z0 + H * v.mPerPx, toPx = (x, z) => [(x - v.x0) / v.mPerPx, (z - v.z0) / v.mPerPx];
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const close = v.mPerPx < 10;
+  const close = v.mPerPx / HS < 10;
   for (const per of [true, false]) {
     ctx.beginPath();
     for (const b of C.brooksIn(v.x0, v.z0, x1, z1)) {
@@ -902,7 +935,7 @@ export function paintCreeks(ctx, world, v, W, H, { k = 1, onMine = null, hits = 
     ctx.stroke();
   }
   ctx.setLineDash([]);
-  if (v.mPerPx < 8) {
+  if (v.mPerPx / HS < 8) {
     for (const d of C.damsIn(v.x0, v.z0, x1, z1)) {
       if (onMine && !onMine(d.x, d.z, d.x, d.z)) continue;
       const half = Math.max(d.len / 2, 4 * v.mPerPx), [a0, b0] = toPx(d.x - d.ax * half, d.z - d.az * half), [a1, b1] = toPx(d.x + d.ax * half, d.z + d.az * half);

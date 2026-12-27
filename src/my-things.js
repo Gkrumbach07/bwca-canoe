@@ -5,6 +5,7 @@
 //   the map     a small pack in ink wherever you left something (what lies together is one mark), its names beside it
 //               close in. Not wood, not the ring's or the grate's, not what lies at your feet.
 //   the paddle  Get in with no paddle: an arrow to the nearest one until it is in a hand or the canoe (packs.paddleSpot).
+import { HS } from './scale.js';
 import { itemDef } from './items.js';
 import { fmtDist } from './units.js';
 import { Ways } from './ways.js';
@@ -49,7 +50,7 @@ export class MyThings {
       ctx.fillStyle = '#d9a441'; ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(-5.5, 6); ctx.lineTo(-6, -2); ctx.quadraticCurveTo(-5.5, -7, 0, -7); ctx.quadraticCurveTo(5.5, -7, 6, -2); ctx.lineTo(5.5, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(6, -1); ctx.moveTo(0, -1); ctx.lineTo(0, 2.5); ctx.stroke();
-      if (sheet && mPerPx < 40) {
+      if (sheet && mPerPx / HS < 40) {
         const t = thingWords(g.names);
         ctx.font = '600 14px Georgia, serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(243, 236, 221, .9)'; ctx.strokeText(t, 11, 0); ctx.fillStyle = '#3b2a1a'; ctx.fillText(t, 11, 0);
