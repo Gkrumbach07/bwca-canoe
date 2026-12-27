@@ -37,7 +37,7 @@ const C = {
   moss: hex(0x87ad52),
 };
 // moss on the forest floor, lit and in the canopy's shade: the pair the duff's own lit/shade pair is mixed with
-const MOSS = { lit: hex(0x87ad52), shade: hex(0x405f3a) };
+const MOSS = { lit: hex(0x6d7a49), shade: hex(0x3f5440) }; // (olive, as the poster's floor: a lime carpet read as a lawn)
 // the shade partner of the open ground classes (under a tree at the meadow's edge, say)
 const SHADE = { meadow: hex(0x697048), burn: hex(0x5d6244) };
 // bed bands by water depth (metres); the depth carries a little grain so the bands are not rulers
@@ -146,7 +146,7 @@ const SHORE = { lit: hex(0xa8947c), shade: hex(0x74685a) };
 export const SPLAT = [
   // the duff's shade partner a step lighter than forestDark: the trees' real shadows now fall on it as well,
   // with no toon floor to lift them, and together they went to charcoal
-  { name: 'duff', lit: C.forest, shade: hex(0x6a5f55), shadeK: 0.9 },
+  { name: 'duff', lit: hex(0x7b6d50), shade: hex(0x4b4f41), shadeK: 0.9 },
   { name: 'moss', lit: MOSS.lit, shade: MOSS.shade, shadeK: 1 },
   { name: 'meadow', lit: C.meadow, shade: SHADE.meadow, shadeK: 0.7 },
   { name: 'burn', lit: C.burn, shade: SHADE.burn, shadeK: 0.7 },
@@ -161,7 +161,14 @@ export const SPLAT = [
   { name: 'sand', lit: hex(0xbaa784), shade: hex(0x857a63), shadeK: 0.5 },
   { name: 'margin', lit: hex(0x7d6a54), shade: hex(0x54483c), shadeK: 0.6 },
 ];
-export const SPLAT_SUNNY = C.forestLight; // the duff's lit colour in the broad sunny stands
+// The painted floor's inks (terrain.js groundFloor; the Unity game's PortageGroundCover): the low leaves deep, middle and
+// light, then what has fallen between them, pale and dark: the woods', a burn's, a meadow's.
+export const FLOOR_INKS = [
+  [hex(0x4a6446), hex(0x6f864b), hex(0x93a45a), hex(0x9a8660), hex(0x5a5240)],
+  [hex(0x56703f), hex(0x7e9452), hex(0xa2b05e), hex(0x55504a), hex(0xa0967a)],
+  [hex(0x6c7c48), hex(0x9aa056), hex(0xbeb670), hex(0xb0a86c), hex(0x747a4c)],
+];
+export const SPLAT_SUNNY = hex(0x8f8558); // the duff's lit colour in the broad sunny stands
 // d2 land: an open bog's floor, where the survey maps one (site.js sphag; terrain.js lays it over the moss): the ochre and
 // olive of sphagnum and leatherleaf in summer, patches of the red sphagnum through it, and their shade
 // (the density round: greener, the red in smaller spots; the big ochre-and-rust patches read as bare earth)

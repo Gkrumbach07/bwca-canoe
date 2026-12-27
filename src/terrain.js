@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { applyLook } from './shading.js';
 import { applyWet } from './weather.js';
 import { applySnow, setSnowSeason } from './snow.js';
-import { SPLAT, SPLAT_SUNNY, BED_PALETTE, BED_STEPS, BED_DEPTH_SCALE, BED_MATS, SPHAGNUM, SWAMP_FLOOR } from './terrain-build.js';
+import { SPLAT, SPLAT_SUNNY, FLOOR_INKS, BED_PALETTE, BED_STEPS, BED_DEPTH_SCALE, BED_MATS, SPHAGNUM, SWAMP_FLOOR } from './terrain-build.js';
 import { mireIce } from './land.js';
 import { smoothstep } from './rng.js';
 
@@ -62,6 +62,9 @@ export const groundUniforms = {
   // the season round: the thaw's ground (setLandSeason), 0 the summer .. 1 the snow's months: the moss, the bog's
   // sphagnum and the swamp's fern dulled to last year's straw and brown and the wet dark duff, the green back in late May
   uThaw: { value: 0 },
+  // the painted floor (groundFloor; terrain-build.js FLOOR_INKS): the woods', the burn's and the meadow's low leaves, deep,
+  // middle and light, and the two tones of what has fallen between them
+  uFloorInk: { value: FLOOR_INKS.flat().map(v3) },
 };
 // The water standing on wet ground mirrors the sky, wet weather or not (weather.js wetSheen is only the rain's film):
 // a GLSL statement for a look material's main at opaque_fragment, `gloss` an expression in scope (0..1). Schlick on
@@ -225,7 +228,7 @@ float bedRipples(vec2 p, float px) {
   float w = lookFbm(p / 3.0, 31u, 2);
   vec2 dir = vec2(cos(w * 3.0), sin(w * 3.0));
   float ph = dot(p, dir) * 52.0 + 6.0 * lookNoise(p * 0.8, 32u);
-  return 1.0 + 0.09 * uBedLook.z * sin(ph) * f;
+  return 1.0 + 0.07 * uBedLook.z * (smoothstep(-0.25, 0.25, sin(ph)) * 2.0 - 1.0) * f; // (two flat tones, as the rest of the poster)
 }
 // The bedrock's joints and the dark stains in its hollows
 float bedJoints(vec2 p, float px) {
@@ -243,6 +246,85 @@ float bedCaustic(vec2 p, float depth, float secchi, float px) {
   float c = 1.0 - abs(a - b) * 5.0;
   return pow(clamp(c, 0.0, 1.0), 5.0) * f;
 }
+// ---- the painted floor (the Unity game's PortageGroundCover) ----
+// What makes a floor read as a floor is the size of its smallest shape: leaves and needles a few centimetres long, whole
+// and flat, in drifts with bare duff between. All of it is computed on the ground itself: no cards, no texture. A cell
+// holds one pointed leaf, turned and moved by the cell's hash, and the four cells round a pixel can reach it; a leaf
+// shrinks to nothing as the density falls past its own hash, so a drift ends in a scatter of whole leaves. Every shape is
+// cut to its own pixel and gone before it is under one; past that the same drifts stand as clusters half a metre across,
+// and past those as their mean, so nothing shimmers.
+// groundQ, groundA: the point as metres from a 64 m corner and which corner (the terrain gives its tile's own, exact where
+// a world coordinate in 32 bits is a leaf's width off). groundLeafK 0: no single leaves (a tuft asks for its root's tone).
+uniform vec3 uFloorInk[15];
+vec2 groundQ = vec2(0.0);
+ivec2 groundA = ivec2(0);
+float groundExact = 0.0, groundLeafK = 1.0;
+uvec2 floorPcg(uvec2 v) {
+  v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u;
+  v ^= v >> 16u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; return v ^ (v >> 16u);
+}
+// n cells to 64 m, a leaf slim times as wide as long, whorl > 0: that many leaves round each cell's middle (bunchberry,
+// starflower) -> x the cover, y the leaf's own number, z which side of its midrib
+vec3 floorLeaves(vec2 q, ivec2 a64, float n, uint seed, float dens, float slim, float whorl, float px) {
+  float size = 64.0 / n, vis = clamp(size * slim * (whorl > 0.0 ? 0.5 : 0.8) / px * 0.85 - 0.7, 0.0, 1.0);
+  vec3 r = vec3(0.0);
+  if (vis <= 0.0 || dens <= 0.0) return r;
+  vec2 g = q / size, b0 = floor(g - 0.5);
+  ivec2 ac = a64 * int(n) + 1048576;
+  for (int k = 0; k < 4; k++) {
+    vec2 cc = b0 + vec2(float(k & 1), float(k >> 1));
+    uvec2 h = floorPcg(uvec2(ivec2(cc) + ac) + seed * uvec2(7919u, 104729u));
+    float grown = clamp((dens - float((h.x >> 20u) & 1023u) / 1023.0) * 5.0, 0.0, 1.0);
+    if (grown <= 0.0) continue;
+    vec4 e = vec4(float(h.x & 1023u), float((h.x >> 10u) & 1023u), float(h.y & 1023u), float((h.y >> 10u) & 1023u)) / 1023.0;
+    vec2 d = g - cc - 0.5 - (e.xy - 0.5) * 0.7;
+    float turn = e.z * 6.2831853, id = fract(e.w * 7.7 + e.x), len = mix(0.4, 0.62, e.w) * (0.35 + 0.65 * grown), t;
+    if (whorl > 0.0) {
+      float st = 6.2831853 / whorl, ph = atan(d.y, d.x) + e.z * st, pk = floor(ph / st + 0.5);
+      turn = pk * st - e.z * st; id = fract(e.w * 5.3 + pk * 0.381 + 2.0); len *= 0.9 * (0.82 + 0.3 * id);
+    }
+    float ca = cos(turn), sa = sin(turn), u = d.x * ca + d.y * sa, v = d.y * ca - d.x * sa;
+    t = whorl > 0.0 ? u / len * 2.0 - 1.0 : u / len;
+    float wide = len * slim * (whorl > 0.0 ? 0.6 : 1.0) * (1.0 - t * t) * (1.0 - 0.35 * t); // pointed at the tip, rounder at the stalk
+    float cov = clamp((abs(t) < 1.0 ? wide - abs(v) : -1.0) * size / px + 0.5, 0.0, 1.0);
+    r = mix(r, vec3(1.0, id, v > 0.0 ? 1.0 : 0.0), cov);
+  }
+  r.x *= vis;
+  return r;
+}
+// c the floor's own colour; w its shares (the woods', the burn's, the meadow's); green how thick the low plants grow; s the shade
+vec3 groundFloor(vec2 p, vec3 c, vec3 w, float green, float s, float tone, float px) {
+  float sum = max(w.x + w.y + w.z, 1e-4);
+  vec3 ink[5], k = w / sum, sh = mix(vec3(1.0), vec3(0.56, 0.68, 0.7), s);
+  for (int i = 0; i < 5; i++) ink[i] = (uFloorInk[i] * k.x + uFloorInk[i + 5] * k.y + uFloorInk[i + 10] * k.z) * sh;
+  if (uThaw > 0.004) for (int i = 0; i < 3; i++) ink[i] = groundThaw(ink[i], 0.85 * uThaw);
+  ink[0] *= mix(vec3(1.0), uMeadowSeason[0], k.z * groundSeasonK); ink[1] *= mix(vec3(1.0), uMeadowSeason[0], k.z * groundSeasonK); ink[2] *= mix(vec3(1.0), uMeadowSeason[0], k.z * groundSeasonK);
+  // two close tones of the bare floor, the duff and a mossier one, a clean edge between
+  float te = max(0.02, px * 0.12), tk = mix(0.5, smoothstep(-te, te, tone), lookFade(3.0, px));
+  c *= mix(vec3(0.84, 0.95, 0.82), vec3(1.05, 1.02, 1.0), tk);
+  float gf = lookFade(4.5, px), herb = clamp((gf > 0.0 ? (lookFbm(p / 3.4 + vec2(3.7, -5.2), 71u, 2) - 0.5) * 5.5 * gf : 0.0) + 0.38, 0.0, 1.0) * green;
+  vec2 q = groundQ; ivec2 a = groundA;
+  if (groundExact < 0.5) { vec2 o = floor(p / 64.0); a = ivec2(o); q = p - 64.0 * o; }
+  float slim = 0.42 * k.x + 0.42 * k.y + 0.13 * k.z, near = groundLeafK * (1.0 - smoothstep(0.03, 0.05, px));
+  if (near > 0.0) {
+    vec3 l = floorLeaves(q, a, 832.0, 11u, 0.75 * (1.0 - 0.5 * herb), slim * 0.6, 0.0, px);
+    c = mix(c, l.y < 0.55 ? ink[3] : ink[4], l.x);
+  }
+  // the drifts past where a leaf can be told: clusters in three tones, then their mean
+  float cl = lookFade(0.45, px), m = cl > 0.0 ? lookFbm(mat2(0.8, 0.6, -0.6, 0.8) * p / 0.42, 73u, 2) : 0.5, me = max(0.03, px * 1.4);
+  vec3 mean = ink[0] * 0.3 + ink[1] * 0.45 + ink[2] * 0.25;
+  vec3 far3 = mix(mix(ink[0], ink[1], smoothstep(-me, me, m - 0.42)), mix(ink[1], ink[2], 0.6), smoothstep(-me, me, m - 0.6));
+  far3 = mix(mean, far3, 0.5 * cl); // (quiet: strong metre-wide tones read as camouflage, not as a floor)
+  float he = max(0.04, px * 0.6), dk = mix(smoothstep(0.0, 0.9, herb), smoothstep(-he, he, herb - 0.42), gf);
+  c = mix(c, far3, dk * mix(0.85, max(smoothstep(0.008, 0.026, px) * 0.85, 0.22), groundLeafK));
+  if (near > 0.0 && herb > 0.0) {
+    vec3 l = floorLeaves(q + 17.3, a, 288.0, 23u, herb * 1.05, slim, slim > 0.25 ? 5.0 : 0.0, px);
+    c = mix(c, (l.y < 0.34 ? ink[0] : l.y < 0.76 ? ink[1] : ink[2]) * mix(1.0, 0.86, l.z), l.x);
+    l = floorLeaves(q + 5.9, a, 480.0, 37u, herb * 1.05 - 0.1, slim, 0.0, px);
+    c = mix(c, (l.y < 0.34 ? ink[0] : l.y < 0.76 ? ink[1] : ink[2]) * mix(1.0, 0.86, l.z), l.x);
+  }
+  return c;
+}
 uniform float uRelief;
 vec2 groundRelief(vec2 p, float px) {
   const float e = 0.35;
@@ -255,13 +337,16 @@ vec3 groundColor(vec2 p, vec4 wA, vec4 wB, vec4 wC, vec4 fl, float px) {
   // no band runs straight along a triangle edge
   vec2 warp = vec2(lookFbm(p / 23.0, 11u, 2), lookFbm(p / 23.0 + vec2(41.3, 17.9), 12u, 2)) - 0.5;
   vec2 q = (p + warp * uSplat.w) / uSplat.z;
-  float n1 = lookFbm(q, 13u, 3) - 0.5, n2 = lookFbm(q + vec2(7.31, -3.17), 14u, 3) - 0.5;
   float fb = lookFade(uSplat.z, px);
+  bool bn = fb > 0.0 || fl.z > 0.5; // (on land every use of the two is by fb: far ground skips them)
+  float n1 = bn ? lookFbm(q, 13u, 3) - 0.5 : 0.0, n2 = bn ? lookFbm(q + vec2(7.31, -3.17), 14u, 3) - 0.5 : 0.0;
   // mottle at three scales, all low contrast; the fine two fade out before they could shimmer
   float m20 = lookFbm(p / 20.0 + vec2(5.1, 2.7), 16u, 2) - 0.5;
-  float m3 = lookFbm(p / 3.0 + vec2(9.4, 1.3), 17u, 2) - 0.5;
-  float m03 = lookFbm(mat2(0.866, 0.5, -0.5, 0.866) * p / 0.3 + vec2(3.7, 8.2), 18u, 2) - 0.5; // turned: no lattice
-  float mottle = 1.0 + uMottle.x * m20 + uMottle.y * m3 * lookFade(3.0, px) + uMottle.z * m03 * lookFade(0.3, px);
+  float f3 = lookFade(3.0, px), f03 = lookFade(0.3, px);
+  float m3 = f3 > 0.0 ? lookFbm(p / 3.0 + vec2(9.4, 1.3), 17u, 2) - 0.5 : 0.0;
+  float m03 = f03 <= 0.0 ? 0.0 : lookFbm(mat2(0.866, 0.5, -0.5, 0.866) * p / 0.3 + vec2(3.7, 8.2), 18u, 2) - 0.5; // turned: no lattice
+  float mottle = 1.0 + uMottle.x * m20 + uMottle.y * m3 * f3 + uMottle.z * m03 * f03;
+  float floorW = 0.0;
   vec3 c;
   if (fl.z > 0.5) {
     // the lake bed: sand, cobble, silt and bedrock blended through the same noise as the land's materials, each with
@@ -279,6 +364,7 @@ vec3 groundColor(vec2 p, vec4 wA, vec4 wB, vec4 wC, vec4 fl, float px) {
     vec3 siltC = uBedMats[2] * (1.0 + 0.12 * (lookFbm(p / 1.4, 38u, 2) - 0.5) * lookFade(1.4, px));
     vec3 rockC = uBedMats[3] * bedJoints(p, px);
     c = kb.x * sandC + kb.y * cobC + kb.z * siltC + kb.w * rockC;
+    { float be = max(0.02, px * 0.12); c *= mix(1.0, mix(0.88, 1.07, smoothstep(-be, be, m3 + 0.25 * n1)), f3 * (1.0 - kb.w)); } // the bed's two tones in big shapes
     // the weed bed: ragged dark tufts half a metre or so across, thicker where the weights carry more
     float tuft = lookFbm(p / 0.55 + vec2(1.7, 4.1), 39u, 2) * 0.7 + lookFbm(p / 0.18, 40u, 2) * 0.3 * lookFade(0.18, px);
     float wd = smoothstep(0.62 - 0.45 * wB.x, 0.78 - 0.45 * wB.x, tuft + 0.35 * n2 * fb) * step(0.02, wB.x);
@@ -377,6 +463,21 @@ vec3 groundColor(vec2 p, vec4 wA, vec4 wB, vec4 wC, vec4 fl, float px) {
       + (bB.x * groundShaded(4, uGroundLit[4], s) + bB.y * groundShaded(5, uGroundLit[5], s) + bB.z * groundShaded(6, uGroundLit[6], s)) * groundRockTint + bB.w * groundShaded(7, uGroundLit[7], s);
     if (bC.x + bC.y > 0.0) c += (bC.x * groundShaded(8, uGroundLit[8] * cliffTone(p, px), s) + bC.y * groundShaded(9, uGroundLit[9] * screeTone(p, px), s)) * groundRockTint;
     if (bC.z + bC.w > 0.0) c += bC.z * groundShaded(10, uGroundLit[10], s) + bC.w * groundShaded(11, uGroundLit[11], s);
+    // the floor's leaves (groundFloor): on the woods', the burn's and the meadow's shares; the rock, the bog and the swamp keep theirs
+    floorW = (bA.x + bA.y + bA.z + bA.w) * (1.0 - max(groundMireK, max(groundSwamp, groundSphagnum)));
+    if (floorW > 0.004) {
+      vec3 fw = vec3(bA.x + bA.y, bA.w, bA.z);
+      vec3 fc = groundFloor(p, c, fw, clamp(1.15 * bA.y + 0.8 * bA.x * (1.0 - 0.4 * sunny) + 0.85 * bA.w + 0.9 * bA.z, 0.0, 1.0), s, m3 + 0.2 * n2, px);
+      c = mix(c, fc, smoothstep(0.35, 0.65, floorW));
+    }
+    // the bank at the water (PortageTerrain's soft bank): mud with gravel washed out of it in curved patches, and dark wet ones
+    float bank = bB.w + bC.w;
+    if (bank > 0.004) {
+      float be = max(0.015, px * 0.35), bf = lookFade(1.2, px), b1 = 0.0, b2 = 0.0;
+      if (bf > 0.0) { b1 = lookFbm(p / 1.5 + vec2(5.7, 1.9), 75u, 2); b2 = lookFbm(p / 1.1 + vec2(-2.3, 8.3), 76u, 2); }
+      c *= mix(vec3(1.0), vec3(1.42, 1.48, 1.55), 0.8 * bank * mix(0.25, smoothstep(-be, be, b1 - 0.6), bf));
+      c *= mix(1.0, 0.64, bank * mix(0.2, smoothstep(-be, be, b2 - 0.63), bf));
+    }
     // a fresh burn (the real perimeters, burns.js; the floor's w on land): black char with pale ash in it over whatever
     // the ground was, broken into patches as it thins out over the first years; bare rock only sooted
     if (fl.w > 0.004) {
@@ -386,7 +487,7 @@ vec3 groundColor(vec2 p, vec4 wA, vec4 wB, vec4 wC, vec4 fl, float px) {
       c = mix(c, charC, ch * (1.0 - 0.5 * groundRock));
     }
   }
-  c *= mottle;
+  c *= mix(mottle, 1.0 + uMottle.x * m20, floorW); // (the painted floor has its own small shapes)
   c *= vec3(1.0 + 0.06 * m20, 1.0, 1.0 - 0.06 * m20); // the slow mottle drifts a touch warm and cool too
   if (fl.z <= 0.5 && (groundMire > 0.004 || groundMireK > 0.004)) {
     c *= mix(vec3(1.0), uMirePeat, groundMire * (1.0 - groundRock));
@@ -425,16 +526,16 @@ vec3 groundColor(vec2 p, vec4 wA, vec4 wB, vec4 fl, float px) { return groundCol
 
 export function makeTerrainMaterial() {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const vary = 'varying vec4 vSplatA;\nvarying vec4 vSplatB;\nvarying vec4 vSplatC;\nvarying vec4 vFloor;\nvarying vec4 vLand;\nvarying vec4 vRelief;\nvarying vec3 vLookWorld;';
+  const vary = 'varying vec4 vSplatA;\nvarying vec4 vSplatB;\nvarying vec4 vSplatC;\nvarying vec4 vFloor;\nvarying vec4 vLand;\nvarying vec4 vRelief;\nvarying vec3 vLookWorld;\nvarying vec2 vFloorQ;\nflat varying ivec2 vFloorA;';
   m.onBeforeCompile = (shader) => {
     applyLook(shader, { wrap: 0 });
     Object.assign(shader.uniforms, groundUniforms, rockUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nattribute vec4 aSplatA;\nattribute vec4 aSplatB;\nattribute vec4 aSplatC;\nattribute vec4 aFloor;\nattribute vec4 aLand;\nattribute vec4 aRelief;\n' + vary)
-      .replace('#include <project_vertex>', '#include <project_vertex>\n\tvSplatA = aSplatA; vSplatB = aSplatB; vSplatC = aSplatC; vFloor = aFloor; vLand = aLand; vRelief = aRelief;\n\tvLookWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      .replace('#include <project_vertex>', '#include <project_vertex>\n\tvSplatA = aSplatA; vSplatB = aSplatB; vSplatC = aSplatC; vFloor = aFloor; vLand = aLand; vRelief = aRelief;\n\t{ vec2 t64 = floor( modelMatrix[ 3 ].xz / 64.0 ); vFloorA = ivec2( t64 ); vFloorQ = transformed.xz + ( modelMatrix[ 3 ].xz - 64.0 * t64 ); }\n\tvLookWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <color_pars_fragment>', '#include <color_pars_fragment>\n' + vary + '\n' + glslGround + glslRock)
-      .replace('#include <color_fragment>', '\tfloat lookPx = length( fwidth( vLookWorld.xz ) ), lookPx3 = length( fwidth( vLookWorld ) );\n\tgroundRockTint = vec3( 1.0 ) + vLand.xyz; groundSeasonK = 1.0; groundSphagnum = max( vLand.w, 0.0 ); groundMire = max( -vLand.w, 0.0 ) + 0.85 * smoothstep( 0.55, 0.95, vLand.w );\n\tgroundHummock = vRelief.x; groundMireK = smoothstep( 0.02, 0.18, vRelief.y ); groundPoolT = clamp( ( vRelief.y - 0.2 ) / 0.8, 0.0, 1.0 ); groundSwamp = vRelief.z;\n\tdiffuseColor.rgb *= groundColor( vLookWorld.xz, vSplatA, vSplatB, vSplatC, vFloor, lookPx );\n\tif ( groundRock > 0.3 ) diffuseColor.rgb = mix( diffuseColor.rgb, rockPaint( diffuseColor.rgb, vLookWorld, normalize( ( vec4( vNormal, 0.0 ) * viewMatrix ).xyz ), lookPx3, 0.0 ), smoothstep( 0.3, 0.6, groundRock ) * ( 1.0 - groundPool ) );')
+      .replace('#include <color_fragment>', '\tfloat lookPx = length( fwidth( vLookWorld.xz ) ), lookPx3 = length( fwidth( vLookWorld ) );\n\tgroundRockTint = vec3( 1.0 ) + vLand.xyz; groundSeasonK = 1.0; groundSphagnum = max( vLand.w, 0.0 ); groundMire = max( -vLand.w, 0.0 ) + 0.85 * smoothstep( 0.55, 0.95, vLand.w );\n\tgroundHummock = vRelief.x; groundMireK = smoothstep( 0.02, 0.18, vRelief.y ); groundPoolT = clamp( ( vRelief.y - 0.2 ) / 0.8, 0.0, 1.0 ); groundSwamp = vRelief.z;\n\tgroundQ = vFloorQ; groundA = vFloorA; groundExact = 1.0;\n\tdiffuseColor.rgb *= groundColor( vLookWorld.xz, vSplatA, vSplatB, vSplatC, vFloor, lookPx );\n\tif ( groundRock > 0.3 ) diffuseColor.rgb = mix( diffuseColor.rgb, rockPaint( diffuseColor.rgb, vLookWorld, normalize( ( vec4( vNormal, 0.0 ) * viewMatrix ).xyz ), lookPx3, 0.0 ), smoothstep( 0.3, 0.6, groundRock ) * ( 1.0 - groundPool ) );')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\t{ vec2 r = groundRelief( vLookWorld.xz, lookPx ) * ( 1.0 - vFloor.z ) * ( 1.0 + 1.5 * groundMireK ); normal = normalize( normal + mat3( viewMatrix ) * vec3( r.x, 0.0, r.y ) * ( 1.0 - groundPool ) ); normal = normalize( mix( normal, mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ), groundPool ) ); }')
       .replace('#include <opaque_fragment>', mireSheen('groundPool * 0.9 * groundPoolGloss'));
     // rain: the soil darkens most, the rock half as much and shines a little more; less sheen under the canopy

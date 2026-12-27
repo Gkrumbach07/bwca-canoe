@@ -27,7 +27,11 @@ import { mulberry32 } from './rng.js';
 export const ATLAS_SIZE = 2048;
 export const SLOTS = Object.freeze({
   leaf: { x: 0, y: 0, w: 512, h: 512, anchor: [0.5, 0.5], halo: 0.12 },        // a birch's leaf cluster: twigs from the centre
-  leafRound: { x: 512, y: 0, w: 256, h: 256, anchor: [0.5, 0.5], halo: 0.12 }, // broad round leaves: hazel, alder, shrubs
+  // the low bushes (the Unity game's Understory): a whole bough of flat pointed leaves, each folded on its midrib
+  leafRound: { x: 1024, y: 1024, w: 512, h: 512, anchor: [0.5, 0.5], halo: 0 },  // broad leaves: hazel, alder
+  leafSmall: { x: 1536, y: 1024, w: 512, h: 512, anchor: [0.5, 0.5], halo: 0 },  // small ones: dogwood, sweet gale, blueberry, leatherleaf
+  herb: { x: 512, y: 1280, w: 256, h: 256, anchor: [0.5, 0], halo: 0 },          // the woods' low plants: bunchberry, sarsaparilla
+  bloom: { x: 384, y: 1280, w: 128, h: 128, anchor: [0.5, 0.5], halo: 0 },       // a head of small white flowers
   grass: { x: 768, y: 0, w: 256, h: 256, anchor: [0.5, 0], halo: 0.22 },       // a clump of blades from one root
   spray: { x: 0, y: 512, w: 512, h: 256, anchor: [0, 0.5], halo: 0.12 },       // a conifer spray: twig along s from the trunk
   tuft: { x: 0, y: 768, w: 512, h: 256, anchor: [0, 0.5], halo: 0.12 },        // a pine branchlet ending in a brush of long needles
@@ -48,6 +52,8 @@ export const SLOTS = Object.freeze({
   farBirch: { x: 0, y: 1792, w: 256, h: 256, anchor: [0.5, 0], halo: 0 },
   farAspen: { x: 256, y: 1792, w: 256, h: 256, anchor: [0.5, 0], halo: 0 },
   farShrub: { x: 768, y: 896, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },
+  farMat: { x: 0, y: 1280, w: 256, h: 128, anchor: [0.5, 0], halo: 0 },         // the leatherleaf's mat
+  farSucker: { x: 256, y: 1280, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },    // a burn's aspen suckers
   farClump: { x: 896, y: 896, w: 128, h: 128, anchor: [0.5, 0], halo: 0 },      // hazel and alder
 });
 // the share of a far sprite left clear on each side, so a ragged edge is never cut by the slot (farTwin
@@ -77,7 +83,7 @@ export function foliageAtlas() {
   atlas.anisotropy = 4;
   atlas.flipY = false;
   atlas.name = 'foliage-atlas';
-  for (const name of ['leaf', 'leafRound', 'grass', 'spray', 'tuft', 'frond', 'spire', 'spireFir', 'spireThin', 'plate', 'pad']) {
+  for (const name of ['leaf', 'leafRound', 'leafSmall', 'herb', 'bloom', 'grass', 'spray', 'tuft', 'frond', 'spire', 'spireFir', 'spireThin', 'plate', 'pad']) {
     const S = SLOTS[name], cv = canvas(S.w, S.h);
     PAINT[name](cv.getContext('2d'), S.w, S.h, mulberry32(9000 + name.length * 31 + name.charCodeAt(0)));
     canvases[name] = cv;
@@ -228,30 +234,6 @@ function blur(src, w, h, r) {
 const grey = (v, a = 1) => { const c = Math.round(Math.min(1, Math.max(0, v)) * 255); return `rgba(${c},${c},${c},${a})`; };
 const SPREAD = (rng) => rng() + rng() - 1;
 
-// A leaf outline: base at the origin pointing along +x, `len` long, half-width `wid` at its widest; `shape`
-// [p, q] sets where the widest point falls (q / (p + q) of the way to the base, rounded base, pointed tip);
-// `teeth` serrates the edge.
-function leafPath(ctx, x, y, ang, len, wid, shape, teeth, rng) {
-  const [p, q] = shape, N = 16, pts = [];
-  const peak = (p / (p + q)) ** p * (q / (p + q)) ** q;
-  for (let i = 0; i <= N; i++) { const u = i / N; pts.push([u * len, (u ** p * (1 - u) ** q) / peak * wid * (1 + (i > 1 && i < N - 1 ? (i % 2 ? teeth : -teeth) : 0))]); }
-  const c = Math.cos(ang), s = Math.sin(ang), bend = SPREAD(rng) * 0.12 * len;
-  const tr = (u, v) => [x + u * c - (v + bend * (u / len) ** 2) * s, y + u * s + (v + bend * (u / len) ** 2) * c];
-  ctx.beginPath();
-  ctx.moveTo(...tr(0, 0));
-  for (const [u, v] of pts) ctx.lineTo(...tr(u, -v));
-  for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(...tr(pts[i][0], pts[i][1]));
-  ctx.closePath();
-  return { tip: tr(len, 0), mid: tr(len * 0.85, 0) };
-}
-function leaf(ctx, x, y, ang, len, wid, shape, teeth, v0, v1, rng) {
-  const out = leafPath(ctx, x, y, ang, len, wid, shape, teeth, rng);
-  const gr = ctx.createLinearGradient(x, y, out.tip[0], out.tip[1]);
-  gr.addColorStop(0, grey(v0)); gr.addColorStop(1, grey(v1));
-  ctx.fillStyle = gr; ctx.fill();
-  ctx.strokeStyle = grey(v0 * 0.86, 0.55); ctx.lineWidth = Math.max(1, wid * 0.09);
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(...out.mid); ctx.stroke();
-}
 // a twig: a tapering polyline through `pts`
 function twig(ctx, pts, w0, w1, v) {
   ctx.strokeStyle = grey(v); ctx.lineCap = 'round';
@@ -268,37 +250,6 @@ function curve(x, y, a, L, curl, n = 8) {
 }
 const along = (pts, t) => { const f = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), k = f - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k, Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0])]; };
 
-// A cluster of leaves on twigs radiating from the centre, each twig with side twigs, the leaves alternate
-// along all of them and crowd toward the ends; back leaves darker than front ones.
-function paintCluster(ctx, w, h, rng, o) {
-  const { twigs, subs, leaves, len, wid, shape, teeth, reach } = o;
-  const cx = w / 2, cy = h / 2, all = [], a0 = rng() * 6.28;
-  for (let i = 0; i < twigs; i++) {
-    const a = a0 + (i / twigs) * 6.28 + SPREAD(rng) * 0.35, L = reach * (0.72 + rng() * 0.28);
-    const t = curve(cx, cy, a, L, SPREAD(rng) * 0.5, 6);
-    all.push({ pts: t, w0: w * 0.009, w1: w * 0.003 });
-    for (let k = 0; k < subs; k++) {
-      const [x, y, aa] = along(t, 0.3 + rng() * 0.45), sd = rng() < 0.5 ? -1 : 1;
-      all.push({ pts: curve(x, y, aa + sd * (0.5 + rng() * 0.4), L * (0.3 + rng() * 0.25), -sd * 0.3, 4), w0: w * 0.005, w1: w * 0.0025 });
-    }
-  }
-  for (const t of all) twig(ctx, t.pts, t.w0, t.w1, 0.46);
-  const items = [];
-  const add = (t, u, spread) => {
-    const [x, y, a] = along(t, u), ang = a + (rng() < 0.5 ? -1 : 1) * spread;
-    items.push({ x, y, ang, z: rng(), len: len * (0.75 + rng() * 0.45) });
-  };
-  for (const t of all) add(t.pts, 1, SPREAD(rng) * 0.3);
-  for (let i = items.length; i < leaves; i++) add(all[Math.floor(rng() * all.length)].pts, i % 4 ? 0.15 + 0.85 * Math.sqrt(rng()) : 0.08 + 0.4 * rng(), 0.35 + rng() * 0.75);
-  items.sort((p, q) => p.z - q.z);
-  for (const it of items) {
-    const v = 0.74 + 0.26 * it.z;
-    const px = it.x + Math.cos(it.ang) * it.len * 0.12, py = it.y + Math.sin(it.ang) * it.len * 0.12;
-    twig(ctx, [[it.x, it.y], [px, py]], w * 0.004, w * 0.003, 0.5);
-    leaf(ctx, px, py, it.ang, it.len, it.len * wid, shape, teeth, v * 0.86, Math.min(1, v * 1.08), rng);
-  }
-}
-
 // ---- the poster's foliage: few flat tones, dab by dab ----
 // A sprite's colour multiplies the tree's own (its sunlit tip colour, vegetation.js), so a tone is painted as its ratio to
 // a tip: the deep tones come out teal, the lit dabs the tip itself. TONES: deepest, body, half light, lit.
@@ -309,6 +260,9 @@ const TONES = {
   fir: tonesOf(0x9fbc70, [0x1a3f3a, 0x2c5c4c, 0x608648, 0x9fbc70]),
   black: tonesOf(0x8fa868, [0x153636, 0x234b46, 0x4c7044, 0x8fa868]),
   pine: tonesOf(0xaec06a, [0x1f4743, 0x376650, 0x6c8f4c, 0xaec06a]),
+  bush: tonesOf(0xa4b85e, [0x1f4238, 0x3f6b3e, 0x779648, 0xa4b85e]),
+  low: tonesOf(0xa3a95c, [0x2c4636, 0x50693b, 0x7f9247, 0xa3a95c]),
+  fern: tonesOf(0xa9bc62, [0x2c4a3a, 0x4e743e, 0x809a4c, 0xa9bc62]),
   leaf: tonesOf(0xbcc868, [0x4a7c4c, 0x769c4a, 0xa2b856, 0xbcc868]),
 };
 // a value of the older needle sprites (0.4 dark .. 1 lit) as a tone between them
@@ -357,6 +311,34 @@ function paintSpire(ctx, w, h, rng, { tones, tiers, env, droop = 0.35, lit = 1 }
   }
   ctx.fillStyle = tones[1]; ctx.beginPath(); ctx.moveTo(cx - w * 0.012, y(0.93)); ctx.lineTo(cx, y(1)); ctx.lineTo(cx + w * 0.012, y(0.93)); ctx.fill();
 }
+// a flat pointed leaf folded on its midrib: one half its tone, the other the tone below it
+function foldLeaf(ctx, x, y, a, L, wd, col, dark) {
+  const c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + u * c - v * s, y + u * s + v * c];
+  for (const [sd, f] of [[1, col], [-1, dark]]) {
+    ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(...at(0, 0));
+    ctx.quadraticCurveTo(...at(L * 0.12, sd * wd * 1.15), ...at(L * 0.48, sd * wd)); ctx.quadraticCurveTo(...at(L * 0.8, sd * wd * 0.72), ...at(L, 0));
+    ctx.lineTo(...at(L * 0.5, -sd * wd * 0.06)); ctx.closePath(); ctx.fill();
+  }
+}
+// a bough of a low bush: leaves in layers over a ragged round, the deep ones behind, the lit ones in front and toward the
+// top; loose ones off its edge and gaps between, so a bush of a few cards is leaves, not discs
+function paintBough(ctx, w, h, rng, { n, L, wd, tones, R = 0.39 }) {
+  const ph = rng() * 6.28, half = (k) => tones[Math.max(0, k - 1)], C = [];
+  // the bough's own clumps, seven round one, each lit on its top: no leaf points at the card's middle, no rim is a circle
+  for (let i = 0; i < 8; i++) { const a = ph + i * 0.9, d = i ? w * R * (0.5 + 0.28 * rng()) : 0; C.push([w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, w * (0.13 + 0.07 * rng()), rng()]); }
+  for (const c of C) twig(ctx, [[w / 2, h * 0.56], [(w / 2 + c[0]) / 2, (h * 0.56 + c[1]) / 2 + h * 0.02], [c[0], c[1]]], w * 0.008, w * 0.003, 0.34);
+  C.sort((p, q) => p[3] - q[3]);
+  const per = n / C.length;
+  for (const back of [true, false]) C.forEach(([cx, cy, r], j) => {
+    for (let i = 0; i < per * (back ? 0.4 : 0.6); i++) {
+      const a = rng() * 6.28, d = Math.sqrt(rng()) * r * (back ? 1.1 : 1), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.85;
+      const v = 0.62 - 0.5 * (y - cy) / r + 0.16 * (j / C.length) + SPREAD(rng) * 0.3, k = back ? (rng() < 0.6 ? 0 : 1) : v < 0.4 ? 1 : v < 0.9 ? 2 : 3;
+      const len = w * L * (0.75 + 0.5 * rng()), ang = rng() < 0.75 ? (Math.cos(a) > 0 ? 0 : Math.PI) + SPREAD(rng) * 1.2 : rng() * 6.28; // (held level, to either side)
+      const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len, cut = Math.min(1, (w * 0.485) / Math.max(1, Math.abs(ex - w / 2), Math.abs(ey - h / 2)));
+      foldLeaf(ctx, w / 2 + (x - w / 2) * cut, h / 2 + (y - h / 2) * cut, ang, len, w * L * wd * (0.85 + 0.3 * rng()), tones[k], half(k));
+    }
+  });
+}
 // a mass of dabs: `n` of them over a shape, from the deep ones at the back to the lit ones in front. at(rng, k) -> [x, y, angle, out 0..1, light 0..1]
 function paintMass(ctx, n, L, wd, tones, rng, at) {
   for (let i = 0; i < n; i++) {
@@ -390,8 +372,27 @@ const PAINT = {
       return [w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, a + SPREAD(r) * 1.4, 0.12 + 0.2 * r()];
     });
   },
-  // hazel and alder: broad round leaves, fewer and larger
-  leafRound(ctx, w, h, rng) { paintCluster(ctx, w, h, rng, { twigs: 6, subs: 2, leaves: 52, len: w * 0.15, wid: 0.5, shape: [0.45, 0.6], teeth: 0.05, reach: w * 0.3 }); },
+  leafRound(ctx, w, h, rng) { paintBough(ctx, w, h, rng, { n: 250, L: 0.125, wd: 0.27, tones: TONES.bush }); },
+  leafSmall(ctx, w, h, rng) { paintBough(ctx, w, h, rng, { n: 400, L: 0.09, wd: 0.24, tones: TONES.low }); },
+  // low plants of the woods' floor: a few stalks from one root, each with a level whorl of leaves seen from a little above
+  herb(ctx, w, h, rng) {
+    const st = [];
+    for (let i = 0; i < 6; i++) st.push({ x: w * (0.2 + 0.6 * (i + 0.5) / 6) + SPREAD(rng) * w * 0.05, y: h * (0.22 + 0.42 * rng()), z: rng() });
+    st.sort((p, q) => p.y - q.y);
+    for (const p of st) twig(ctx, [[w / 2 + (p.x - w / 2) * 0.35, h - 1], [(p.x + w / 2) / 2, (p.y + h) / 2], [p.x, p.y]], w * 0.012, w * 0.007, 0.4);
+    for (const p of st) {
+      const n = 5 + Math.floor(rng() * 2), a0 = rng() * 6.28, L = w * (0.13 + 0.035 * rng()), leaves = [];
+      for (let i = 0; i < n; i++) leaves.push(a0 + (i / n) * 6.28 + SPREAD(rng) * 0.2);
+      leaves.sort((p2, q) => Math.sin(p2) - Math.sin(q));
+      // (lying nearly level: foreshortened up the card)
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1, 0.55);
+      for (const a of leaves) { const k = Math.sin(a) < -0.3 ? 1 : rng() < 0.45 ? 3 : 2; foldLeaf(ctx, 0, 0, a, L, L * 0.3, TONES.fern[k], TONES.fern[k - 1]); }
+      ctx.restore();
+    }
+  },
+  bloom(ctx, w, h, rng) {
+    for (let i = 0; i < 46; i++) { const a = rng() * 6.28, d = Math.sqrt(rng()) * w * 0.34; ctx.fillStyle = grey(i < 16 ? 0.72 : 1); ctx.beginPath(); ctx.arc(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, w * 0.065, 0, 6.3); ctx.fill(); }
+  },
   // a conifer spray as a spruce or fir branch end hangs: the twig out from the trunk end (left), sagging toward
   // its tip; branchlets off both sides, the lower ones longer and hanging, the upper ones arching over, each with
   // side shoots of its own, so the spray is a layered mass of shoots with gaps between; every shoot a brush of
@@ -501,32 +502,30 @@ const PAINT = {
     blades.sort((p, q) => p.z - q.z);
     for (const b of blades) {
       const pts = curve(b.x, h - 1, -Math.PI / 2 + b.lean * 0.6, b.L, b.lean * 0.7, 8);
-      const v = 0.62 + 0.3 * b.z;
       ctx.beginPath();
       const L = pts.length - 1;
       for (let i = 0; i <= L; i++) { const [x, y] = pts[i], hw = b.wd * (1 - i / L) ** 0.8; i ? ctx.lineTo(x - hw, y) : ctx.moveTo(x - hw, y); }
       for (let i = L; i >= 0; i--) { const [x, y] = pts[i], hw = b.wd * (1 - i / L) ** 0.8; ctx.lineTo(x + hw, y); }
       ctx.closePath();
-      const gr = ctx.createLinearGradient(b.x, h, pts[L][0], pts[L][1]);
-      gr.addColorStop(0, grey(v * 0.62)); gr.addColorStop(1, grey(Math.min(1, v * 1.1)));
-      ctx.fillStyle = gr; ctx.fill();
+      // (flat: a blade is one of three tones all its length, the poster's)
+      ctx.fillStyle = grey(b.z < 0.35 ? 0.42 : b.z < 0.75 ? 0.68 : 0.95); ctx.fill();
     }
   },
-  // bracken: a stalk up the middle and paired pinnae, longest low down, each a row of rounded lobes
+  // bracken: a stalk up the middle and paired pinnae, longest low down, each a row of flat pointed leaflets; one side of
+  // the frond a tone lighter than the other
   frond(ctx, w, h, rng) {
-    const stalk = curve(w / 2, h - 2, -Math.PI / 2, h * 0.95, SPREAD(rng) * 0.25, 20);
-    twig(ctx, stalk, w * 0.025, w * 0.008, 0.42);
-    for (let u = 0.22; u < 0.97; u += 0.055) {
+    const T = TONES.fern, stalk = curve(w / 2, h - 2, -Math.PI / 2, h * 0.95, SPREAD(rng) * 0.25, 20);
+    for (let u = 0.2; u < 0.98; u += 0.052) {
       const [x, y, a] = along(stalk, u), L = w * 0.46 * (1 - u) ** 0.7 * (0.85 + rng() * 0.2);
       for (const sd of [-1, 1]) {
-        const pa = a + sd * (1.0 + rng() * 0.2), pin = curve(x, y, pa, L, -sd * 0.25, 6);
-        twig(ctx, pin, w * 0.008, w * 0.004, 0.5);
-        const lobes = Math.max(3, Math.round(L / (w * 0.035)));
-        for (let k = 0; k < lobes; k++) {
-          const t = (k + 0.5) / lobes, [px, py, pa2] = along(pin, t), r = L * 0.13 * (1.15 - t * 0.7);
-          for (const sd2 of [-1, 1]) leaf(ctx, px, py, pa2 + sd2 * 1.25, r * 1.9, r * 0.75, [0.5, 0.6], 0, 0.62 + 0.15 * rng(), 0.88 + 0.12 * rng(), rng);
+        const pin = curve(x, y, a + sd * (1.0 + rng() * 0.2), L, -sd * 0.25, 6), k = (sd > 0 ? 2 : 1) + (rng() < 0.3 ? 1 : 0), n = Math.max(3, Math.round(L / (w * 0.036)));
+        ctx.strokeStyle = T[k - 1]; ctx.lineCap = 'round'; ctx.lineWidth = w * 0.012; ctx.beginPath(); pin.forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q))); ctx.stroke();
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.4) / n, [px, py, pa] = along(pin, t), len = Math.max(w * 0.022, L * 0.25 * (1.1 - t * 0.75));
+          for (const s2 of [-1, 1]) dab(ctx, px, py, pa + s2 * 1.1, len, len * 0.3, T[s2 * sd > 0 ? k : k - 1]);
         }
       }
     }
+    ctx.strokeStyle = T[1]; ctx.lineWidth = w * 0.02; ctx.beginPath(); stalk.forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q))); ctx.stroke();
   },
 };

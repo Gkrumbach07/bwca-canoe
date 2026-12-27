@@ -512,16 +512,16 @@ function bogPole(rng, v) {
 // a low leafy shrub: two or three stems from one root with round-leaved clusters on them
 function shrub(rng) {
   const g = new GeoBuilder(), cards = new CardBuilder(), size = 0.8 + rng() * 0.35;
-  // (the density round: toned from lime toward the canopy's greens, seen up close by the thousand now)
-  const base = [0x5e9a4c, 0x68a050, 0x55904c, 0x76a352][Math.floor(rng() * 4)], cols = crownColors(base, 0x2d5440, rng), bark = vary(0x5e4b3c, rng, 0.06);
+  // (the sprite carries the tones: the colour is the lit leaf's own)
+  const base = [0x9fb060, 0xa6ae5e, 0x92a862, 0xaab066][Math.floor(rng() * 4)], cols = crownColors(base, 0x82985a, rng), bark = vary(0x5e4b3c, rng, 0.06);
   const C = V(0, 0.55 * size, 0), nrm = away(C, 0.9 * size, 0.6 * size, 0.9 * size);
   const stems = 2 + (rng() < 0.5 ? 1 : 0), a0 = rng() * 6.28;
   for (let i = 0; i < stems; i++) {
     const a = a0 + (i / stems) * 6.28 + SPREAD(rng) * 0.6, tip = V(Math.cos(a) * 0.45 * size, (0.75 + rng() * 0.3) * size, Math.sin(a) * 0.45 * size);
     g.branch([V(0, -0.15, 0), tip], 0.025 * size, 0.01, 3, bark, rng);
-    leafy(cards, 'leafRound', tip, tip.clone().sub(C).normalize(), 0.7 * size, nrm, shade(cols, 0, size, rng), rng);
-    leafy(cards, 'leafRound', tip.clone().multiplyScalar(0.7), tip.clone().sub(C).setY(0.3).normalize(), 0.6 * size, nrm, shade(cols, 0, size, rng), rng, true);
-    if (rng() < 0.6) leafy(cards, 'leafRound', tip.clone().multiplyScalar(0.45), tip.clone().sub(C).setY(0).normalize(), 0.55 * size, nrm, shade(cols, 0, size, rng), rng, true);
+    leafy(cards, 'leafSmall', tip, tip.clone().sub(C).normalize(), 0.76 * size, nrm, shade(cols, 0, size, rng), rng);
+    leafy(cards, 'leafSmall', tip.clone().multiplyScalar(0.7), tip.clone().sub(C).setY(0.3).normalize(), 0.66 * size, nrm, shade(cols, 0, size, rng), rng, true);
+    if (rng() < 0.6) leafy(cards, 'leafSmall', tip.clone().multiplyScalar(0.45), tip.clone().sub(C).setY(0).normalize(), 0.6 * size, nrm, shade(cols, 0, size, rng), rng, true);
   }
   return finish(g, cards, { ground: 0 });
 }
@@ -531,9 +531,9 @@ function shrub(rng) {
 // tagLeaves's band (hue 0.1–0.47, saturated) so the deciduous ones turn and drop with the season; the
 // sapling is a young fir and keeps its needles.
 
-// (the density round: `dense` hangs five smaller clusters down a stem instead of three: the leaf sprites read too big
-// up close)
-const DENSE_LEAVES = [[1, false], [0.84, true], [0.68, true], [0.53, true], [0.38, true]];
+// (boughs down a stem, close enough to close the bush from its tips to near its foot; the sprite's leaves are small, so
+// four big cards do what seven small ones did)
+const DENSE_LEAVES = [[1, false], [0.76, true], [0.54, true], [0.32, true]];
 // A multi-stemmed shrub: `stems` stems fanning out of one root, each curving out (lean radians off plumb),
 // round-leaved clusters on the upper half and at the tip, a side shoot on some.
 function clump(rng, o) {
@@ -560,13 +560,13 @@ function clump(rng, o) {
 // beaked hazel: three or four stems fanning up out of one root into a loose vase of broad leaves
 function hazel(rng) {
   const size = 0.8 + rng() * 0.45;
-  return clump(rng, { h: 2.2 * size, size: 0.72 * size, stems: 4 + Math.floor(rng() * 2), lean: [0.25, 0.5], bark: vary(0x6a5440, rng, 0.06), cols: crownColors(0x62994f, 0x31522f, rng), dense: true }); // (the density round: less lime)
+  return clump(rng, { h: 2.2 * size, size: 0.88 * size, stems: 4, side: 0.3, lean: [0.25, 0.5], bark: vary(0x6a5440, rng, 0.06), cols: crownColors(0xa4b85e, 0x86a058, rng), dense: true });
 }
 // speckled alder: a sprawling clump of grey stems leaning out from the wet ground, dark leaves on their upper half
 // (the density round: more stems and smaller leaf clusters, so a stand of them is a tangle, not a few big leaves)
 function alder(rng) {
   const size = 0.85 + rng() * 0.4;
-  return clump(rng, { h: 2.6 * size, size: 0.56 * size, stems: 5 + Math.floor(rng() * 3), lean: [0.3, 0.75], bark: vary(0x7a756e, rng, 0.06), cols: crownColors(0x5f8c44, 0x2e4c2d, rng), side: 0.55, dense: true });
+  return clump(rng, { h: 2.6 * size, size: 0.74 * size, stems: 5 + (rng() < 0.4 ? 1 : 0), lean: [0.3, 0.75], bark: vary(0x7a756e, rng, 0.06), cols: crownColors(0x8fa65c, 0x738f58, rng), side: 0.25, dense: true });
 }
 // a young balsam fir coming up in the gaps: a thin stem, three or four whorls of level sprays, the lowest widest
 function sapling(rng) {
@@ -575,12 +575,12 @@ function sapling(rng) {
   const T = g.stem(0, -0.2, 0, 0.045 * size, 0.012, h + 0.2, 3, bark, rng, { lean: [SPREAD(rng) * 0.12 * h, SPREAD(rng) * 0.12 * h], flare: 0, shade: 0.2, ts: [0, 0.5, 1] });
   const R = (0.62 + rng() * 0.2) * size, nrm = outward(T, -0.2, h + 0.2, 0.5);
   spirePanels(cards, rng, T, 'spireFir', { n: 2, R: R * 1.15, y0: h * 0.02, h, cols });
-  whorls(g, cards, rng, T, { t0: 0.12, t1: 0.6, count: 3, nb: () => 3, R: (f) => R * (1 - f * 0.55), droop: () => 0.1, tube: () => false, nrm, cols, y0: 0, y1: h, bark, wid: 0.7 });
+  whorls(g, cards, rng, T, { t0: 0.12, t1: 0.5, count: 2, nb: () => 3, R: (f) => R * (1 - f * 0.55), droop: () => 0.1, tube: () => false, nrm, cols, y0: 0, y1: h, bark, wid: 0.7 });
   return finish(g, cards, { reach: h * 0.4 });
 }
 // bracken: five to seven fronds on their stalks, arching out of the ground and leaning back up at the tips
 function fern(rng) {
-  const cards = new CardBuilder(), cols = crownColors(0x8aac4c, 0x46632f, rng);
+  const cards = new CardBuilder(), cols = crownColors(0xa9bc62, 0x88a25a, rng);
   const fronds = 7 + Math.floor(rng() * 3), R = 0.95 + rng() * 0.35, a0 = rng() * 6.28;
   for (let i = 0; i < fronds; i++) {
     const a = a0 + (i / fronds) * 6.28 + SPREAD(rng) * 0.5, L = R * (0.8 + rng() * 0.45), tilt = 0.55 + rng() * 0.4;
@@ -602,19 +602,19 @@ function fern(rng) {
 // material's uMatTurn); odd variants are Labrador tea (MAT_TEA), darker and bluer, a little rusty in the winter, with its
 // white flower heads in June
 // (MAT_FLOWER: shown by uMatBloom). A mat 2.2 m or so across, 0.45 m high at unit scale (placement.js scales it to
-// 0.35–0.6 m); no stems drawn, only cards, about thirty, and no shadow (it is near the ground and many).
+// 0.35–0.6 m); no stems drawn, only cards, about sixteen, and no shadow (it is near the ground and many).
 const MAT_LEAF = 0.42, MAT_TEA = 0.34, MAT_FLOWER = 0.15;
 function leatherleaf(rng, v) {
   const cards = new CardBuilder(), tea = v % 2 === 1, R = 1.0 + rng() * 0.25, H = 0.45;
-  const cols = tea ? crownColors(0x587340, 0x2d4029, rng) : crownColors(0x7c8540, 0x434b2b, rng);
+  const cols = tea ? crownColors(0x8da262, 0x6f8856, rng) : crownColors(0xa3a45a, 0x848848, rng);
   const C = V(0, H * 0.4, 0), nrm = skyward(away(C, R, H, R), C, 0.45);
-  const n = 26 + Math.floor(rng() * 5), a0 = rng() * 6.28, tops = [];
+  const n = 15 + Math.floor(rng() * 3), a0 = rng() * 6.28, tops = [];
   for (let i = 0; i < n; i++) {
     // spread over the disc (the golden angle, out to its rim), highest in the middle and ragged at the edge
     const r = R * Math.sqrt((i + 0.5) / n) * (0.85 + rng() * 0.25), a = a0 + i * 2.39996 + SPREAD(rng) * 0.3;
     const h = H * (0.62 + 0.38 * (1 - (r / R) ** 2)) * (0.8 + rng() * 0.35);
     const p = V(Math.cos(a) * r, h * 0.7, Math.sin(a) * r), out = V(Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45).normalize();
-    leafy(cards, 'leaf', p, out, 0.56 + rng() * 0.18, nrm, shade(cols, 0, H, rng, 0.3), rng, rng() < 0.55);
+    leafy(cards, 'leafSmall', p, out, 0.74 + rng() * 0.2, nrm, shade(cols, 0, H, rng, 0.3), rng, rng() < 0.55);
     tops.push(V(p.x, h, p.z));
   }
   if (tea) {
@@ -623,16 +623,10 @@ function leatherleaf(rng, v) {
     const white = new THREE.Color(0xf2efe2);
     for (let i = 0; i < 6; i++) {
       const t = tops[i * 2 % tops.length];
-      leafy(cards, 'leafRound', V(t.x, t.y + 0.04, t.z), V(SPREAD(rng) * 0.3, 1, SPREAD(rng) * 0.3).normalize(), 0.17 + rng() * 0.05, nrm, white, rng, true);
+      leafy(cards, 'bloom', V(t.x, t.y + 0.04, t.z), V(SPREAD(rng) * 0.3, 1, SPREAD(rng) * 0.3).normalize(), 0.17 + rng() * 0.05, nrm, white, rng, true);
     }
   }
   return finish(null, cards, { ground: 0, reach: 0.4 });
-}
-// Its far twin: one flattened lump of its colour (it is culled at a few hundred metres; the bog's ground carries it on)
-function lowMat(rng, v) {
-  const g = new GeoBuilder(), base = v % 2 === 1 ? 0x506a3f : 0x7f7c42;
-  g.blob(0, 0.22, 0, 0.85, vary(base, rng, 0.06), rng, 0.35, 1.0, 0.3, 1.0);
-  return g.build();
 }
 // Its leaves turn without falling (MAT_LEAF) and its flowers come and go (MAT_FLOWER), as the tags say (the bake has
 // darkened the cards inside the mat, so the flowers are told by their whiteness, not their brightness)
@@ -674,9 +668,8 @@ function regrowth(rng, v) {
       needles(cards, 'tuft', vec(T.at(0.88)), UP.clone().addScaledVector(perp(UP).applyAxisAngle(UP, rng() * 6.28), 0.35).normalize(), 0.42 * h * 0.55, 0.3 * h * 0.55, nrm, col(), rng);
     } else {
       // an aspen whip leafed out down its upper two thirds, the leaves bunched on short twigs
-      for (const [t, sz, single] of [[0.42, 0.55, true], [0.6, 0.7, false], [0.78, 0.7, true], [0.96, 0.62, false]]) {
+      for (const [t, sz, single] of [[0.4, 0.66, true], [0.6, 0.84, false], [0.8, 0.84, true], [0.96, 0.7, false]]) {
         leafy(cards, 'leaf', vec(T.at(t)), dirAt(rng() * 6.28, 0.25 + rng() * 0.6), sz * h * 0.5, nrm, col(), rng, single);
-        if (t > 0.5) leafy(cards, 'leaf', vec(T.at(t - 0.09)), dirAt(rng() * 6.28, 0.1 + rng() * 0.5), sz * h * 0.42, nrm, col(), rng, true); // (more and smaller: the density round)
       }
     }
   }
@@ -821,6 +814,7 @@ const FAR_SPRITES = [
   ['farTamarack', 'tamarack', tamarack], ['farWhitePine', 'whitePine', whitePine], ['farRedPine', 'redPine', redPine],
   ['farTallPine', 'tallPine', tallPine], ['farJackPine', 'jackPine', jackPine], ['farBirch', 'birch', birch],
   ['farAspen', 'aspen', aspen], ['farShrub', 'shrub', shrub], ['farClump', 'hazel', hazel],
+  ['farMat', 'leatherleaf', leatherleaf], ['farSucker', 'regrowth', regrowth],
 ];
 const KIT_SEED = 3; // makeVegetationKit's default: the stand-in is the kit's own first variant
 // cut: where the near sprites are cut for the far ones, a little above the material's far cutoff (CARD
@@ -881,7 +875,7 @@ const LOW = {
   hazel: (rng, I) => farTwin(I, 'farClump', rng),
   alder: (rng, I) => farTwin(I, 'farClump', rng),
   sapling: (rng, I) => farTwin(I, 'spireFir', rng, { margin: 0 }),
-  regrowth: (rng, I) => farTwin(I, 'farClump', rng),
+  regrowth: (rng, I, v) => farTwin(I, v % 2 ? 'farJackPine' : 'farSucker', rng), // (the young jack pine and the suckers: each its own)
   fern: (rng, I) => farTwin(I, 'frond', rng),
   log: (rng) => { const g = new GeoBuilder(); g.trunk(0, -3.4, 0, 0.32, 0.2, 6.8, 3, vary(0x857360, rng, 0.07), rng); const geo = g.build(); geo.rotateZ(Math.PI / 2); geo.translate(0, 0.26, 0); return geo; },
   stump: (rng) => { const g = new GeoBuilder(); g.trunk(0, -0.4, 0, 0.32, 0.26, 1.1, 4, vary(0x625040, rng, 0.06), rng); return g.build(); },
@@ -892,7 +886,8 @@ const LOW = {
   blackSpruce: (rng, I) => farTwin(I, 'spireThin', rng, { margin: 0 }),
   talus: (rng) => farRock(rng, { scree: true }), // round A-C: likewise (the near block was 76)
   cliff: (rng, v) => cliffModuleFar(rng, v), // d2 land: the slabs' and the domes' far twins their own
-  leatherleaf: (rng, I, v) => lowMat(rng, v),
+  // (its colour the leaves' own: the tea's white heads and the dim cards inside would grey the mean)
+  leatherleaf: (rng, I, v) => { I.leaf.setHex(v % 2 ? 0x7f9259 : 0x949653); return farTwin(I, 'farMat', rng); },
   bogPole: (rng, I, v) => (v % 6 === 5 || !I.n ? LOW.snag(rng) : farTwin(I, 'spireThin', rng, { margin: 0, trunk: 0.5 })),
 };
 
