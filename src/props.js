@@ -605,7 +605,7 @@ function signMaterial(name) {
   let m = signCache.get(name);
   if (m) return m;
   const c = document.createElement('canvas'); c.width = 1024; c.height = 224;
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   whenLettered(() => { drawName(c, name); tex.needsUpdate = true; });
   m = makeToonMaterial({ vertexColors: false, map: tex, side: THREE.DoubleSide });
   signCache.set(name, m);
@@ -617,7 +617,7 @@ function innerSignMaterial(world) {
   let m = signCache.get('inner');
   if (m) return m;
   const c = document.createElement('canvas'); c.width = INNER.w; c.height = INNER.h;
-  const rows = innerRows(SIGNS), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const rows = innerRows(SIGNS), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   whenLettered(() => { drawInner(c, rows); drawCountry(c.getContext('2d'), 0, INNER.map[0], INNER.w, INNER.map[1], world); tex.needsUpdate = true; });
   m = makeToonMaterial({ vertexColors: false, map: tex, side: THREE.DoubleSide });
   m.userData.rows = rows;
@@ -1340,12 +1340,17 @@ function shellInside(b, rng) {
 
 // --- the goods ------------------------------------------------------------------------------------------------
 // a row of tins standing on a shelf: n of radius r and height h from c along b, at a (the front of the row)
-function tins(b, a, y, c, n, r, h, col, { step = 2.15, sides = 6, lid = TIN } = {}) {
+// (from the door a tin is a few pixels and what lies between two of them less than one: side by side with nothing between,
+// the lids half the label's colour, so a row holds still as you walk; at a finger apart and bright they crawled)
+function tins(b, a, y, c, n, r, h, col, { step = 2.02, sides = 6, lid = TIN } = {}) {
+  lid = col.clone().lerp(lid, 0.5);
   for (let i = 0; i < n; i++) { const cc = c + r + i * r * step; b.cyl(V(a, y, cc), V(a, y + h, cc), r, r, sides, TILE.PLAIN, col, { cap1: true, capTile: TILE.PLAIN, capCol: lid }); }
   return c + n * r * step;
 }
 // a carton standing at (a, y, c): w along b, d along a, h tall, turned a little
 const carton = (b, a, y, c, w, d, h, col, yaw = 0) => placed(b, turned(a, y, c, yaw), (t) => t.box(V(0, h / 2, 0), AX, AY, AZ, d / 2, h / 2, w / 2, TILE.PLAIN, col, { grain: 'y', skip: ['-y'] }));
+// a carton's own shade in its row
+const inRow = (col, i) => col.clone().offsetHSL(0, 0, [0.03, -0.04, 0.01, -0.02][i % 4]);
 // a sack of flour or rice: a soft block, its neck gathered and tied
 function sack(b, a, y, c, w, d, h, col, rng) {
   placed(b, turned(a, y, c, (rng() - 0.5) * 0.3), (t) => {
@@ -1395,8 +1400,8 @@ function shelfGoods(b, kind, level, s, y0, room, ao, depth, c0, c1, rng) {
       const small = kindHere === 'smallbox', col = label(), w = small ? 0.06 + rng() * 0.03 : 0.12 + rng() * 0.07, d = small ? 0.05 + rng() * 0.03 : 0.06 + rng() * 0.03;
       const h = Math.min(room0 - 0.01, small ? 0.08 + rng() * 0.05 : 0.17 + rng() * 0.1), n = Math.max(1, Math.min(Math.floor(left / (w + 0.012)), 2 + Math.floor(rng() * 4)));
       for (let i = 0; i < n; i++) {
-        carton(b, A(d / 2 + 0.012), y0, c + w / 2 + i * (w + 0.012), w, d, h, col, (rng() - 0.5) * 0.06);
-        if (depth > 2 * d + 0.06 && rng() < 0.6) carton(b, A(1.5 * d + 0.03), y0, c + w / 2 + i * (w + 0.012), w, d, h, col, (rng() - 0.5) * 0.06);
+        carton(b, A(d / 2 + 0.012), y0, c + w / 2 + i * w, w, d, h, inRow(col, i), (rng(), 0)); // (as the tins: in a row, none turned, told apart by a shade)
+        if (depth > 2 * d + 0.06 && rng() < 0.6) carton(b, A(1.5 * d + 0.03), y0, c + w / 2 + i * w, w, d, h, inRow(col, i), (rng(), 0));
       }
       c += n * (w + 0.012) + 0.03;
     } else if (kindHere === 'tackle') {
@@ -1423,7 +1428,7 @@ function shelfGoods(b, kind, level, s, y0, room, ao, depth, c0, c1, rng) {
 // A double-sided shelf unit (a gondola) standing along the store at a: a kick base, the ends, a back down its middle,
 // four shelves a side with a pale price strip on their edges, a top; the goods on every shelf. Its boards go in `occ`.
 function gondola(b, g, kind, rng, occ) {
-  const { a, b0, b1, d, h } = g, hd = d / 2, wood = () => tone(SHELF, rng, 0.04), lip = C(0xe0c9a0);
+  const { a, b0, b1, d, h } = g, hd = d / 2, wood = () => tone(SHELF, rng, 0.04), lip = C(0xc2a47a); // (nearer the boards': a pale line there ran in steps along the whole shelf)
   sbox(b, a - hd + 0.04, a + hd - 0.04, 0, 0.1, b0 + 0.02, b1 - 0.02, TILE.WOOD, C(0x4a3b2e), { grain: 'z' });
   for (const e of [b0, b1 - 0.025]) sbox(b, a - hd, a + hd, 0, h, e, e + 0.025, TILE.WOOD, wood(), { grain: 'y', endTile: TILE.END });
   sbox(b, a - 0.012, a + 0.012, 0.1, h - 0.025, b0 + 0.025, b1 - 0.025, TILE.WOOD, tone(0x9b7450, rng, 0.04), { grain: 'z' });
@@ -1451,7 +1456,7 @@ function rodRack(b, g, rng, occ) {
   for (let k = 0; k < 8; k++) {
     const a = g.a - 0.25 + k * 0.071, c = c0 + 0.09 + (rng() - 0.5) * 0.03, lean = (rng() - 0.5) * 0.05, top = 1.95 + rng() * 0.15;
     const p0 = V(a, 0.12, c), p1 = V(a + lean, top, c + 0.04 + rng() * 0.03), blank = C([0x2e2e30, 0x5a3a2a, 0x3d4a5a, 0x6a6a5a][k % 4]);
-    b.cyl(p0, p1, 0.007, 0.0028, 4, TILE.PLAIN, blank, {});
+    b.cyl(p0, p1, 0.0085, 0.0055, 4, TILE.PLAIN, blank.lerp(C(0x9a7048), 0.45), {}); // (thinner and darker, a rod seen from the door came and went in dashes against the pine)
     const g0 = p0.clone().lerp(p1, 0.02), g1 = p0.clone().lerp(p1, 0.17);
     b.cyl(g0, g1, 0.013, 0.012, 5, TILE.CANVAS, C(0xb39467), { cap0: true, capTile: TILE.CANVAS });
     const r0 = p0.clone().lerp(p1, 0.2);
@@ -1593,7 +1598,7 @@ function mapSheetMaterial() {
   x.strokeStyle = '#2a2016'; x.lineWidth = 6; x.strokeRect(14, 14, W - 28, H - 28);
   x.fillStyle = '#2a2016'; x.font = '600 34px Georgia, serif'; x.fillText('F-24', 32, H - 36);
   x.font = 'italic 22px Georgia, serif'; x.fillText('Lake One · Snowbank · Moose', 140, H - 38);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   m = makeToonMaterial({ vertexColors: false, map: tex, side: THREE.DoubleSide });
   signCache.set('maptable', m);
   return m;
@@ -1635,7 +1640,7 @@ function counter(b, rng, occ) {
   sbox(b, 1.25, 1.47, top, top + 0.025, tc - 0.05, tc + 0.11, TILE.PLAIN, C(0xe6e0cc), { grain: 'x' });
   sbox(b, 1.29, 1.31, top + 0.025, top + 0.03, tc - 0.02, tc + 0.12, TILE.PLAIN, C(0x2a3a5a), { grain: 'z' });
   sbox(b, -0.48, -0.12, top, top + 0.03, tc - 0.1, tc + 0.1, TILE.WOOD, C(0x5a3a24), { grain: 'x' });
-  for (let k = 0; k < 4; k++) placed(b, new THREE.Matrix4().makeRotationX(-0.25).setPosition(-0.42 + k * 0.085, top + 0.03, tc), (t) => t.box(V(0, 0.11, 0), AX, AY, AZ, 0.035, 0.11, 0.006, TILE.PLAIN, C([0xd8d4b8, 0xb9c9b0, 0xd9c79a, 0xc9d3c8][k]), { grain: 'y' }));
+  for (let k = 0; k < 4; k++) placed(b, new THREE.Matrix4().makeRotationX(-0.25).setPosition(-0.42 + k * 0.085, top + 0.03, tc), (t) => t.box(V(0, 0.11, 0), AX, AY, AZ, 0.0415, 0.11, 0.006, TILE.PLAIN, C([0xd8d4b8, 0xb9c9b0, 0xd9c79a, 0xc9d3c8][k]), { grain: 'y' }));
   // the coffee urn and its mugs at the far end, a pie under way by the bell
   const ua = 2.6, steel = C(0xb9bbb6), pot = C(0x35363a);
   b.cyl(V(ua, top, tc), V(ua, top + 0.05, tc), 0.1, 0.1, 12, TILE.PLAIN, pot, { cap1: true, capTile: TILE.PLAIN });
@@ -1664,8 +1669,8 @@ function backGoods(b, y0, room, rng) {
   let a = B.a0 + 0.04 + rng() * 0.05;
   while (a < B.a1 - 0.12) {
     const r = rng(), col = C(LABELS[Math.floor(rng() * LABELS.length)]);
-    if (r < 0.35) { const n = 3 + Math.floor(rng() * 4), rr = 0.035; for (let i = 0; i < n; i++) b.cyl(V(a + rr + i * 0.075, y0, B.b1 - 0.06), V(a + rr + i * 0.075, y0 + 0.11, B.b1 - 0.06), rr, rr, 6, TILE.PLAIN, col, { cap1: true, capTile: TILE.PLAIN, capCol: TIN }); a += n * 0.075 + 0.04; }
-    else if (r < 0.7) { const n = 2 + Math.floor(rng() * 3), w = 0.11 + rng() * 0.06, h = Math.min(room - 0.04, 0.16 + rng() * 0.12); for (let i = 0; i < n; i++) carton(b, a + w / 2 + i * (w + 0.012), y0, B.b1 - 0.06, 0.07, w, h, col, (rng() - 0.5) * 0.06); a += n * (w + 0.012) + 0.04; }
+    if (r < 0.35) { const n = 3 + Math.floor(rng() * 4), rr = 0.035; for (let i = 0; i < n; i++) b.cyl(V(a + rr + i * 0.0705, y0, B.b1 - 0.06), V(a + rr + i * 0.0705, y0 + 0.11, B.b1 - 0.06), rr, rr, 6, TILE.PLAIN, col, { cap1: true, capTile: TILE.PLAIN, capCol: col.clone().lerp(TIN, 0.5) }); a += n * 0.075 + 0.04; }
+    else if (r < 0.7) { const n = 2 + Math.floor(rng() * 3), w = 0.11 + rng() * 0.06, h = Math.min(room - 0.04, 0.16 + rng() * 0.12); for (let i = 0; i < n; i++) carton(b, a + w / 2 + i * w, y0, B.b1 - 0.06, 0.07, w, h, inRow(col, i), (rng(), 0)); a += n * (w + 0.012) + 0.04; }
     else if (r < 0.85) { for (let i = 0; i < 5; i++) sbox(b, a, a + 0.24, y0 + i * 0.012, y0 + i * 0.012 + 0.01, B.b1 - 0.22, B.b1 - 0.02, TILE.PLAIN, C([0xd8d4b8, 0xb9c9b0, 0xd9c79a][i % 3]), { grain: 'x' }); a += 0.3; }
     else { sbox(b, a, a + 0.3, y0, y0 + 0.17, B.b1 - 0.2, B.b1 - 0.04, TILE.WOOD, C(0x5a3a24), { grain: 'x' }); b.cyl(V(a + 0.08, y0 + 0.09, B.b1 - 0.04), V(a + 0.08, y0 + 0.09, B.b1 - 0.032), 0.035, 0.035, 8, TILE.PLAIN, C(0xd8cfa8), { cap1: true, capTile: TILE.PLAIN }); a += 0.36; }
   }
@@ -1730,7 +1735,7 @@ function overhead(b, rng, occ) {
   occ.push(obb(V(IN.canoe.a, IN.tieY[1] + 0.3, 0), AX, AY, AZ, 0.45, 0.3, 2.3));
   const L = IN.lamp, sTop = L.y + 0.2, sBot = L.y + 0.06, green = C(0x3f5a46), white = C(0xece6d6);
   countryFrame(b); pike(b);
-  b.cyl(V(L.a, ST.ridge - 0.25, L.b), V(L.a, sTop + 0.04, L.b), 0.004, 0.004, 4, TILE.PLAIN, C(0x2a2826), {});
+  b.cyl(V(L.a, ST.ridge - 0.25, L.b), V(L.a, sTop + 0.04, L.b), 0.0075, 0.0075, 4, TILE.PLAIN, C(0x5a4636), {});
   b.cyl(V(L.a, sTop, L.b), V(L.a, sTop + 0.05, L.b), 0.03, 0.025, 8, TILE.PLAIN, green, { cap1: true, capTile: TILE.PLAIN });
   const sides = 14, ring = (y, r) => Array.from({ length: sides + 1 }, (_, i) => { const t = (i / sides) * Math.PI * 2; return V(L.a + Math.cos(t) * r, y, L.b + Math.sin(t) * r); });
   const top = ring(sTop, 0.05), bot = ring(sBot, 0.21), lip = ring(sBot - 0.03, 0.216); // (a rim two fingers deep: at one it came and went across the room)
@@ -2396,7 +2401,7 @@ function* buildStore(ctx, F, rng, ep, group, pieces, dock, site) {
   group.add(sign);
   const B = IN.board, cv = document.createElement('canvas'); cv.width = BOARD_PX[0]; cv.height = BOARD_PX[1];
   drawBoard(cv);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   const cork = new THREE.Mesh(new THREE.PlaneGeometry(B.b1 - B.b0, B.y1 - B.y0), makeToonMaterial({ vertexColors: false, map: tex, side: THREE.DoubleSide }));
   cork.position.copy(at(ST.iW - 0.02, (B.y0 + B.y1) / 2, (B.b0 + B.b1) / 2)); cork.rotation.y = yawOf(X.clone().negate());
   cork.receiveShadow = true; cork.matrixAutoUpdate = false; cork.updateMatrix(); cork.name = `store ${ep.ep} board`;

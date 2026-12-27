@@ -184,6 +184,7 @@ export function innerRows(signs) {
 }
 export function drawInner(cv, rows) {
   const x = cv.getContext('2d');
+  x.fillStyle = SIGN_GREEN; x.fillRect(0, 0, cv.width, INNER.map[0]); // (between the boards too: the empty sheet's black came into their edges from afar)
   for (const [t, r] of rows) { const h = INNER.row - 6, asp = r.s.w / r.s.h, w = Math.min(INNER.w, h * asp); r.uv = [0, w / INNER.w, 1 - (r.y + h) / INNER.h, 1 - r.y / INNER.h]; board(x, 0, r.y, w, h, 5); words(x, t, w / 2, r.y + h / 2, h * 0.42, 0.12, w * 0.86); }
 }
 // the country on the wall behind the counter: every lake of the world's own list where it lies, drawn as long as it is
