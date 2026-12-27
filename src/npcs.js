@@ -1245,6 +1245,22 @@ export class People {
     for (const v of list) for (const f of v.figs) for (const q of [f, f.goal, ...(f.path || [])]) if (q) move(q);
     list.at = { y: L.floorY, x: L.centre.x, z: L.centre.z, dk };
   }
+  // Nobody stands on the air: one standing still in a store's yard (off its floor, its porch and its dock) over the ground
+  // as drawn, placed before it was in or at a guessed height, is set down on it.
+  seat(list, L) {
+    if (!list || !L || !L.axes || !this.ground) return;
+    const fr = this.frameOf(L), dk = L.dockDeck ? L.dockDeck.y : null;
+    for (const v of list) for (const f of v.figs) {
+      if ((f.path && f.path.length) || (f.spec && f.spec.pose !== 'stand')) continue;
+      const c = fr.ab(f.x, f.z);
+      if (Math.abs(c.a) < 3.6 && c.b < 6.4 && c.b > -4.6) continue;
+      if (Number.isFinite(dk) && Math.abs(f.y - dk) < 0.1) continue;
+      if (this.world.shoreAt && this.world.shoreAt(f.x, f.z) < 0.3) continue; // (a boat, a dock over the water)
+      const g = this.ground(f.x, f.z);
+      if (!Number.isFinite(g) || f.y < g + 0.3) continue;
+      f.y = g; if (f.goal && Math.hypot(f.goal.x - f.x, f.goal.z - f.z) < 0.3) f.goal.y = g;
+    }
+  }
   keeperOf(ep, L, op) {
     const k = op && op.keeper, name = k ? k.name : 'The keeper', first = k ? k.first : 'the keeper';
     const rng = seeded(ep, 0x4ee9);
@@ -2104,7 +2120,7 @@ export class People {
     const near = [];
     for (const L of storeLayouts()) {
       const d = Math.hypot(L.centre.x - p.x, L.centre.z - p.z);
-      if (d < NEAR_STORE) { if (!this.rosters.has(L.ep)) { const list = this.roster(L.ep, L); this.rosters.set(L.ep, list); warmFolk(list.flatMap((v) => (v.figs || []).map((f) => f && f.look && f.look.folk))); } else this.follow(this.rosters.get(L.ep), L); near.push(L.ep); }
+      if (d < NEAR_STORE) { if (!this.rosters.has(L.ep)) { const list = this.roster(L.ep, L); this.rosters.set(L.ep, list); warmFolk(list.flatMap((v) => (v.figs || []).map((f) => f && f.look && f.look.folk))); } else this.follow(this.rosters.get(L.ep), L); this.seat(this.rosters.get(L.ep), L); near.push(L.ep); }
       else if (d > NEAR_STORE + 20 && this.rosters.has(L.ep)) this.rosters.delete(L.ep);
     }
     for (const ep of [...this.rosters.keys()]) if (!storeLayout(ep)) this.rosters.delete(ep); // its tile let it go

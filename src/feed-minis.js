@@ -291,7 +291,10 @@ export async function connect(t) {
   let solo = null; // { ep, h, id, S }
   const homeEp = () => { const pr = profile || G().profile; return pr && pr.home ? Number(pr.home) : 25; };
   const soloHere = () => { const r = rec('M3'); return !!(r && live() && episodes.window(r.id) && !episodes.ended(r.id)); };
-  const dockSpot = (ep) => { const P = (SMALL ? SMALL_PLACES : BIG_PLACES).places[String(ep)], L = storeLayout(ep); if (!P || !P.dockLand) return 'counterEnd'; return { x: P.dockLand[0], z: P.dockLand[1], y: L ? L.floorY - 0.6 : undefined, heading: P.dockHeading || 0 }; };
+  const dockSpot = (ep) => { const P = (SMALL ? SMALL_PLACES : BIG_PLACES).places[String(ep)], L = storeLayout(ep); if (!P || !P.dockLand) return 'counterEnd';
+    // (on the dock's planks, at its deck's own height as built: the store's floor less 0.6 m had them in the air on any slope)
+    const at = L && L.dockLand && L.dockDeck ? L.dockLand : null;
+    return { x: at ? at.x : P.dockLand[0], z: at ? at.z : P.dockLand[1], y: at ? L.dockDeck.y : undefined, heading: P.dockHeading || 0 }; };
   const stageSolo = () => {
     const r = rec('M3'); if (!r || !npcs || typeof npcs.extraAt !== 'function') return;
     const ep = homeEp(), S = soloist(cyc());

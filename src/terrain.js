@@ -38,11 +38,11 @@ export const groundUniforms = {
   uGroundChar: { value: [new THREE.Vector3(0.022, 0.02, 0.018), new THREE.Vector3(0.2, 0.195, 0.185)] },
   // x: the blend noise's reach (in weight units), y: how soft a band is (weight units; smaller is crisper),
   // z: the blend noise's size (m), w: how far the slow field pushes it about (m)
-  uSplat: { value: new THREE.Vector4(1.0, 0.2, 4.5, 6) },
+  uSplat: { value: new THREE.Vector4(0.7, 0.75, 2.2, 2.5) },
   uMottle: { value: new THREE.Vector3(0.14, 0.09, 0.07) },   // contrast of the 20 m, 3 m and 0.3 m mottle
   // the crisp break inside a band (pivot pass 2): x how far a 0.45–0.7 m noise pushes the blended weights
   // about, y how soft the edge it cuts is (weight units; widened to stay a pixel or two wide), z strength
-  uSplatEdge: { value: new THREE.Vector3(0.38, 0.03, 1) },
+  uSplatEdge: { value: new THREE.Vector3(1.1, 0.16, 0.85) },
   uRelief: { value: 0.22 },  // how far the fine relief tilts the shading normal
   // d2 land: the bog's sphagnum (terrain-build.js SPHAGNUM): its ochre, its rust patches, its shade
   uSphag: { value: [v3(SPHAGNUM.lit), v3(SPHAGNUM.rust), v3(SPHAGNUM.shade), v3(SPHAGNUM.ochre), v3(SPHAGNUM.bronze), v3(SPHAGNUM.wet)] },
@@ -315,7 +315,7 @@ vec3 groundFloor(vec2 p, vec3 c, vec3 w, float green, float s, float tone, float
   vec3 mean = ink[0] * 0.3 + ink[1] * 0.45 + ink[2] * 0.25;
   vec3 far3 = mix(mix(ink[0], ink[1], smoothstep(-me, me, m - 0.42)), mix(ink[1], ink[2], 0.6), smoothstep(-me, me, m - 0.6));
   far3 = mix(mean, far3, 0.5 * cl); // (quiet: strong metre-wide tones read as camouflage, not as a floor)
-  float he = max(0.04, px * 0.6), dk = mix(smoothstep(0.0, 0.9, herb), smoothstep(-he, he, herb - 0.42), gf);
+  float he = max(0.24, px * 0.6), dk = mix(smoothstep(0.0, 0.9, herb), smoothstep(-he, he, herb - 0.42), gf);
   c = mix(c, far3, dk * mix(0.85, max(smoothstep(0.008, 0.026, px) * 0.85, 0.22), groundLeafK));
   if (near > 0.0 && herb > 0.0) {
     vec3 l = floorLeaves(q + 17.3, a, 288.0, 23u, herb * 1.05, slim, slim > 0.25 ? 5.0 : 0.0, px);

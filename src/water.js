@@ -811,12 +811,12 @@ const frag = /* glsl */ `
     // off and at a grazing look they count for more)
     capFarV *= mix(1.0, 2.6, smoothstep(0.35, 0.06, dot(normalize(vWaveN), v)));
     float cap = min(1.0, mix(capNear * 0.95, capFarV * blow * (0.6 + 0.4 * sin(dot(p, RIP1) * 3.0 + uTime * 1.7)) * 0.9, capFar));
-    // the poster's thin cream line where the water meets the land, a hand wide at most and never under a pixel, broken
+    // the poster's thin cream line where the water meets the land, a finger wide and faint (wider it read as tape laid on the sand), never under a pixel, broken
     // along its way; it goes with the distance before it would crawl
-    float pxS = abs(sx) + abs(sy), rimW = max(0.05, 1.1 * pxS) * (0.5 + 0.9 * lookNoise(pw * 0.8, 227u));
+    float pxS = abs(sx) + abs(sy), rimW = max(0.014, 0.8 * pxS) * (0.5 + 0.9 * lookNoise(pw * 0.8, 227u));
     float rim = clamp((rimW - abs(shore - 0.5 * rimW)) / max(pxS, 1e-3), 0.0, 1.0) * smoothstep(0.3, 0.42, lookNoise(pw * 0.21, 229u)) * (1.0 - smoothstep(0.15, 0.4, pxS)) * smoothstep(0.3, 0.6, slope);
     float stroke = strokes(pw, ex, ey, 0.34 + 0.2 * gale) * (1.0 - steep) * smoothstep(9.0, 16.0, shore) * (1.0 - uRain);
-    float foam = max(max(max(max(edgeA, lineA), cap), rapids), 0.55 * rim) * live; // p2 B: and a rapids' white water
+    float foam = max(max(max(max(edgeA, lineA), cap), rapids), 0.24 * rim) * live; // p2 B: and a rapids' white water
     // white water lit as the splashes and the rise rings are (wake.js foamLight): the key by its height in the sun's
     // shadow and the sky fill, so it greys at dusk and is dark at night instead of keeping the day's white; round A-E: by
     // night under the floor its fill is the water's own light (glslWaterOwn), so a whitecap or the lap never outshines it
