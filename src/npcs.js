@@ -1399,17 +1399,17 @@ export class People {
     const arch = p.kind === 'group' ? (pv.who.startsWith('a scout') ? 'scouts' : 'guide') : p.kind === 'family' ? 'family' : e.dir === 'out' ? 'returning' : 'trippers';
     const inside = Math.max(1, Math.min(n, 1 + Math.min(2, Math.max(0, room - 1))));
     const where = (i) => (lot ? 'lot' : i < inside ? 'store' : 'dock');
-    const home = lot ? { x: L.lot.x, z: L.lot.z, y: this.groundAt(L, L.lot.x, L.lot.z), heading: L.lot.heading || 0 } : L.door;
+    const home = lot ? { x: L.lot.x, z: L.lot.z, y: this.groundAt(L, L.lot.x, L.lot.z), heading: L.lot.heading || 0 } : this.byDoor(L);
     const name = n > 1 ? `${pv.members[0].name} and ${p.kind === 'family' ? 'family' : n === 2 ? pv.members[1].name : 'party'}` : pv.members[0].name;
     const who = e.dir === 'in' ? `${pv.who}, going in today` : `${pv.who}, just off the water`;
     const v = { key: `visit:${p.id}`, ep, arch, name, first: pv.members[0].name, last: pv.last, city: pv.city, vars: { ...pv.vars, town: (placeFacts(ep, this.world) || {}).town || 'Ely', road: 'the road', district: districtOf(ep) },
       who, trip: p, partyId: p.id, dir: e.dir, until: e.to, crew: pv.members.map((m, i) => ({ i, name: m.name, where: where(i) })), figNames: pv.members.map((m) => m.name), figs: [], inParty: true };
-    // (r2 2: each at their own place as they come, not all at the door's one point: the first in the doorway, the rest
-    // beside it on the porch, or round the lot's; they had walked off out of one another)
+    // (r2 2: each at their own place as they come, not all at the door's one point: beside the door on the porch, or
+    // round the lot's; they had walked off out of one another)
     const at = (i) => {
       if (!i) return home;
       const k = Math.ceil(i / 2), sd = i % 2 ? 1 : -1;
-      if (!lot && L.axes) { const w = this.frameOf(L).w(DOOR_A + sd * 0.8 * k, 4.55); return { x: w.x, z: w.z, y: home.y, heading: home.heading }; }
+      if (!lot && L.axes) return this.byDoor(L, i);
       const a = i * 2.4; return { x: home.x + Math.cos(a) * 0.8 * k, z: home.z + Math.sin(a) * 0.8 * k, y: home.y, heading: home.heading };
     };
     v.figs = pv.members.map((m, i) => { const q = at(i); return { x: q.x, z: q.z, y: q.y, heading: q.heading, look: m.look, spec: { pose: 'stand', lean: 0.02 }, where: where(i), member: i, fresh: true }; });
@@ -1585,7 +1585,7 @@ export class People {
     if (list.localSig === undefined) list.localSig = list.filter((v) => !v.keeper && !v.extra && !v.inParty).map((v) => v.key).join(',');
     if (sig === list.localSig) return;
     for (let i = list.length - 1; i >= 0; i--) { const v = list[i]; if (!v.keeper && !v.extra && !v.inParty && !want.some((w) => w.key === v.key)) { this.smart.forget(`${v.key}#`); list.splice(i, 1); } }
-    for (const w of want) if (!list.some((v) => v.key === w.key)) { for (const f of w.figs) { f.x = L.door.x; f.z = L.door.z; f.y = L.door.y; f.fresh = true; } w.arrive = true; list.push(w); }
+    for (const w of want) if (!list.some((v) => v.key === w.key)) { for (const f of w.figs) { const q = this.byDoor(L); f.x = q.x; f.z = q.z; f.y = q.y; f.fresh = true; } w.arrive = true; list.push(w); }
     list.localSig = sig;
   }
   // what each kind wants to be at (weights): a party member by the way they go and where they are, a local by kind
@@ -1791,7 +1791,9 @@ export class People {
     const inDoor = L.axes ? this.doorZone(L) : null, mine = inDoor ? inDoor(f.x, f.z) : false;
     const ahead = { x: f.x + ux * Math.min(1.1, d + 0.4), z: f.z + uz * Math.min(1.1, d + 0.4) };
     const toDoor = inDoor && !mine && inDoor(ahead.x, ahead.z);
-    let hold = false;
+    if (mine) { f.waitT = 0; return false; } // (in the doorway already: on through it; the others wait, and not in it)
+    const p = this.player;
+    let hold = toDoor && p.onFoot && inDoor(p.x, p.z); // (nor in at it while you are)
     for (const [, g] of figs) {
       if (g === f || (g.spec && g.spec.pose === 'sit')) continue;
       const ox = g.x - f.x, oz = g.z - f.z, od = Math.hypot(ox, oz), walking = !!(g.path && g.path.length);
@@ -1810,6 +1812,14 @@ export class People {
     f.waitT = hold ? (f.waitT || 0) + dt : 0;
     return hold && f.waitT < DOOR_WAIT;
   }
+  // where they stand who have just come (the i-th of them): on the porch beside the door, by the foot of a stoop's steps;
+  // never in the doorway (the walker was held out of the store)
+  byDoor(L, i = 0) {
+    if (!L.axes) return L.door;
+    const porch = L.look && L.look.porch, side = 0.55 * (i % 3), row = 0.6 * Math.floor(i / 3), { ca, hw, fr, foot } = this.laneOf(L);
+    const w = porch ? fr.w(DOOR_A - 1.25 - side, 4.55 + row) : fr.w(ca - hw - 0.9 - side, Math.max(foot + 0.5, 6.3) + row);
+    return { x: w.x, z: w.z, y: porch ? L.door.y : this.groundAt(L, w.x, w.z), heading: L.door.heading };
+  }
   // the door of the store (its own frame): from the front aisle inside, through the doorway, onto the porch
   doorZone(L) {
     const c = this.doorZ || (this.doorZ = new WeakMap());
@@ -1825,7 +1835,9 @@ export class People {
       if (!wa && !wb) continue;
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       if (d >= APART || d < 1e-4) continue;
-      const push = (APART - d) * (wa && wb ? k : 1), nx = dx / d, nz = dz / d, sa = wa && wb ? 0.5 : wa ? 1 : 0, sb = 1 - sa;
+      // (and round each other, each to their own right: pushed straight back, two meeting in the doorway stood breast to
+      // breast in it for a quarter of a minute, and you behind them)
+      const push = (APART - d) * (wa && wb ? k : 1), ux = dx / d, uz = dz / d, r = Math.min(0.9, (dt * 0.8) / Math.max(1e-3, push)), nx = ux + uz * r, nz = uz - ux * r, sa = wa && wb ? 0.5 : wa ? 1 : 0, sb = 1 - sa;
       if (sa && !(a.spec && a.spec.pose === 'sit')) { a.x -= nx * push * sa; a.z -= nz * push * sa; }
       if (sb && !(b.spec && b.spec.pose === 'sit')) { b.x += nx * push * sb; b.z += nz * push * sb; }
     }
@@ -2174,13 +2186,16 @@ export class People {
   }
   // the walker is held off the people as off a trunk
   holdOff() {
-    const p = this.player;
+    const p = this.player, L = storeLayouts().find((q) => Math.hypot(q.centre.x - p.x, q.centre.z - p.z) < 8), inDoor = L ? this.doorZone(L) : null;
     for (const b of this.bodies) {
       if (!b.who || b.lent || !b.who.person.figs[b.who.fig]) continue;
       const f = b.who.person.figs[b.who.fig], sit = f.spec.pose === 'sit', fx = Math.cos(f.heading), fz = -Math.sin(f.heading);
       const cx = f.x + (sit ? fx * 0.25 : 0), cz = f.z + (sit ? fz * 0.25 : 0), keep = (sit ? SEAT_KEEP : BODY_KEEP) * (f.look.wear.scale || 1);
       if (b.who.person.keeper) continue; // behind the counter: the counter holds you off
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+      // (in the doorway there is no way round them: a quarter of a second against them and he squeezes by)
+      b.squeeze = inDoor && !sit && d < keep + 0.05 && inDoor(cx, cz) ? (b.squeeze || 0) + 1 / 60 : 0;
+      if (b.squeeze > 0.25) continue;
       if (d < keep && d > 1e-4) { p.x = cx + (dx / d) * keep; p.z = cz + (dz / d) * keep; }
     }
   }

@@ -134,6 +134,30 @@ function smooth(pts, r = 4) { // (round 5: 4 m, not 6: a 6 m fillet took a turn 
   return out;
 }
 
+// The truck's own ground (half its width; its tail and its nose from the axles' middle, along it), and whether it stands
+// on a store's yard with it at s along a path: the walls, the porch and its steps, the rack, the way down to the dock.
+// The routes are the table's, drawn on the big map; on the small one (scale.js) a store at its real size stands over the
+// road's own end, and the truck stood on the porch steps.
+const BODY = { w: 1.05, back: -2.75, front: 2.65 }, YARD_PAD = 0.3;
+function onYardAt(Y, path, s) {
+  const h = TRUCK.wheelbase / 2, [fx, fz] = at(path, s + h), [bx, bz] = at(path, s - h), L = Math.hypot(fx - bx, fz - bz) || 1, dx = (fx - bx) / L, dz = (fz - bz) / L, mx = (fx + bx) / 2, mz = (fz + bz) / 2;
+  // the truck's outline in the yard's frame, against each of its rectangles: apart along one of the four sides' ways
+  const c = [[BODY.w, BODY.front], [-BODY.w, BODY.front], [-BODY.w, BODY.back], [BODY.w, BODY.back]].map(([u, v]) => { const x = mx + dz * u + dx * v - Y.x, z = mz - dx * u + dz * v - Y.z; return [x * Y.ax + z * Y.az, x * Y.bx + z * Y.bz]; });
+  const ways = [[1, 0], [0, 1], [c[0][0] - c[1][0], c[0][1] - c[1][1]], [c[1][0] - c[2][0], c[1][1] - c[2][1]]];
+  return Y.rects.some(([a0, a1, b0, b1]) => {
+    const q = [[a0 - YARD_PAD, b0 - YARD_PAD], [a1 + YARD_PAD, b0 - YARD_PAD], [a1 + YARD_PAD, b1 + YARD_PAD], [a0 - YARD_PAD, b1 + YARD_PAD]];
+    return ways.every(([u, v]) => { const A = c.map((k) => k[0] * u + k[1] * v), B = q.map((k) => k[0] * u + k[1] * v); return Math.max(...A) > Math.min(...B) && Math.min(...A) < Math.max(...B); });
+  });
+}
+// how far along a path the truck is off every store's yard for good (looked at over its first `far` m); s when it is already
+function offYards(path, s, far = 150) {
+  const Ys = OUTFITTER_EPS.map((n) => yardOf(n)).filter((Y) => Y && Math.hypot(Y.x - path.pts[0][0], Y.z - path.pts[0][1]) < far + Y.r);
+  if (!Ys.length) return s;
+  const end = Math.min(far, path.len - TRUCK.wheelbase);
+  for (let q = end; q >= s; q -= 0.5) if (Ys.some((Y) => onYardAt(Y, path, q))) return Math.min(end, q + 0.5);
+  return s;
+}
+
 export class Truck {
   // { world, scene, groundAt (x, z) → y, player }
   constructor({ world, scene, groundAt, player = null, settled = null }) {
@@ -183,7 +207,7 @@ export class Truck {
     if (!P) P = way[0];
     // stand a few metres into the way, facing out (in a lot: inside its ring, its tail past the lot's middle)
     const path = pathOf(smooth(way));
-    const s0 = Math.min(path.len * 0.5, inLot ? LOT_R - 1.5 : P === way[0] ? 1 : 3);
+    const s0 = offYards(path, Math.min(path.len * 0.5, inLot ? LOT_R - 1.5 : P === way[0] ? 1 : 3));
     const [x, z] = at(path, s0), [x1, z1] = at(path, s0 + 2);
     return { x, z, heading: Math.atan2(x1 - x, z1 - z), path, s0 };
   }
@@ -266,7 +290,7 @@ export class Truck {
   update(dt) {
     const J = this.job, p = this.player;
     if (!J) return this.idle();
-    if (J.kind === 'park') { if (p && Math.hypot(p.x - this.x, p.z - this.z) > TRUCK.parkNear * 2) this.hide(); return; }
+    if (J.kind === 'park') { if (p && Math.hypot(p.x - this.x, p.z - this.z) > TRUCK.parkNear * 2) { this.hide(); return; } this.keepOff(J); return; }
     if (J.kind === 'leave') {
       if (J.wait > 0 || ((J.held = (J.held || 0) + dt) < TRUCK.holdMax && !this.groundAhead(J))) { J.wait -= dt; return; }
       J.v = Math.min(TRUCK.speed, J.v + TRUCK.accel * dt);
@@ -288,6 +312,15 @@ export class Truck {
         J.done(true);
       }
     }
+  }
+  // parked at a store: the store is planned again as finer ground comes in under it, and its yard moves; the truck with it
+  keepOff(J) {
+    if ((this.offT = (this.offT || 0) + 1) % 30) return;
+    const Y = yardOf(Number(J.key.replace(/^h/, '')));
+    if (!Y || J.yard === Y) return;
+    J.yard = Y;
+    const S = this.spot(J.key);
+    if (S && Math.hypot(S.x - this.x, S.z - this.z) > 0.3) { J.path = S.path; J.s = S.s0; this.pose(J.path, J.s); }
   }
   // the ground in under the way ahead (its first holdAhead m, every 20 m)
   groundAhead(J) {
