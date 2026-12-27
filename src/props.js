@@ -1456,7 +1456,7 @@ function rodRack(b, g, rng, occ) {
   for (let k = 0; k < 8; k++) {
     const a = g.a - 0.25 + k * 0.071, c = c0 + 0.09 + (rng() - 0.5) * 0.03, lean = (rng() - 0.5) * 0.05, top = 1.95 + rng() * 0.15;
     const p0 = V(a, 0.12, c), p1 = V(a + lean, top, c + 0.04 + rng() * 0.03), blank = C([0x2e2e30, 0x5a3a2a, 0x3d4a5a, 0x6a6a5a][k % 4]);
-    b.cyl(p0, p1, 0.0085, 0.0055, 4, TILE.PLAIN, blank.lerp(C(0x9a7048), 0.45), {}); // (thinner and darker, a rod seen from the door came and went in dashes against the pine)
+    b.cyl(p0, p1, 0.007, 0.0028, 4, TILE.PLAIN, blank.lerp(C(0x9a7048), 0.45), {}); // (darker, a rod came and went in dashes against the pine; thicker, its shadow crawls over the shelf end in a low sun)
     const g0 = p0.clone().lerp(p1, 0.02), g1 = p0.clone().lerp(p1, 0.17);
     b.cyl(g0, g1, 0.013, 0.012, 5, TILE.CANVAS, C(0xb39467), { cap0: true, capTile: TILE.CANVAS });
     const r0 = p0.clone().lerp(p1, 0.2);
@@ -2087,7 +2087,7 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
     } else b.face(roofPts, TILE.ROOF, col, { ref: V(0, 0, s0 + 1), U: AX, scale: look.roofKind === 'shake' ? 1.45 : 1 });
     b.face([V(a0 - 0.05, yf, sF), V(a1 + 0.05, yf, sF), V(a1 + 0.05, yf - ST.th, sF), V(a0 - 0.05, yf - ST.th, sF)], TILE.WOOD, col.clone().offsetHSL(0, 0, -0.06), { ref: V(0, yf, s0) });
     for (const a of [a0 - 0.05, a1 + 0.05]) b.face([V(a, yw, s0), V(a, yf, sF), V(a, yf - ST.th - 0.12, sF), V(a, yw - ST.th - 0.12, s0)], TILE.PAINT, trim, { ref: V(0, yw, s0 + 0.5) });
-    occ.push(obb(mid.clone().addScaledVector(upv, -ST.th / 2), AX, upv, slope, (a1 - a0) / 2 + 0.05, ST.th, L / 2));
+    occ.push(obb(mid.clone().addScaledVector(upv, -ST.th / 2), AX, upv, slope, (a1 - a0) / 2 + 0.05, ST.th / 2, L / 2)); // (its own thickness: twice that held the roof's top inside it, dark, and no snow lay there)
     // a bench under the front window
     const bw = C(0x6f8a78), bd = C(0x57705f);
     for (let k = 0; k < 4; k++) sbox(b, 1.0, 2.45, 0.425, 0.46, s0 + 0.225 + k * 0.09, s0 + 0.305 + k * 0.09, TILE.PAINT, bw, { grain: 'x' });
@@ -2382,6 +2382,13 @@ function* buildStore(ctx, F, rng, ep, group, pieces, dock, site) {
   const pile = woodpile(b, gC, rng, occ);
   const here = b.build();
   occlude(here, occ, { ground: (a, c) => gC(a, c), rays: 8, reach: 0.9, floor: 0.35 });
+  if (porch) { // under the porch roof (the bake's rays are too short to meet it): the snow blows in over the front boards only
+    const P = here.getAttribute('position').array, N = here.getAttribute('normal').array, A = here.getAttribute('aOcc'), [a0, a1, s0, s1] = pr.deck;
+    for (let v = 0; v < A.count; v++) {
+      const x = P[v * 3], y = P[v * 3 + 1], c = P[v * 3 + 2];
+      if (N[v * 3 + 1] > 0.7 && y > -0.1 && y < 1 && x > a0 - 0.01 && x < a1 + 0.01 && c > s0 && c < s1 + 0.01) A.setX(v, Math.min(A.getX(v), 0.68 + 0.18 * ((c - s0) / (s1 - s0)) ** 3));
+    }
+  }
   const hereRoles = b.r;
   took.push(+(performance.now() - t0).toFixed(1));
   yield;

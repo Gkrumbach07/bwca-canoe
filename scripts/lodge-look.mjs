@@ -3,6 +3,7 @@
 //   node scripts/lodge-look.mjs --map small --eps 25,51,38 --set out,in,dusk,walk,truck,still --out out-lodge
 // layout.json: every number of each store's layout and every obstacle round it; --same <file> fails when one has moved
 // from that run's.
+import { readFileSync as readRoads } from 'node:fs';
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -12,6 +13,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ?
 const APP = process.env.APP || 'http://localhost:5322';
 const OUT = path.resolve(arg('out', 'out-lodge')), SETS = arg('set', 'out,in,dusk,walk,truck,still').split(','), MAP = arg('map', 'small');
 const EPS = arg('eps', '25,51,38').split(',').map(Number), SAME = arg('same', null), DOY = Number(arg('doy', 190)); // (doy 25: deep winter)
+const ROADS = new Set(JSON.parse(readRoads(new URL('../src/roads.json', import.meta.url))).routes.filter((r) => r.at === 'store').map((r) => String(r.key)));
 mkdirSync(OUT, { recursive: true });
 function findPw() {
   if (process.env.PW) return process.env.PW;
@@ -184,7 +186,8 @@ try {
         let trunks = 0; for (const t of g.tiles.tiles.values()) if (t.collide && t.ox !== undefined) for (let i = 0, K = t.collide.trunks; i < K.length; i += 3) if (sat(c, [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => [K[i] + t.ox + a * 0.12, K[i + 1] + t.oz + b * 0.12]))) trunks++;
         const yard = g.truck.job.path; return { auto, was, at: [+(dx * A.x + dz * A.z).toFixed(1), +(dx * B.x + dz * B.z).toFixed(1)], hit, wet, trunks, s: +T.job.s.toFixed(1), len: Math.round(yard.len), gap: +(+T.gap).toFixed(2) };
       }, ep);
-      check(`${ep}: the truck stands clear of the store`, !r.none && !r.hit.length && !r.wet, r);
+      if (r.none && !ROADS.has(String(ep))) log(`parked ${ep}: no road to it, so no truck`);
+      else check(`${ep}: the truck stands clear of the store`, !r.none && !r.hit.length && !r.wet, r);
       if (!r.none) { const [a, c] = r.at, l = Math.hypot(a, c) || 1, d = Math.max(l + 9, 16); await take(`${ep}-t-parked`, [a + 7 * (c / l) + a / l * 6, 5.5, c - 7 * (a / l) + c / l * 6], [a * 0.7, 0.8, c * 0.7], 66); }
     }
     if (SETS.includes('door')) { // the store's people through a day, the clock sixty times as fast as they walk, he in the yard: who stands in the doorway, and how long
