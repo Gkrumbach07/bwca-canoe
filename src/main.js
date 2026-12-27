@@ -70,6 +70,7 @@ import { MyThings } from './my-things.js';
 import { Throwing } from './throw.js'; // the sandbox: throwing, stones, the harmonica
 import { Archery } from './bow.js'; // the bow, its arrows, the feathers
 import { Sign } from './sign.js'; // tracks, droppings, blood
+import { Finds } from './finds.js'; // the lone places
 import { Smoking } from './smoke.js'; // the smoking rack
 import { FieldBook } from './fieldbook.js'; // the field notes in the book
 import { Critters } from './critters.js'; // the small animals, hits, fines
@@ -1806,6 +1807,7 @@ async function main() {
     const smoke = (window.__game.smoke = new Smoking({ scene, player, inventory, camp: window.__game.camp, throwing, critters, pointer, coop, share: window.__game.coopShare, hud }));
     const fieldbook = (window.__game.fieldbook = new FieldBook({ camera, player, world, day, critters, sign, journal, pointer }));
     const hunt = [['sign', sign], ['smoke', smoke], ['fieldbook', fieldbook]];
+    hunt.push(['finds', (window.__game.finds = new Finds({ scene, world, tiles, player, audio }))]); // finds.js: things to come upon
     const poseThrow = canoe.update.bind(canoe); canoe.update = (dt) => { try { throwing.before(dt, title.state !== 'game'); } catch (e) { if (!throwing.warned) { throwing.warned = true; console.warn('throw', e); } } once('w1', () => pastimes.before(dt, title.state !== 'game')); poseThrow(dt); once('w2', () => pastimes.posed()); try { bow.posed(); } catch (e) { if (!bow.warned) { bow.warned = true; console.warn('bow', e); } } };
     const updW = pointer.update.bind(pointer);
     pointer.update = (dt, shell) => { updW(dt, shell); try { ways.update(shell); } catch (e) { if (!ways.warned) { ways.warned = true; console.warn('coop-maps', e); } } try { throwing.after(dt, shell); critters.update(dt, shell); once('w3', () => pastimes.update(dt, shell)); } catch (e) { if (!critters.warned) { critters.warned = true; console.warn('critters', e); } } for (const [k, o] of hunt) try { o.update(dt, shell); } catch (e) { if (!o.warned) { o.warned = true; console.warn(k, e); } } try { things.update(shell); } catch (e) { if (!things.warned) { things.warned = true; console.warn('my-things', e); } } };

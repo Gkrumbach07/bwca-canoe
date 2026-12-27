@@ -12,7 +12,7 @@ const mix = (a, b, k) => a.clone().lerp(b, Math.max(0, Math.min(1, k)));
 // --- four legs -------------------------------------------------------------------------------------------------------------
 // L the barrel's length, h its middle's height, w and t its half width and half height; neck [x, y] from its root to the
 // skull; head the skull's radius, snout its length in radii; ear [length, half width]; leg the hip's height
-export function beast({ L, h, w, t, top, side, belly, neck, neckR = 0.55, head, snout = 1.3, ear, round = false, earIn = null, leg, legW, thigh = 1, sock = null, foot = null, nose = 0x1e1917, mask = null, throat = null, tail = null, tailC = null, tailUnder = null, stripe = null, ride = 0 }) {
+export function beast({ L, h, w, t, top, side, belly, neck, neckR = 0.55, head, snout = 1.3, ear, round = false, earIn = null, leg, legW, thigh = 1, sock = null, foot = null, nose = 0x1e1917, mask = null, throat = null, tail = null, tailC = null, tailUnder = null, stripe = null, ride = 0, muzzle = null }) {
   const T = col(top), S = col(side), B = col(belly), sk = col(sock ?? side), ft = col(foot ?? sock ?? side), th0 = throat === null ? B : col(throat);
   const coat = (up) => mix(mix(S, T, smooth(0.15, 0.85, up)), B, smooth(-0.3, -0.8, up));
   const b = new Shape();
@@ -29,6 +29,7 @@ export function beast({ L, h, w, t, top, side, belly, neck, neckR = 0.55, head, 
   const s = snout * head, pale = th0, face = (a, p, f) => { const up = Math.sin(a); let c = mix(coat(up), pale, smooth(0.1, -0.55, up) * smooth(0.1, 0.45, f)); if (mask !== null) c = mix(c, col(mask), smooth(0.35, 0.7, f) * (up > -0.2 ? 0.85 : 0)); return [c]; };
   H.tube([[V3(nx - head * 0.72, ny + head * 0.02, 0), head * 0.42, head * 0.44], [V3(nx - head * 0.4, ny + head * 0.1, 0), head * 0.86, head * 0.84], [V3(nx + head * 0.05, ny + head * 0.1, 0), head * 0.98, head * 0.93], [V3(nx + head * 0.5, ny, 0), head * 0.76, head * 0.72], [V3(nx + head * 0.6 + s * 0.45, ny - head * 0.22, 0), head * 0.46, head * 0.42], [V3(nx + head * 0.6 + s * 0.9, ny - head * 0.36, 0), head * 0.3, head * 0.28]], SIDE, 12, face, { capStart: true, tipEnd: V3(nx + head * 0.66 + s, ny - head * 0.4, 0) });
   H.bead(V3(nx + head * 0.62 + s, ny - head * 0.27, 0), head * 0.15, col(nose), 0.8, 0.8, 1.1);
+  if (muzzle !== null) H.bead(V3(nx + head * 0.62 + s * 0.78, ny - head * 0.34, 0), head * 0.56, col(muzzle), 1.25, 0.92, 0.86); // a moose's: blunt, and hung over the lip
   const [el, ew] = ear;
   for (const g of [1, -1]) {
     const base = V3(nx - head * 0.22, ny + head * 0.72, g * head * 0.52), out = round ? 0.35 : 0.32, tip = V3(base.x - el * (round ? 0.05 : 0.14), base.y + el, base.z + g * el * out), ic = col(earIn ?? belly);
@@ -102,3 +103,7 @@ export const WILD_MODELS = {
     return { body: done(b, { reach: 0.08 }), head: done(h, { reach: 0.04 }), neckAt: [0, 0.35], wingR: w.wingR, wingL: w.wingL, legs: done(st, { reach: 0.03 }), hip: 0, upright: true };
   },
 };
+
+// The moose's calf (fauna.js draws it by its cow, at its own small scale): all leg, a short back and hardly a hump,
+// the face not yet drawn out, no bell, and the red-brown coat it wears its first summer.
+export const calfModels = () => beast({ L: 1.66, h: 1.56, w: 0.26, t: 0.34, ride: 0.3, top: 0x5f4a3a, side: 0x65503f, belly: 0x4a3a2f, throat: 0x59463a, neck: [0.5, 0.2], neckR: 0.9, head: 0.2, snout: 1.75, ear: [0.3, 0.09], earIn: 0x9c8674, leg: 1.4, legW: 0.055, thigh: 0.95, sock: 0x93806e, foot: 0x241f1c, nose: 0x3a2c25, muzzle: 0x655448, tail: [[0.02, 0.1, 0.05], [-0.06, 0.04, 0.04], [-0.09, -0.06, 0.015]] });

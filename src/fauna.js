@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mulberry32, hash2 } from './rng.js';
 import { beaverModels, lodgeModel, mooseModels, fishModel, insectModels, MOOSE, BEAVER_TAIL } from './fauna-models.js';
 import { makeFaunaMaterials, Parts, frameMatrix, partMatrix, deeper, depthAt, shelterAt, waterRun, smooth, clamp, wrapAngle, turnToward, headingOf, lightOf, emit, Stands, Search, runNow } from './fauna-kit.js';
+import { calfModels } from './wild-models.js';
 import { Birds } from './fauna-birds.js';
 import { RiseRings } from './fauna-rings.js';
 
@@ -397,7 +398,9 @@ class Moose {
     this.cow = new Parts(scene, m.cow, mats.solid, 2, { shadow: true, name: 'moose head' });
     this.legs = new Parts(scene, m.leg, mats.solid, 4, { shadow: true, name: 'moose legs' });
     this.hind = new Parts(scene, m.hind, mats.solid, 4, { shadow: true, name: 'moose hind legs' });
-    this.pools = [this.body, this.bull, this.cow, this.legs, this.hind];
+    const k = calfModels(), part = (g, n, name) => new Parts(scene, g, mats.solid, n, { shadow: true, name }); // the calf's own shape
+    this.calf = { neck: k.neckAt, legs: k.legs, body: part(k.body, 1, 'moose calf'), head: part(k.head, 1, 'moose calf head'), leg: part(k.leg, 2, 'moose calf legs'), hind: part(k.hind, 2, 'moose calf hind legs') };
+    this.pools = [this.body, this.bull, this.cow, this.legs, this.hind, this.calf.body, this.calf.head, this.calf.leg, this.calf.hind];
     this.list = [0, 1].map((i) => ({ i, alive: false, bull: false, scale: 1, state: 'feed', t: 0, x: 0, z: 0, heading: 0, speed: 0, head: -0.9, headYaw: 0, phase: 0, hold: 5, tx: 0, tz: 0, calm: 0, waded: 0, grunt: 30 }));
     this.next = 300 + f.rng() * 600; // seconds of moose hours until the next one
   }
@@ -540,13 +543,14 @@ class Moose {
       const hf = w.heightAt(m.x + fx * 0.8 * s, m.z + fz * 0.8 * s), hb = w.heightAt(m.x - fx * 0.9 * s, m.z - fz * 0.9 * s);
       const pitch = Math.atan2(hf - hb, 1.7 * s) * 0.8, y = Math.min(hf, hb) + Math.abs(hf - hb) * 0.35 + 0.02 * Math.abs(Math.sin(m.phase * Math.PI * 2)) * (m.speed > 0.1 ? 1 : 0);
       frameMatrix(_m, m.x, y, m.z, m.heading, pitch, 0, s);
-      this.body.push(_m);
-      (m.bull ? this.bull : this.cow).push(partMatrix(_h, _m, MOOSE.neck[0], MOOSE.neck[1], 0, 0, m.headYaw, m.head, 'YZX'));
+      const K = m.i === 1 ? this.calf : null, N = K ? K.neck : MOOSE.neck;
+      (K || this).body.push(_m);
+      (K ? K.head : m.bull ? this.bull : this.cow).push(partMatrix(_h, _m, N[0], N[1], 0, 0, m.headYaw, m.head, 'YZX'));
       // a lateral walk: left hind, left fore, right hind, right fore
       const amp = Math.min(1, m.speed / 0.4) * 0.32;
       for (let k = 0; k < 4; k++) {
-        const L = MOOSE.legs[k], sw = Math.sin((m.phase + GAIT[k]) * Math.PI * 2) * amp;
-        (k > 1 ? this.hind : this.legs).push(partMatrix(_l, _m, L[0], L[1], L[2], 0, 0, sw, 'XYZ'));
+        const L = (K || MOOSE).legs[k], sw = Math.sin((m.phase + GAIT[k]) * Math.PI * 2) * amp;
+        (k > 1 ? (K || this).hind : K ? K.leg : this.legs).push(partMatrix(_l, _m, L[0], L[1], L[2], 0, 0, sw, 'XYZ'));
       }
     }
     for (const p of this.pools) p.end();
