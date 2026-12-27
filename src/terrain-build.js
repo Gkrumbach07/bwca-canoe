@@ -146,7 +146,7 @@ const SHORE = { lit: hex(0xa8947c), shade: hex(0x74685a) };
 export const SPLAT = [
   // the duff's shade partner a step lighter than forestDark: the trees' real shadows now fall on it as well,
   // with no toon floor to lift them, and together they went to charcoal
-  { name: 'duff', lit: hex(0x7f7452), shade: hex(0x4b4f41), shadeK: 0.9 },
+  { name: 'duff', lit: hex(0x7b6d50), shade: hex(0x4b4f41), shadeK: 0.9 },
   { name: 'moss', lit: MOSS.lit, shade: MOSS.shade, shadeK: 1 },
   { name: 'meadow', lit: C.meadow, shade: SHADE.meadow, shadeK: 0.7 },
   { name: 'burn', lit: C.burn, shade: SHADE.burn, shadeK: 0.7 },

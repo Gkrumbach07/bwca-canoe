@@ -302,12 +302,12 @@ vec3 groundFloor(vec2 p, vec3 c, vec3 w, float green, float s, float tone, float
   // two close tones of the bare floor, the duff and a mossier one, a clean edge between
   float te = max(0.02, px * 0.12), tk = mix(0.5, smoothstep(-te, te, tone), lookFade(3.0, px));
   c *= mix(vec3(0.84, 0.95, 0.82), vec3(1.05, 1.02, 1.0), tk);
-  float gf = lookFade(4.5, px), herb = clamp((lookFbm(p / 4.5 + vec2(3.7, -5.2), 71u, 2) - 0.5) * 5.5 * gf + 0.32, 0.0, 1.0) * green;
+  float gf = lookFade(4.5, px), herb = clamp((gf > 0.0 ? (lookFbm(p / 3.4 + vec2(3.7, -5.2), 71u, 2) - 0.5) * 5.5 * gf : 0.0) + 0.38, 0.0, 1.0) * green;
   vec2 q = groundQ; ivec2 a = groundA;
   if (groundExact < 0.5) { vec2 o = floor(p / 64.0); a = ivec2(o); q = p - 64.0 * o; }
   float slim = 0.42 * k.x + 0.42 * k.y + 0.13 * k.z, near = groundLeafK * (1.0 - smoothstep(0.03, 0.05, px));
   if (near > 0.0) {
-    vec3 l = floorLeaves(q, a, 832.0, 11u, 0.5 * (1.0 - 0.5 * herb), slim * 0.6, 0.0, px);
+    vec3 l = floorLeaves(q, a, 832.0, 11u, 0.75 * (1.0 - 0.5 * herb), slim * 0.6, 0.0, px);
     c = mix(c, l.y < 0.55 ? ink[3] : ink[4], l.x);
   }
   // the drifts past where a leaf can be told: clusters in three tones, then their mean
@@ -337,8 +337,9 @@ vec3 groundColor(vec2 p, vec4 wA, vec4 wB, vec4 wC, vec4 fl, float px) {
   // no band runs straight along a triangle edge
   vec2 warp = vec2(lookFbm(p / 23.0, 11u, 2), lookFbm(p / 23.0 + vec2(41.3, 17.9), 12u, 2)) - 0.5;
   vec2 q = (p + warp * uSplat.w) / uSplat.z;
-  float n1 = lookFbm(q, 13u, 3) - 0.5, n2 = lookFbm(q + vec2(7.31, -3.17), 14u, 3) - 0.5;
   float fb = lookFade(uSplat.z, px);
+  bool bn = fb > 0.0 || fl.z > 0.5; // (on land every use of the two is by fb: far ground skips them)
+  float n1 = bn ? lookFbm(q, 13u, 3) - 0.5 : 0.0, n2 = bn ? lookFbm(q + vec2(7.31, -3.17), 14u, 3) - 0.5 : 0.0;
   // mottle at three scales, all low contrast; the fine two fade out before they could shimmer
   float m20 = lookFbm(p / 20.0 + vec2(5.1, 2.7), 16u, 2) - 0.5;
   float f3 = lookFade(3.0, px), f03 = lookFade(0.3, px);
@@ -472,7 +473,8 @@ vec3 groundColor(vec2 p, vec4 wA, vec4 wB, vec4 wC, vec4 fl, float px) {
     // the bank at the water (PortageTerrain's soft bank): mud with gravel washed out of it in curved patches, and dark wet ones
     float bank = bB.w + bC.w;
     if (bank > 0.004) {
-      float b1 = lookFbm(p / 1.5 + vec2(5.7, 1.9), 75u, 2), b2 = lookFbm(p / 1.1 + vec2(-2.3, 8.3), 76u, 2), be = max(0.015, px * 0.35), bf = lookFade(1.2, px);
+      float be = max(0.015, px * 0.35), bf = lookFade(1.2, px), b1 = 0.0, b2 = 0.0;
+      if (bf > 0.0) { b1 = lookFbm(p / 1.5 + vec2(5.7, 1.9), 75u, 2); b2 = lookFbm(p / 1.1 + vec2(-2.3, 8.3), 76u, 2); }
       c *= mix(vec3(1.0), vec3(1.42, 1.48, 1.55), 0.8 * bank * mix(0.25, smoothstep(-be, be, b1 - 0.6), bf));
       c *= mix(1.0, 0.64, bank * mix(0.2, smoothstep(-be, be, b2 - 0.63), bf));
     }

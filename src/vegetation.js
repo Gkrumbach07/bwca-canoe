@@ -519,9 +519,9 @@ function shrub(rng) {
   for (let i = 0; i < stems; i++) {
     const a = a0 + (i / stems) * 6.28 + SPREAD(rng) * 0.6, tip = V(Math.cos(a) * 0.45 * size, (0.75 + rng() * 0.3) * size, Math.sin(a) * 0.45 * size);
     g.branch([V(0, -0.15, 0), tip], 0.025 * size, 0.01, 3, bark, rng);
-    leafy(cards, 'leafSmall', tip, tip.clone().sub(C).normalize(), 0.84 * size, nrm, shade(cols, 0, size, rng), rng);
-    leafy(cards, 'leafSmall', tip.clone().multiplyScalar(0.7), tip.clone().sub(C).setY(0.3).normalize(), 0.76 * size, nrm, shade(cols, 0, size, rng), rng, true);
-    if (rng() < 0.6) leafy(cards, 'leafSmall', tip.clone().multiplyScalar(0.45), tip.clone().sub(C).setY(0).normalize(), 0.7 * size, nrm, shade(cols, 0, size, rng), rng, true);
+    leafy(cards, 'leafSmall', tip, tip.clone().sub(C).normalize(), 0.76 * size, nrm, shade(cols, 0, size, rng), rng);
+    leafy(cards, 'leafSmall', tip.clone().multiplyScalar(0.7), tip.clone().sub(C).setY(0.3).normalize(), 0.66 * size, nrm, shade(cols, 0, size, rng), rng, true);
+    if (rng() < 0.6) leafy(cards, 'leafSmall', tip.clone().multiplyScalar(0.45), tip.clone().sub(C).setY(0).normalize(), 0.6 * size, nrm, shade(cols, 0, size, rng), rng, true);
   }
   return finish(g, cards, { ground: 0 });
 }
@@ -560,13 +560,13 @@ function clump(rng, o) {
 // beaked hazel: three or four stems fanning up out of one root into a loose vase of broad leaves
 function hazel(rng) {
   const size = 0.8 + rng() * 0.45;
-  return clump(rng, { h: 2.2 * size, size: 1.02 * size, stems: 4, side: 0.3, lean: [0.25, 0.5], bark: vary(0x6a5440, rng, 0.06), cols: crownColors(0xa4b85e, 0x86a058, rng), dense: true });
+  return clump(rng, { h: 2.2 * size, size: 0.88 * size, stems: 4, side: 0.3, lean: [0.25, 0.5], bark: vary(0x6a5440, rng, 0.06), cols: crownColors(0xa4b85e, 0x86a058, rng), dense: true });
 }
 // speckled alder: a sprawling clump of grey stems leaning out from the wet ground, dark leaves on their upper half
 // (the density round: more stems and smaller leaf clusters, so a stand of them is a tangle, not a few big leaves)
 function alder(rng) {
   const size = 0.85 + rng() * 0.4;
-  return clump(rng, { h: 2.6 * size, size: 0.96 * size, stems: 5 + (rng() < 0.4 ? 1 : 0), lean: [0.3, 0.75], bark: vary(0x7a756e, rng, 0.06), cols: crownColors(0x8fa65c, 0x738f58, rng), side: 0.25, dense: true });
+  return clump(rng, { h: 2.6 * size, size: 0.74 * size, stems: 5 + (rng() < 0.4 ? 1 : 0), lean: [0.3, 0.75], bark: vary(0x7a756e, rng, 0.06), cols: crownColors(0x8fa65c, 0x738f58, rng), side: 0.25, dense: true });
 }
 // a young balsam fir coming up in the gaps: a thin stem, three or four whorls of level sprays, the lowest widest
 function sapling(rng) {
