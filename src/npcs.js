@@ -73,6 +73,8 @@
 import { CELL_M2, KM } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { buildFigure } from './figure.js';
+import { FolkBody, warmFolk } from './people-bodies.js'; // the people's own bodies, in the Unity game's shapes
+import { folkFor } from './people-looks.js';
 import { makeBody, makeGait, newState, sitPose, placeFigure, makeLife, poseSnap, fadeStep, snapArms, blendArms } from './poses.js'; // r2: the people's own gait
 import { Mesher, V3, ringPts, loft } from './loft.js';
 import { registerKind, KINDS } from './tasks.js';
@@ -411,6 +413,7 @@ export class Body {
     for (const p of this.parts) recolour(p.attr, p.roles, p.written, look);
     this.fig.hat.visible = !!look.wear.hat;
     this.bun.visible = !!look.wear.bun && !look.wear.hat;
+    (this.folk || (this.folk = new FolkBody(this.fig, [this.bun]))).wear(look.folk || null); // (a look without one, a co-op friend's: the paddler's figure as above)
     this.group.scale.setScalar(look.wear.scale || 1);
   }
   // r2: drawn in a rig of its own (its place and heading, its size), posed by the gait the paddlers and the player walk
@@ -1249,6 +1252,7 @@ export class People {
     const look = (k && k.look) || dress(rng, { female: FEMALE.has(first), age: manner === 'old hand' ? 'old' : manner === 'keen' ? 'young' : 'adult', hatChance: manner === 'gruff' || manner === 'old hand' ? 0.6 : 0.2,
       pfd: pickR(rng, [0x6a5a44, 0x3a3a3a, 0x8a7a5a, 0x2f4436, 0x5a3a2a]) });
     look.wear.scale = Math.min(look.wear.scale, 1.0);
+    folkFor(look, { key: `keeper:${ep}`, name, role: 'keeper', manner });
     const kp = L.keeper;
     return { key: `keeper:${ep}`, ep, keeper: true, name, first, arch: 'keeper', who: 'behind the counter', figs: [{ x: kp.x, z: kp.z, y: L.floorY, heading: kp.heading, look, spec: { pose: 'counter', counter: 0.36, top: 0.95, lean: 0.1 } }] };
   }
@@ -1314,6 +1318,7 @@ export class People {
       const kidFig = (A.pair === 'kid' && i === 1) || arch === 'kid';
       const fem = i === 0 ? female : A.pair === 'adult' ? rng() < 0.5 : rng() < 0.5;
       const look = dress(rng, { ...wear, pfd: kidFig && arch !== 'kid' ? pickR(rng, [0xe07a2a, 0xd8b02a]) : i === 1 && Array.isArray(wear.pfd) ? pickR(rng, wear.pfd) : pfd, female: fem, age: kidFig ? 'kid' : A.age || 'adult', hatChance: kidFig ? 0.15 : wear.hatChance ?? 0.5 });
+      folkFor(look, { key: `${ep}:${this.week}:${arch}#${i}`, role: kidFig ? 'kid' : arch });
       return this.placeAt(L, SPOTS[s], look);
     });
     let second = A.pair === 'adult' ? pickR(rng, rng() < 0.5 ? F_NAMES : M_NAMES) : null;
@@ -1464,6 +1469,7 @@ export class People {
     for (const rec of recs) {
       const S = typeof rec.spot === 'string' ? SPOTS[rec.spot] || SPOTS.counterEnd : null;
       const look = rec.look && rec.look.wear ? rec.look : dress(seeded(hashKey(rec.key), 0x5ea), { female: FEMALE.has(String(rec.name).split(' ')[0]), hatChance: 0.2, ...(rec.look || {}) });
+      folkFor(look, { key: String(rec.key), name: rec.name, role: 'extra' });
       const f = S ? this.placeAt(L, S, look) : { x: rec.spot.x, z: rec.spot.z, y: rec.spot.y ?? L.floorY, heading: rec.spot.heading || 0, look, spec: rec.spot.pose === 'sit' ? { pose: 'sit', seat: rec.spot.seat || 0.46 } : { pose: 'stand', lean: 0.02 } }; // (x: a spot may be a seat: the café's stools, seated and still)
       const first = String(rec.name).replace(/^the /, '');
       out.push({ key: rec.key, ep: Number(ep), arch: 'extra', name: rec.name, first: rec.name, who: rec.role || '', figs: [f], extra: rec, figNames: [first] });
@@ -2016,6 +2022,7 @@ export class People {
       ...m, name: nameFor(m, i),
       look: dress(rng, { female: m.female, age: m.age === 'young' ? 'adult' : m.age, hatChance: m.age === 'kid' ? 0.15 : 0.5, pfd: party.kind === 'group' ? (i === 0 ? guidePfd : troop) : undefined }),
     }));
+    members.forEach((m, i) => folkFor(m.look, { key: `party:${party.id}#${i}`, role: m.age === 'kid' ? 'kid' : 'party', young: m.age === 'young' }));
     for (const m of members) if (m.age === 'young') m.look.wear.scale = Math.min(m.look.wear.scale, 0.9); // the troop's teenagers
     const last = pickR(rng, SURNAMES), city = pickR(rng, CITIES), n = party.size;
     const who = party.kind === 'solo' ? `a solo paddler from ${city}` : party.kind === 'pair' ? `two paddlers from ${city}` : party.kind === 'family' ? `the ${last}s, from ${city}`
@@ -2085,7 +2092,7 @@ export class People {
     const near = [];
     for (const L of storeLayouts()) {
       const d = Math.hypot(L.centre.x - p.x, L.centre.z - p.z);
-      if (d < NEAR_STORE) { if (!this.rosters.has(L.ep)) this.rosters.set(L.ep, this.roster(L.ep, L)); else this.follow(this.rosters.get(L.ep), L); near.push(L.ep); }
+      if (d < NEAR_STORE) { if (!this.rosters.has(L.ep)) { const list = this.roster(L.ep, L); this.rosters.set(L.ep, list); warmFolk(list.flatMap((v) => (v.figs || []).map((f) => f && f.look && f.look.folk))); } else this.follow(this.rosters.get(L.ep), L); near.push(L.ep); }
       else if (d > NEAR_STORE + 20 && this.rosters.has(L.ep)) this.rosters.delete(L.ep);
     }
     for (const ep of [...this.rosters.keys()]) if (!storeLayout(ep)) this.rosters.delete(ep); // its tile let it go
@@ -2113,6 +2120,7 @@ export class People {
       b.s.yaw = 0; b.s.pitch = 0; b.s.turn = 0;
       b.show();
     }
+    for (const b of this.bodies) if (b.folk && (b.who || b.lent)) b.folk.near(p.x, p.z);
     // pose them, each looking at you when you are near
     const W = this.world, G = this.ground || ((x, z) => (W.tiles && W.tiles.groundAt ? W.tiles.groundAt(x, z) : W.heightAt ? W.heightAt(x, z) : 0));
     const eye = V(p.x, (p.foot ? p.foot.y : p.altitude || 0) + 1.62, p.z), inStore = !!(this.outfitter && this.outfitter.visit && this.outfitter.visit.inside);

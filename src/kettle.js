@@ -23,6 +23,7 @@ import { dress } from './npcs.js';
 import { mulberry32 } from './rng.js';
 import { TASHA, tashaEntry, STATIONS, KETTLE, TASHA_LID, KEEPER_NOTICE, WORDS } from './story-data/mining.js';
 import { CAST } from './story-data/cast.js';
+import { folkFor } from './people-looks.js';
 import { ITEM, giveItem, takeItem, has } from './mining-items.js';
 import arc from './story-data/episodes/arc-mining.js';
 import { episodes } from './episodes.js';
@@ -41,6 +42,7 @@ export class FieldPerson {
     // their look dressed as the store people's are (npcs.js dress: the palette plus what they wear), seeded by who
     let h = 0; for (const ch of String(who)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
     const look = dress(mulberry32(h ^ 0x5ea), { female: false, hatChance: 0.2, ...(this.R.look || {}) });
+    folkFor(look, { key: `field:${who}`, name: this.name, role: 'extra' });
     this.a = c.actors ? c.actors.person({ key: `field:${who}`, look, name: this.name }) : null;
     this.x = x; this.z = z; this.heading = heading;
     if (this.a) this.a.standAt({ x, z, heading });

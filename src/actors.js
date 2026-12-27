@@ -5,6 +5,7 @@ import { paddleMesher } from './gear.js';
 import { FLOAT_OFFSET, makeBody, makeGait, makeMoves, makeStroke, newState, placeFigure, wrapPi, swimPose, sitPose, rodArms, updateIdle, workArms, makeLife, poseSnap, fadeStep } from './poses.js';
 import { PADDLE_PHYS, LIFE, CANOE } from './pace.js'; // r2: the parties' canoes near you paddle with the player's physics
 import { mulberry32 } from './rng.js';
+import { folkFor } from './people-looks.js';
 import { resample } from './props.js';
 
 // p2 A: the actor layer (people phase 2, docs/plans/people.md "Technical design"). The people out on the water and the
@@ -255,7 +256,8 @@ class FarHulls {
 // --- people and boats ----------------------------------------------------------------------------------------------
 class Person {
   constructor(layer, { key, look = null, name = null, life = false } = {}) {
-    this.layer = layer; this.key = key || `actor:${layer.seq++}`; this.look = look || tripperLook(layer.seq * 7 + 3); this.name = name;
+    this.layer = layer; this.key = key || `actor:${layer.seq++}`; this.look = look && look.skin != null ? look : { ...tripperLook(layer.seq * 7 + 3), ...(look || {}) }; this.name = name;
+    if (this.look !== look || /:driver$/.test(this.key)) { this.look = { ...this.look }; folkFor(this.look, { key: this.key, name: name || '', role: 'party' }); } // (the people-looks shapes; a look handed in whole, a co-op friend's, stays as it is)
     this.lifeOn = !!life; // (r2: a person the game drives, not a friend: an idle with life, a look at you)
     this.x = 0; this.y = 0; this.z = 0; this.heading = 0; this.v = 0;
     this.state = newState({ mode: 'walk' });
