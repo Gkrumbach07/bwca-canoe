@@ -2087,7 +2087,7 @@ function porchAndSteps(b, porch, g, look, rng, occ) {
     } else b.face(roofPts, TILE.ROOF, col, { ref: V(0, 0, s0 + 1), U: AX, scale: look.roofKind === 'shake' ? 1.45 : 1 });
     b.face([V(a0 - 0.05, yf, sF), V(a1 + 0.05, yf, sF), V(a1 + 0.05, yf - ST.th, sF), V(a0 - 0.05, yf - ST.th, sF)], TILE.WOOD, col.clone().offsetHSL(0, 0, -0.06), { ref: V(0, yf, s0) });
     for (const a of [a0 - 0.05, a1 + 0.05]) b.face([V(a, yw, s0), V(a, yf, sF), V(a, yf - ST.th - 0.12, sF), V(a, yw - ST.th - 0.12, s0)], TILE.PAINT, trim, { ref: V(0, yw, s0 + 0.5) });
-    occ.push(obb(mid.clone().addScaledVector(upv, -ST.th / 2), AX, upv, slope, (a1 - a0) / 2 + 0.05, ST.th, L / 2));
+    occ.push(obb(mid.clone().addScaledVector(upv, -ST.th / 2), AX, upv, slope, (a1 - a0) / 2 + 0.05, ST.th / 2, L / 2)); // (its own thickness: twice that held the roof's top inside it, dark, and no snow lay there)
     // a bench under the front window
     const bw = C(0x6f8a78), bd = C(0x57705f);
     for (let k = 0; k < 4; k++) sbox(b, 1.0, 2.45, 0.425, 0.46, s0 + 0.225 + k * 0.09, s0 + 0.305 + k * 0.09, TILE.PAINT, bw, { grain: 'x' });
@@ -2382,6 +2382,13 @@ function* buildStore(ctx, F, rng, ep, group, pieces, dock, site) {
   const pile = woodpile(b, gC, rng, occ);
   const here = b.build();
   occlude(here, occ, { ground: (a, c) => gC(a, c), rays: 8, reach: 0.9, floor: 0.35 });
+  if (porch) { // under the porch roof (the bake's rays are too short to meet it): the snow blows in over the front boards only
+    const P = here.getAttribute('position').array, N = here.getAttribute('normal').array, A = here.getAttribute('aOcc'), [a0, a1, s0, s1] = pr.deck;
+    for (let v = 0; v < A.count; v++) {
+      const x = P[v * 3], y = P[v * 3 + 1], c = P[v * 3 + 2];
+      if (N[v * 3 + 1] > 0.7 && y > -0.1 && y < 1 && x > a0 - 0.01 && x < a1 + 0.01 && c > s0 && c < s1 + 0.01) A.setX(v, Math.min(A.getX(v), 0.68 + 0.18 * ((c - s0) / (s1 - s0)) ** 3));
+    }
+  }
   const hereRoles = b.r;
   took.push(+(performance.now() - t0).toFixed(1));
   yield;

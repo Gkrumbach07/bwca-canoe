@@ -58,9 +58,9 @@ async function timed(act, page, cond, a, timeout = 15000) {
 
 const EP = Number(arg('ep', 25)), DOY = Number(arg('doy', 25));
 try {
-  const start = (n) => async (ep) => { void n; const g = window.__game, t = g.title; t.setPick('sandbox'); await t.newSeason(g.world.entryPoints.find((e) => e.ep === ep), { confirm: false }); };
+  const start = async (ep) => { const g = window.__game, t = g.title; t.setPick('sandbox'); await t.newSeason(g.world.entryPoints.find((e) => e.ep === ep), { confirm: false }); };
   const A = await openGame('host');
-  await A.evaluate(start(), EP);
+  await A.evaluate(start, EP);
   await until(A, () => window.__game.title.state === 'game' && !window.__game.player.teleporting, null, 120000);
   await until(A, (n) => !!window.__game.props.storeLayout(n), EP, 120000);
   await A.evaluate((d) => { const g = window.__game; g.day.setClock(2026, d, 11); if (g.weather) { g.weather.set('clear'); g.weather._strikeIn = 1e9; } if (g.outfitter.open) g.outfitter.hide(); }, DOY);
@@ -77,7 +77,8 @@ try {
   const put = (p, a, b, da, db) => p.evaluate(({ EP, a, b, da, db }) => {
     const g = window.__game, L = g.props.storeLayout(EP), A = L.axes.a, B = L.axes.b, w = (u, v) => [L.centre.x + A.x * u + B.x * v, L.centre.z + A.z * u + B.z * v];
     g.outfitter.arrival = null; if (g.outfitter.open) g.outfitter.hide(); const n = g.hud.paper, c = n && g.hud.papers.get(n); if (c) c(); if (n && g.hud.paper === n) g.hud.closePaper(n);
-    const [x, z] = w(a, b), ok = g.player.standAt({ x, z, heading: Math.atan2(-(A.z * da + B.z * db), A.x * da + B.x * db), drop: { x: L.dockSide.x, z: L.dockSide.z, heading: 0 } });
+    const [x, z] = w(a, b); let ok = false;
+    for (const q of [[5.5, 7], [-5.5, 7], [6, 0], [-6, 0], [0, -8]]) { const [hx, hz] = w(...q); ok = g.player.standAt({ x, z, heading: Math.atan2(-(A.z * da + B.z * db), A.x * da + B.x * db), drop: { x: hx, z: hz, heading: 0 } }); if (ok) break; } // (the hull set down on the yard's land)
     g.chase.setMode('third'); g.chase.snap(); return { ok, floor: +(g.player.altitude - L.floorY).toFixed(3), day: g.day.date, snow: +(g.day.season.snow || 0).toFixed(2) };
   }, { EP, a, b, da, db });
   const shot = async (name, from, look, fov = 62) => {
@@ -95,6 +96,7 @@ try {
   await shot('s3-side', [-10.5, 2.4, 7], [-1.5, 1.7, -0.5], 52);
   // the friend in the doorway; the host walks in from the porch past them
   await put(B, -0.25, 4.1, 0, 1); await put(A, -0.25, 5.4, 0, -1); await sleep(2000);
+  const f3 = await friend(); result('the friend stands in the doorway', Math.hypot(f3.a + 0.25, f3.b - 4.1) < 0.5, f3);
   await shot('s4-door', [2.0, 1.7, 8.5], [-0.3, 1.2, 4], 56);
   const w = await A.evaluate(async (EP) => { const g = window.__game, p = g.player, L = g.props.storeLayout(EP), B = L.axes.b, h = Math.atan2(B.z, -B.x); p.input.down.add('KeyW'); let b = 9; for (let i = 0; i < 80 && b > 2.6; i++) { g.chase.viewYaw = g.chase.forwardYaw = h; await new Promise((r) => setTimeout(r, 100)); b = (p.x - L.centre.x) * B.x + (p.z - L.centre.z) * B.z; } p.input.down.clear(); return { b: +b.toFixed(2) }; }, EP);
   result('the host walks in at the door past the friend', w.b < 2.7, w);
