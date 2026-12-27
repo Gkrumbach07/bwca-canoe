@@ -71,6 +71,7 @@ vec3 rockPaint(vec3 albedo, vec3 p, vec3 n, float px, float marks) {
     float dab = smoothstep(0.84 - w2, 0.84 + w2, s2 * (0.55 + 0.75 * lookNoise(p.xz / 1.7 + 9.0, 307u))) * smoothstep(0.1, 0.5, n.y) * lookFade(0.3, px);
     albedo = mix(albedo, uRockLichen[1], 0.65 * dab);
     float w = 0.5 * wide * (1.0 - 0.7 * shut), line = clamp((w - edge) / max(px, 0.004) + 0.5, 0.0, 1.0) * show * (1.0 - smoothstep(1.2, 3.0, px / max(wide, 1e-3)));
+    if (marks <= 0.0) line *= 1.0 - smoothstep(0.7, 0.9, n.y); // (on level ground a lone crack is a pen line on the sand: only where the ground is a face)
     albedo = mix(albedo, uRockCrack, 0.85 * line);
   }
   if (marks > 0.0) {

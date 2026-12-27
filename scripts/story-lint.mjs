@@ -100,7 +100,8 @@ const keyOf = (h) => `${h.file}: ${h.text}`;
   result('portages: the baseline only shrinks (every entry still there; run --update-baseline after converting)', gone.length === 0, { gone: gone.slice(0, 20) });
   // st-l: world.portagesAll() (the list with the story's hidden carry in it) only where the carry must be walked like any
   // other: the trail's tread and its clearing (props.js), the allowlist above, and the story layer's own modules
-  const ALL_OK = new Set([...PORTAGE_ALLOW, 'props.js', 'story-world.js', 'story-layer.js']), allBad = [];
+  // (finds.js only keeps its scenery off every carry, the hidden one too: it shows and names none)
+  const ALL_OK = new Set([...PORTAGE_ALLOW, 'props.js', 'finds.js', 'story-world.js', 'story-layer.js']), allBad = [];
   for (const f of readdirSync(SRC).filter((n) => n.endsWith('.js') && !ALL_OK.has(n))) {
     const t = readFileSync(path.join(SRC, f), 'utf8');
     t.split('\n').forEach((l, i) => { if (/\bportagesAll\s*\(/.test(l) && !/^\s*\/\//.test(l)) allBad.push(`${f}:${i + 1}`); });
