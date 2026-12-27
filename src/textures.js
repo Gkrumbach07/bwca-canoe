@@ -332,7 +332,7 @@ function paintBough(ctx, w, h, rng, { n, L, wd, tones, R = 0.39 }) {
   for (const back of [true, false]) C.forEach(([cx, cy, r], j) => {
     for (let i = 0; i < per * (back ? 0.4 : 0.6); i++) {
       const a = rng() * 6.28, d = Math.sqrt(rng()) * r * (back ? 1.1 : 1), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.85;
-      const v = 0.62 - 0.5 * (y - cy) / r + 0.16 * (j / C.length) + SPREAD(rng) * 0.3, k = back ? (rng() < 0.7 ? 0 : 1) : v < 0.34 ? 1 : v < 0.8 ? 2 : 3;
+      const v = 0.62 - 0.5 * (y - cy) / r + 0.16 * (j / C.length) + SPREAD(rng) * 0.3, k = back ? (rng() < 0.6 ? 0 : 1) : v < 0.4 ? 1 : v < 0.9 ? 2 : 3;
       const len = w * L * (0.75 + 0.5 * rng()), ang = rng() < 0.75 ? (Math.cos(a) > 0 ? 0 : Math.PI) + SPREAD(rng) * 1.2 : rng() * 6.28; // (held level, to either side)
       const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len, cut = Math.min(1, (w * 0.485) / Math.max(1, Math.abs(ex - w / 2), Math.abs(ey - h / 2)));
       foldLeaf(ctx, w / 2 + (x - w / 2) * cut, h / 2 + (y - h / 2) * cut, ang, len, w * L * wd * (0.85 + 0.3 * rng()), tones[k], half(k));

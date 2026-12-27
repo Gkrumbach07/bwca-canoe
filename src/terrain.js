@@ -251,7 +251,7 @@ float bedCaustic(vec2 p, float depth, float secchi, float px) {
 // and flat, in drifts with bare duff between. All of it is computed on the ground itself: no cards, no texture. A cell
 // holds one pointed leaf, turned and moved by the cell's hash, and the four cells round a pixel can reach it; a leaf
 // shrinks to nothing as the density falls past its own hash, so a drift ends in a scatter of whole leaves. Every shape is
-// cut to its own pixel and gone before it is under two; past that the same drifts stand as clusters half a metre across,
+// cut to its own pixel and gone before it is under one; past that the same drifts stand as clusters half a metre across,
 // and past those as their mean, so nothing shimmers.
 // groundQ, groundA: the point as metres from a 64 m corner and which corner (the terrain gives its tile's own, exact where
 // a world coordinate in 32 bits is a leaf's width off). groundLeafK 0: no single leaves (a tuft asks for its root's tone).
@@ -266,7 +266,7 @@ uvec2 floorPcg(uvec2 v) {
 // n cells to 64 m, a leaf slim times as wide as long, whorl > 0: that many leaves round each cell's middle (bunchberry,
 // starflower) -> x the cover, y the leaf's own number, z which side of its midrib
 vec3 floorLeaves(vec2 q, ivec2 a64, float n, uint seed, float dens, float slim, float whorl, float px) {
-  float size = 64.0 / n, vis = clamp(size * slim * (whorl > 0.0 ? 0.5 : 0.8) / px * 0.9 - 0.7, 0.0, 1.0);
+  float size = 64.0 / n, vis = clamp(size * slim * (whorl > 0.0 ? 0.5 : 0.8) / px * 0.85 - 0.7, 0.0, 1.0);
   vec3 r = vec3(0.0);
   if (vis <= 0.0 || dens <= 0.0) return r;
   vec2 g = q / size, b0 = floor(g - 0.5);
@@ -311,12 +311,12 @@ vec3 groundFloor(vec2 p, vec3 c, vec3 w, float green, float s, float tone, float
     c = mix(c, l.y < 0.55 ? ink[3] : ink[4], l.x);
   }
   // the drifts past where a leaf can be told: clusters in three tones, then their mean
-  float cl = lookFade(0.45, px), m = cl > 0.0 ? lookNoise(p / 0.45, 73u) : 0.5, me = max(0.03, px * 1.4);
+  float cl = lookFade(0.45, px), m = cl > 0.0 ? lookFbm(mat2(0.8, 0.6, -0.6, 0.8) * p / 0.42, 73u, 2) : 0.5, me = max(0.03, px * 1.4);
   vec3 mean = ink[0] * 0.3 + ink[1] * 0.45 + ink[2] * 0.25;
-  vec3 far3 = mix(mix(ink[0], ink[1], smoothstep(-me, me, m - 0.38)), mix(ink[1], ink[2], 0.6), smoothstep(-me, me, m - 0.66));
-  far3 = mix(mean, far3, cl);
+  vec3 far3 = mix(mix(ink[0], ink[1], smoothstep(-me, me, m - 0.42)), mix(ink[1], ink[2], 0.6), smoothstep(-me, me, m - 0.6));
+  far3 = mix(mean, far3, 0.5 * cl); // (quiet: strong metre-wide tones read as camouflage, not as a floor)
   float he = max(0.04, px * 0.6), dk = mix(smoothstep(0.0, 0.9, herb), smoothstep(-he, he, herb - 0.42), gf);
-  c = mix(c, far3, dk * mix(0.85, max(smoothstep(0.008, 0.024, px) * 0.85, 0.22), groundLeafK));
+  c = mix(c, far3, dk * mix(0.85, max(smoothstep(0.008, 0.026, px) * 0.85, 0.22), groundLeafK));
   if (near > 0.0 && herb > 0.0) {
     vec3 l = floorLeaves(q + 17.3, a, 288.0, 23u, herb * 1.05, slim, slim > 0.25 ? 5.0 : 0.0, px);
     c = mix(c, (l.y < 0.34 ? ink[0] : l.y < 0.76 ? ink[1] : ink[2]) * mix(1.0, 0.86, l.z), l.x);
