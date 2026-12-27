@@ -20,16 +20,17 @@ import { cabinExclusions } from './cabins.js';
 import { SECRETS } from './story-data/endgames.js';
 import { REFLECT_LAYER } from './water.js';
 
-const DIV = SMALL ? 2 : 3, DRAW = 420, SHADOW = 130, EDGE = 14, TRIES = 260;
+const DIV = SMALL ? 2 : 3, DRAW = 420, SHADOW = 130, EDGE = 14, TRIES = 400;
 // p: the share of squares that may have one (what men left is rare); shore: shoreAt from..to (land +); depth: of the water there;
 // flat: the steepest; r: clear of trunks this far
 const RULES = {
-  splitRock: { p: 0.16, shore: [4, 32], flat: 0.26, r: 3 }, chimney: { p: 0.035, shore: [9, 48], flat: 0.15, r: 2.7 }, boiler: { p: 0.012, shore: [7, 40], flat: 0.16, r: 2.6 },
+  splitRock: { p: 0.16, shore: [4, 32], flat: 0.26, r: 3 }, chimney: { p: 0.035, shore: [9, 48], flat: 0.18, r: 2.9, bare: true }, boiler: { p: 0.012, shore: [7, 40], flat: 0.16, r: 3.4 },
   driftwood: { p: 0.16, shore: [0.8, 2.6], flat: 0.24, r: 1.3 }, ospreyTree: { p: 0.05, shore: [-2, 1.5], flat: 0.4, r: 2.2 },
   gullRock: { p: 0.14, shore: [-80, -16], depth: [0.6, 3.2] }, boomCrib: { p: 0.035, shore: [-16, -6.5], depth: [0.7, 2.2] }, ribs: { p: 0.05, shore: [-14, -4.5], depth: [0.3, 1.1] },
   bogRaft: { p: 0.2, shore: [-34, -12], depth: [0.4, 4], bog: true },
 };
 const DRY = new Set([KIND.none, KIND.upland, KIND.rock, KIND.boulder, KIND.sand]);
+const BARE = new Set([KIND.rock, KIND.boulder, KIND.sand]);
 const BOG = new Set([KIND.openBog, KIND.coniferBog, KIND.shrubSwamp]), _p = { x: 0, z: 0 };
 
 export class Finds {
@@ -58,10 +59,10 @@ export class Finds {
   }
   // no trunk within r of it, no big rock and nothing built (the tile's own lists: they are the same on every machine)
   open(e, x, z, r) {
-    const C = e.collide, S = C.cell, n = C.n, lx = x - e.ox, lz = z - e.oz, R = r + 6, at = (v) => Math.max(0, Math.min(n - 1, Math.floor(v / S)));
+    const C = e.collide, S = C.cell, n = C.n, lx = x - e.ox, lz = z - e.oz, R = r + 14, at = (v) => Math.max(0, Math.min(n - 1, Math.floor(v / S)));
     for (let j = at(lz - R); j <= at(lz + R); j++) for (let i = at(lx - R); i <= at(lx + R); i++) {
       const c = j * n + i; for (let k = C.trunkStart[c]; k < C.trunkStart[c + 1]; k++) if (Math.hypot(C.trunks[k * 3] - lx, C.trunks[k * 3 + 1] - lz) < r) return false;
-      for (let k = C.rockStart[c]; k < C.rockStart[c + 1]; k++) { const o = k * 15; if (C.rocks[o + 3] > 1 && Math.hypot(C.rocks[o] - lx, C.rocks[o + 2] - lz) < r + C.rocks[o + 3] * 0.6) return false; }
+      for (let k = C.rockStart[c]; k < C.rockStart[c + 1]; k++) { const o = k * 15; if (C.rocks[o + 3] > 1 && Math.hypot(C.rocks[o] - lx, C.rocks[o + 2] - lz) < r * 0.8 + C.rocks[o + 3]) return false; }
     }
     for (const o of e.obstacles || []) if (Math.hypot(o.x - x, o.z - z) < r + 8) return false;
     return true;
@@ -83,6 +84,7 @@ export class Finds {
       let x = x0 + hash(ci, cj, 910 + i, k) * S, z = z0 + hash(ci, cj, 930 + i, k) * S; const s = w.shoreAt(x, z); if (Math.abs(s) > 70) continue;
       if (s < K.shore[0] || s > near) { const to = w.deeperDir(x, z), m = s - K.shore[0] - hash(ci, cj, 950 + i, k) * (near - K.shore[0]); x += to.x * m; z += to.z * m; } // (slid to the band it belongs in)
       if (x < x0 + EDGE || z < z0 + EDGE || x > x0 + S - EDGE || z > z0 + S - EDGE) continue;
+      if (K.bare && k < TRIES * 0.5 && !BARE.has(w.chAt('ground', x, z))) continue; // (thin ground first: the hazel would swallow it)
       if (!this.suits(kind, e, x, z)) continue;
       const d = w.deeperDir(x, z), q = { id: `${ci}:${cj}`, kind, x, z, yaw: Math.atan2(d.x, d.z) + (hash(ci, cj, 903) - 0.5) * 0.5, seed: Math.floor(hash(ci, cj, 904) * 1e9) }, H = T.thicket;
       if (K.r && H && H.ex) { // the near ring's brush kept off it, and thinned toward the water

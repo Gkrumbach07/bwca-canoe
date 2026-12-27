@@ -102,7 +102,7 @@ export function heron(b, p, a, tint) {
 // Returns what holds you: solid (how many vertices, from the first, are held off by their own shape), boxes
 // [{ x, z, yaw, hx, hz, top }], posts [{ x, z, r }]; and trees [{ sp, v, x, y, z, h, yaw }] out of the woods' own kit.
 const hex = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
-const ROSE = hex(0x8f8781), RTOP = hex(0xa39a92), LICHEN = hex(0x9a9c84), OLDLOG = hex(0x7b6f60), BONE = hex(0xc0b9a8), RUST = hex(0x6e4c3a), DRUST = hex(0x46362d), MOSSY = hex(0x66703f);
+const ROSE = hex(0x8f8781), RTOP = hex(0xa39a92), LICHEN = hex(0x9a9c84), OLDLOG = hex(0x7b6f60), BONE = hex(0xc0b9a8), RUST = hex(0x5d4a40), DRUST = hex(0x3e342f), MOSSY = hex(0x66703f);
 const blot = (x, y, z) => Math.sin(x * 1.7 + 2 * Math.sin(z * 0.9)) * Math.sin(z * 1.3 + 1.7 * Math.sin(y * 1.1 + x * 0.6)) * 0.5 + 0.5;
 const stoneInk = (p, u) => ROSE.clone().lerp(RTOP, u).lerp(LICHEN, 0.45 * Math.max(0, blot(p.x, p.y, p.z) - 0.55) / 0.45).multiplyScalar(0.7 + 0.3 * Math.min(1, u * 3));
 // a stone too big to be a cobble, standing on its foot at c: square-shouldered, whole, or the half of one the frost has opened
