@@ -100,6 +100,10 @@ const body = /* glsl */ `
   // the wetland's own cover (the cell looked up a few metres off, by the tuft's hash, so the 10 m cells don't show)
   float wcode = wetCover(rel + (h2.xy - 0.5) * 9.0), wk = floor(wcode / 64.0 + 0.01), wd = (wcode - 64.0 * wk) / 63.0;
   int wi = int(wk);
+  // the woods' own low plants in place of half the grass there (bunchberry, sarsaparilla: the herb sprite on the same cards)
+  vec4 gA, gB, gC, gF;
+  cellSplat(rel, gA, gB, gC, gF);
+  bool herb = wi == 0 && gA.x + gA.y > 0.55 && h3.z < 0.65;
   bool swampGrass = wi == 3 && h3.z < 0.4;
   if (swampGrass) wi = 1; // (a swamp's floor is ferns with bluejoint and sedge between them)
   float dens = cv.r * heart;
@@ -111,7 +115,7 @@ const body = /* glsl */ `
   float sc = present * (0.6 + 0.8 * h.y * h.y + 0.25 * heart) * (1.0 + 1.1 * fw);
   float yaw = h.z * 6.2832;
   ${WET_SIZE.map((v, k) => `const vec2 WS${k} = vec2(${v[0].toFixed(2)}, ${v[1].toFixed(2)});`).join(' ')}
-  vec2 ws = wi == 1 ? WS1 * (0.85 + 0.35 * h2.y) : wi == 2 ? WS2 : wi == 3 ? WS3 * (0.55 + 0.8 * h3.x * h3.x) : WS0;
+  vec2 ws = wi == 1 ? WS1 * (0.85 + 0.35 * h2.y) : wi == 2 ? WS2 : wi == 3 ? WS3 * (0.55 + 0.8 * h3.x * h3.x) : herb ? vec2(0.85, 0.6) : WS0;
   vec3 p = position * sc * vec3(ws.x, ws.y, ws.x);
   if (wi == 3) {
     // a fern's fronds arch out from the crown, the clump tipped a little its own way, so no two show a flat face alike
@@ -138,8 +142,7 @@ const body = /* glsl */ `
   vec3 transformed = vec3(rel.x + p.x, surfaceAt(rel) - 0.05 + p.y, rel.y + p.z);
   // colour: the ground's own at the root (the blade's vertex colour lifts it toward a lit tip), a touch
   // greener per tuft, the season's tint; golden in burns and dry clearings; fireweed stalks in high summer
-  vec4 gA, gB, gC, gF;
-  cellSplat(rel, gA, gB, gC, gF);
+  groundLeafK = 0.0; // the floor's mean tone under a tuft, not the leaf that happens to lie there
   vec3 ground = groundColor(rel + uOrigin, gA, gB, gC, gF, length(rel + uOrigin - cameraPosition.xz) * 0.0015);
   vec3 tint = mix(vec3(1.0, 1.02, 0.94), vec3(1.08, 1.12, 0.92), h2.x) * uGrassTint;
   vec3 base = ground * tint;
@@ -148,13 +151,15 @@ const body = /* glsl */ `
   vGrassFw = fw * uFlower;
   base = mix(base, base * vec3(0.85, 1.05, 0.8), fw); // the stalks a darker, cooler green than the grass
   vColor.rgb *= base;
-  vGrassUv = wi == 3 ? ${slotRect('frond')}.xy + (uv - ${slotRect('grass')}.xy) * ${slotRect('frond')}.zw / ${slotRect('grass')}.zw : uv;
+  vGrassUv = wi == 3 ? ${slotRect('frond')}.xy + (uv - ${slotRect('grass')}.xy) * ${slotRect('frond')}.zw / ${slotRect('grass')}.zw
+    : herb ? ${slotRect('herb')}.xy + (uv - ${slotRect('grass')}.xy) * ${slotRect('herb')}.zw / ${slotRect('grass')}.zw : uv;
   vColor.rgb *= wi == 1 ? vec3(0.86, 1.0, 0.8) * (0.9 + 0.2 * h3.y) : wi == 2 ? vec3(0.56, 0.58, 0.38) * (0.85 + 0.3 * h3.y) : vec3(1.0); // the sedge greener, the bog's darker
   // a fern's own green (the real swamp's, #4f6b3a), not the moss under it, in the ground's light and shade
   float gl = clamp(dot(ground, vec3(0.3, 0.59, 0.11)) / 0.36, 0.35, 1.1);
   if (wi == 3) vColor.rgb = vec3(0.07, 0.15, 0.036) * (0.75 + 0.5 * h3.y) * gl * uGrassTint * 1.35;
   else if (swampGrass) vColor.rgb = vec3(0.12, 0.19, 0.06) * (0.8 + 0.4 * h3.y) * gl * uGrassTint * 1.3; // the bluejoint under the alder
-  vGrassFern = wi == 3 ? 1.0 : 0.0;
+  if (herb) vColor.rgb = mix(uFloorInk[1], uFloorInk[2], 0.35 + 0.5 * h3.y) * mix(1.0, 0.68, smoothstep(0.32, 0.68, gF.x)) * uGrassTint;
+  vGrassFern = wi == 3 || herb ? 1.0 : 0.0;
   // (the thaw: last year's grass pale straw, the fronds brown; terrain.js uThaw)
   vColor.rgb = mix(vColor.rgb, dot(vColor.rgb, vec3(0.3, 0.55, 0.15)) * (wi == 3 ? vec3(1.1, 0.85, 0.6) : vec3(1.5, 1.28, 0.82)), 0.8 * uThaw);
   vGrassCotton = wi == 2 ? step(h3.x, 0.35) * uFlower : 0.0; // cottongrass in the bog through the summer
@@ -166,7 +171,7 @@ const body = /* glsl */ `
 const frag = /* glsl */ `
   vec4 grass = texture2D(uGrassMap, vGrassUv);
   if (grass.a < mix(0.5, 0.22, smoothstep(5.0, 45.0, vGrassDist))) discard;
-  diffuseColor.rgb *= mix(1.0, mix(1.42, 1.12, vGrassFern), smoothstep(0.35, 1.0, grass.r)); // (a fern's fronds hardly lit at the tips)
+  diffuseColor.rgb *= mix(vec3(mix(1.0, 1.42, smoothstep(0.35, 1.0, grass.r))), grass.rgb * 1.3, vGrassFern); // (a frond and a leaf carry their own tones)
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.35, 0.6) * grass.r, vGrassFlower * step(0.72, vGrassH));
   // fireweed in bloom (a burn's first years): the upper part of the stalks magenta, a haze of it across the burn
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.26, 0.55) * (0.8 + 0.3 * grass.r), vGrassFw * 0.9 * smoothstep(0.5, 0.64, vGrassH));
