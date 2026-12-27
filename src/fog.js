@@ -41,7 +41,10 @@ export const fogState = {
   sky: new Float32Array([0.33, 0.52, 0.76]),
   sunDir: new Float32Array([0, 1, 0]),
   params: new Float32Array([8, 0.4, 0.5, 0]), // sun-ward power, sun-ward amount, mid-band desaturation, (spare)
-  air: new Float32Array([FOG_REACH, 90, 0]),  // the ramp's half-way distance (m), the height scale (m), (spare)
+  air: new Float32Array([FOG_REACH, 90, 0]),  // the ramp's half-way distance (m), the height scale (m), and in the
+  //   water's mirror pass alone the eye's height over the water (m): that pass looks up from under the surface, but the
+  //   light it stands for went down to the water and up again, so the air is folded there (from a height the far lakes
+  //   took half the haze of the land beside them, and lay in it as dark patches)
   layer: new Float32Array([0, 0, 10, 0]),      // the low layer: density /m at the base, base world y (m), scale height (m), on (1) or off (0)
   layerColor: new Float32Array([0.8, 0.82, 0.85]),
   layerSun: new Float32Array([0, 0, 0]),       // the layer's glow looking toward the sun
@@ -133,14 +136,19 @@ THREE.ShaderChunk.fog_pars_fragment = /* glsl */ `
 		vec3 dir = ray / dist;
 		// the distance through air of sea-level density: the haze thins with height above the eye
 		float h = clamp( dir.y * dist / fogAir.y, -40.0, 40.0 );
-		float s = dist * ( abs( h ) > 0.001 ? ( 1.0 - exp( - h ) ) / h : 1.0 );
+		float s = dist * ( abs( h ) > 0.001 ? ( 1.0 - exp( - h ) ) / h : 1.0 ), rise = dir.y;
+		if ( fogAir.z > 0.0 ) {
+			float up = max( ray.y - fogAir.z, 0.0 ), e = exp( min( fogAir.z / fogAir.y, 6.0 ) );
+			s = dist * fogAir.y / max( fogAir.z + up, 0.01 ) * ( e - 1.0 + e * ( 1.0 - exp( - up / fogAir.y ) ) );
+			rise = up / dist;
+		}
 		float x = s / ( s + fogAir.x ) * ${(FOG_STEPS - 1).toFixed(1)};
 		int i = int( min( x, ${(FOG_STEPS - 2).toFixed(1)} ) );
 		float t = x - float( i );
 		vec4 away = mix( fogRampAway[ i ], fogRampAway[ i + 1 ], t );
 		vec4 sunward = mix( fogRampSun[ i ], fogRampSun[ i + 1 ], t );
 		vec4 haze = mix( away, sunward, fogParams.y * pow( max( dot( dir, fogSunDir ), 0.0 ), fogParams.x ) );
-		haze.rgb = mix( haze.rgb, fogSkyColor, smoothstep( 0.02, 0.45, dir.y ) );
+		haze.rgb = mix( haze.rgb, fogSkyColor, smoothstep( 0.02, 0.45, rise ) );
 		if ( fogLayer.w > 0.0 ) {
 			// the low layer: optical depth of rho0 * exp( -( y - base ) / H ) along the ray, in closed form
 			float H = fogLayer.z;

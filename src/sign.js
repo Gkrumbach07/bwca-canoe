@@ -4,7 +4,8 @@
 // fainter the further back) and grows as it moves. Nothing tells you to follow it.
 //
 // A mark is a small patch lying on the ground it was made on, its place kept for good; it only darkens what is under it
-// (the picture multiplied), so it is right on any ground, in any light. It fades out by its size on the screen, before it
+// (the picture multiplied), so it is right on any ground, in any light; blood alone adds a little red of its own, as much as
+// the sky's light would show, or in the shade it is only a darker dark. It fades out by its size on the screen, before it
 // could shimmer, so there is nothing to see past twenty metres or so.
 import * as THREE from 'three';
 import { KIND, mireAt } from './land.js';
@@ -48,13 +49,13 @@ export class Sign {
     this.pos = new Float32Array(MAX * 12); this.uv = new Float32Array(MAX * 8); this.col = new Float32Array(MAX * 16); for (let i = 0; i < MAX; i++) idx.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2);
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(this.uv, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(this.col, 4)); g.setIndex(idx); g.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: picture() } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: false,
-      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      uniforms: { map: { value: picture() }, uFill: { value: 0 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       vertexShader: 'attribute vec4 aCol; varying vec4 vCol; varying vec2 vUv; varying float vD;\n#include <common>\n#include <logdepthbuf_pars_vertex>\nvoid main() { vCol = aCol; vUv = uv; vec4 mv = modelViewMatrix * vec4( position, 1.0 ); vD = - mv.z; gl_Position = projectionMatrix * mv;\n#include <logdepthbuf_vertex>\n}',
-      fragmentShader: `uniform sampler2D map; varying vec4 vCol; varying vec2 vUv; varying float vD;\n#include <common>\n#include <logdepthbuf_pars_fragment>\nvoid main() {\n#include <logdepthbuf_fragment>
+      fragmentShader: `uniform sampler2D map; uniform float uFill; varying vec4 vCol; varying vec2 vUv; varying float vD;\n#include <common>\n#include <logdepthbuf_pars_fragment>\nvoid main() {\n#include <logdepthbuf_fragment>
   float px = ${T.toFixed(1)} * max( length( dFdx( vUv ) ), length( dFdy( vUv ) ) ); // marks a pixel covers: mipmapped down, and gone before it is two pixels
   float k = ( 1.0 - texture2D( map, vUv ).r ) * vCol.a * ( 1.0 - smoothstep( 0.2, 0.55, px ) ) * ( 1.0 - smoothstep( 16.0, 24.0, vD ) );
-  gl_FragColor = vec4( mix( vec3( 1.0 ), vCol.rgb, k ), 1.0 ); }`,
+  gl_FragColor = vec4( mix( vec3( 1.0 ), vCol.rgb, k ), k * uFill * step( 1.0, vCol.r ) ); } // (alpha: blood's own red over what it lies on, by the sky's light; a print adds none)`,
     });
     const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.name = 'sign'; m.renderOrder = 1; m.visible = false; scene.add(m);
     pointer.register((ray, near) => this.targets(near));
@@ -102,8 +103,8 @@ export class Sign {
     const h = this.critters.lastHit; if (!h || h.b !== b || !b.point || h.a.hp <= 0 || !this.critters.list.includes(h.a)) return;
     const w = this.wounds.get(h.a) || { rate: 0, left: 0, x: h.a.x, z: h.a.z, t: 0, run: 0, tr: null }; w.left += h.E * 0.9; w.rate = w.left / 25; h.a.wound = true; this.wounds.set(h.a, w); this.drip(h.a, w, 0.16); this.drip(h.a, w, 0.12);
   }
-  // the marks multiply what they lie on: on dark ground red has to lift it, or blood is only a shadow
-  red(x, z) { const g = this.under(x, z); return g && g.on === 'snow' ? [0.62, 0.05, 0.045] : [2.6, 0.14, 0.11]; }
+  // on snow it is a stain; anywhere else the red over 1 also says to add the sky's share (the shader, uFill)
+  red(x, z) { const g = this.under(x, z); return g && g.on === 'snow' ? [0.62, 0.05, 0.045] : [1.4, 0.1, 0.08]; }
   drip(a, w, s) { const id = `blood:${a.id}`; let tr = this.trails.get(id); if (!tr) this.trails.set(id, tr = { id, kind: a.kind, m: [], r: rng(seedOf(id)), own: true, blood: true }); tr.seen = this.t; if (this.world.shoreAt(a.x, a.z) < 0.1) return; const m = this.mark(tr, a.x + (tr.r() - 0.5) * 0.25, a.z + (tr.r() - 0.5) * 0.25, tr.r() * 6.28, 4, s * (0.7 + 0.6 * tr.r()), 0.95, this.red(a.x, a.z)); this.dirty = true; if (this.coop && this.coop.live) (this.out || (this.out = [])).push([a.id, a.kind, +m.x.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(1), +m.s.toFixed(3)]); }
   bleed(dt) {
     for (const [a, w] of this.wounds) {
@@ -133,6 +134,7 @@ export class Sign {
       const M = this.fauna && this.fauna.moose; for (const [i, m] of ((M && M.list) || []).entries()) if (m.alive && Math.hypot(m.x - p.x, m.z - p.z) < 200) { if (!m.signId) m.signId = `moose:${i}:${Math.round(m.x)}:${Math.round(m.z)}`; this.follow(m.signId, 'moose', m.x, m.z, false); }
       if (this.trails.size > TRAILS) { const far = [...this.trails.values()].filter((t) => t.seen < this.t - 60 && !t.m.some((m) => Math.hypot(m.x - p.x, m.z - p.z) < 60)).sort((a, b) => a.seen - b.seen)[0]; if (far) this.trails.delete(far.id); }
     }
+    const H = this.day.t.hemi; this.mat.uniforms.uFill.value = 0.135 * H.intensity * (0.3 * H.color.r + 0.59 * H.color.g + 0.11 * H.color.b);
     if (this.dirty ? (this.redraw = (this.redraw || 0) - dt) <= 0 : !(Math.hypot(p.x - this.x, p.z - this.z) < 2.5)) this.draw();
   }
   draw() {
