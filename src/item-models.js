@@ -32,6 +32,8 @@ import { PropBuilder, propMaterial, movingPropMaterial, TILE } from './prop-kit.
 import { itemDef } from './items.js';
 import { restBow } from './bow-model.js';
 import { clayModel, CLAY_KEYS } from './clay-shapes.js';
+import { clayRod, clayPaddle, clayMapCase, clayGrate, clayStringer } from './gear-shapes.js';
+import { PADDLE_LOOKS, ROD_LOOKS } from './gear.js';
 import { fishTris, lureTris } from './catch-models.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -67,11 +69,11 @@ const FORAGE_LOOK = {
 // (a point in the rest frame; defaults per hold), and tinted: true when the def's tint colours it (a geometry per tint).
 const MODELS = {};
 // The Unity game's pack items (clay-shapes.js) are most of them: here only how a hand takes each. The rest are below.
-const UPRIGHT = 'bowl plate fillet pancakes bannock bar granola cup stove canister tube camera map toque cap card brooch reel book tin paper radio tincup makersplate board cartridge can butt lens foxfire chaga pie'.split(' ');
-const POINT = 'saw axe hatchet knife net spoon pan'.split(' '), BY_THE_TOP = 'headlamp secchi crate berrypail'.split(' ');
+const UPRIGHT = 'bowl plate fillet pancakes bannock bar granola cup stove canister tube camera map toque cap card brooch reel book tin paper radio tincup makersplate board cartridge can butt lens foxfire chaga pie stone cord feather harmonica log firewood'.split(' ');
+const POINT = 'saw axe hatchet knife net spoon pan branch pole spear doughstick arrow'.split(' '), BY_THE_TOP = 'headlamp secchi crate berrypail trashbag'.split(' ');
 for (const key of CLAY_KEYS) MODELS[key] = { clay: true, hold: UPRIGHT.includes(key) ? 'upright' : POINT.includes(key) ? 'point' : 'hang', up: BY_THE_TOP.includes(key) ? 'y' : 'x' };
 // the ones whose look goes by the item itself (a sack of flour is not a bag of apricots): a geometry an item
-const BY_ITEM = new Set('bag pouch bowl cup coffee tube tentbag stove sleepbag jacket net spoon can tin axe book glassbottle cedaryoke pad'.split(' '));
+const BY_ITEM = new Set('bag pouch bowl cup coffee tube tentbag stove sleepbag jacket net spoon can tin axe book glassbottle cedaryoke pad arrow game'.split(' '));
 const model = (key, spec) => { MODELS[key] = { hold: 'hang', up: 'x', ...spec }; };
 // the fish and the tackle: the ones on your line and your stringer too (catch-models.js)
 // a fish lying on its side, built 1 m long (scaled to its length): head +x, back toward +z, the up side +y
@@ -79,52 +81,8 @@ model('fish', { grip: [0.44, 0.03, 0.02], tinted: false, build: (b, o) => fishTr
 const LURE_LONG = { jig: 0.104, jigminnow: 0.104, spinner: 0.128, spinnerbait: 0.152, crankbait: 0.165, lazyike: 0.144, topwater: 0.144, cedarminnow: 0.144 }; // (metres; a spoon 0.128: a little bigger than life, so they read)
 model('lure', { hold: 'upright', tinted: true, build: (b, o) => { const T = lureTris(o.lure || 'jig', o.tint), [x0, x1] = T.spanX(); return T.into(b, TILE.PLAIN, (LURE_LONG[o.lure] || 0.128) / (x1 - x0)); } });
 
-// wood and the woods' things -------------------------------------------------------------------------------------------
-// a dead branch, a short log, a dead pole, an armful of split wood (as chores.js's pieces, lying on the ground)
-function wood(b, kind) {
-  if (kind === 'pole') { b.tube([V(-1.05, 0.03, 0), V(-0.35, 0.031, 0.01), V(0.35, 0.028, -0.008), V(1.05, 0.024, 0)], (t) => 0.03 * (1 - 0.35 * t), 6, TILE.BARK, C(0x8b8276), { cap0: true, cap1: true }); return b; }
-  if (kind === 'branch') {
-    const bark = C(0x6b5d50), pts = [V(-0.55, 0.024, 0), V(-0.16, 0.026, 0.025), V(0.16, 0.022, -0.02), V(0.55, 0.018, 0.012)];
-    b.tube(pts, (t) => 0.024 * (1 - 0.5 * t), 6, TILE.BARK, bark, { cap0: true, cap1: true });
-    for (const [t, s] of [[1, 1], [2, -1]]) b.tube([pts[t].clone(), pts[t].clone().add(V(0.1, 0.012, s * 0.12))], (q) => 0.01 * (1 - 0.6 * q), 4, TILE.BARK, bark, { cap1: true });
-    return b;
-  }
-  if (kind === 'log') { b.cyl(V(-0.24, 0.06, 0), V(0.24, 0.058, 0.01), 0.06, 0.056, 9, TILE.BARK, C(0x5d4c3c), { cap0: true, cap1: true, capCol: C(0xcdb48a) }); return b; }
-  for (const [z, y] of [[-0.06, 0.05], [0.06, 0.05], [0, 0.13]]) b.cyl(V(-0.22, y, z), V(0.22, y, z), 0.05, 0.05, 7, TILE.BARK, C(0x6a5644), { cap0: true, cap1: true, capCol: C(0xcdb48a), arc: [Math.PI * 0.1, Math.PI * 1.3], flatTile: TILE.SPLIT, flatCol: C(0xc6a77c) });
-  return b;
-}
-// throw.js: a flat stone off the shore, a sharpened stick, a harmonica; critters.js: small game, held by the feet
-model('stone', { hold: 'upright', build: (b) => soft(b, 0.11, 0.032, 0.085, (t) => Math.sqrt(Math.max(0.02, 1 - (2 * t - 1) ** 2)), () => C(0x77787a), { tile: TILE.PLAIN, sides: 8, n: 7 }) || b });
-model('spear', { hold: 'point', grip: [-0.12, 0.02, 0], build: (b) => {
-  b.tube([V(-0.62, 0.02, 0), V(-0.1, 0.021, 0.008), V(0.46, 0.02, 0)], (t) => 0.018 * (1 - 0.15 * t), 7, TILE.BARK, C(0x6b5d50), { cap0: true, capCol: C(0xcdb48a) });
-  b.tube([V(0.46, 0.02, 0), V(0.55, 0.02, 0), V(0.64, 0.02, 0)], (t) => 0.0155 * (1 - 0.93 * t), 7, TILE.WOOD, C(0xd9c59a), { cap1: true });
-  return b;
-} });
-// bow.js: a bow strung and at rest, its arrows, the cord and the feather they are made with
+// the bow strung and at rest (bow-model.js); the wood, the arrows, the game and the small things are gear-shapes.js's
 model('bow', { hold: 'point', grip: [0, 0, 0], build: (b, o) => b.addBuilt(restBow(o.id)) });
-model('arrow', { hold: 'point', grip: [0.02, 0.004, 0], build: (b, o) => {
-  const own = o.id === 'arrow:stick', L = own ? 0.32 : 0.37, y = 0.012;
-  b.tube([V(-L, y, 0), V(0, y + (own ? 0.003 : 0), own ? 0.004 : 0), V(L - 0.05, y, 0)], own ? 0.0055 : 0.0045, 6, own ? TILE.BARK : TILE.WOOD, C(own ? 0x7a6a58 : 0xcfa76a), { cap0: true });
-  if (own) b.tube([V(L - 0.05, y, 0), V(L - 0.02, y, 0), V(L, y, 0)], (t) => 0.0052 * (1 - 0.92 * t), 6, TILE.WOOD, C(0xd9c59a), { cap1: true });
-  else { b.tube([V(L - 0.055, y, 0), V(L - 0.03, y, 0)], 0.0052, 6, TILE.PLAIN, C(0x6a6e72)); for (const s of [-1, 1]) b.face([V(L - 0.035, y + s * 0.0006, -0.013), V(L - 0.035, y + s * 0.0006, 0.013), V(L, y + s * 0.0006, 0)], TILE.PLAIN, C(0xaab0b4), { ref: V(L - 0.02, y - s, 0) }); }
-  for (let i = 0; i < (own ? 2 : 3); i++) { const a = (i / (own ? 2 : 3)) * Math.PI * 2 + 0.5, u = V(0, Math.cos(a), Math.sin(a)), n = V(0, -u.z, u.y), col = C(own ? 0x8a8076 : i ? 0xe8e2d2 : 0xe0642a), at = (x, r) => V(x, y, 0).addScaledVector(u, r); for (const s of [-1, 1]) b.face([at(-L + 0.02, 0.004), at(-L + 0.025, 0.02), at(-L + 0.06, 0.018), at(-L + 0.105, 0.004)].map((p) => p.addScaledVector(n, s * 0.0005)), TILE.PLAIN, col, { ref: V(-L + 0.05, y, 0).addScaledVector(n, -s) }); }
-  return b;
-} });
-model('cord', { hold: 'upright', build: (b) => { for (let k = 0; k < 3; k++) cord(b, Array.from({ length: 15 }, (_, i) => { const a = (i / 14) * Math.PI * 2; return V(Math.cos(a) * (0.055 - 0.006 * k), 0.006 + 0.007 * k, Math.sin(a) * (0.03 - 0.003 * k)); }), 0.0042, C(k % 2 ? 0x9a4a2c : 0xb4582f), 5); b.cyl(V(-0.006, 0.013, 0.026), V(0.012, 0.013, 0.026), 0.013, 0.013, 7, TILE.ROPE, C(0xb4582f), { cap0: true, cap1: true, capTile: TILE.ROPE }); return b; } });
-model('hide', { hold: 'hang', build: (b) => { b.cyl(V(-0.17, 0.06, 0), V(0.17, 0.06, 0), 0.06, 0.055, 9, TILE.CANVAS, C(0x8a6a48), { cap0: true, cap1: true, capTile: TILE.PLAIN }); for (const x of [-0.08, 0.09]) cord(b, Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return V(x, 0.06 + Math.cos(a) * 0.062, Math.sin(a) * 0.062); }), 0.004, C(0xc9b98a)); return b; } });
-model('feather', { hold: 'upright', build: (b) => {
-  b.tube([V(-0.1, 0.004, 0), V(0, 0.008, 0), V(0.1, 0.012, 0)], (t) => 0.0022 * (1 - 0.6 * t), 4, TILE.PLAIN, C(0xe6dfcc), { cap0: true });
-  for (const [s, w] of [[1, 0.021], [-1, 0.012]]) for (let i = 0; i < 6; i++) { const x0 = -0.055 + i * 0.026, x1 = x0 + 0.026, wa = w * Math.sin(Math.PI * (0.12 + i * 0.13)), wb = w * Math.sin(Math.PI * (0.12 + (i + 1) * 0.13)), y0 = 0.007 + 0.04 * (x0 + 0.05), y1 = 0.007 + 0.04 * (x1 + 0.05); for (const f of [1, -1]) b.face([V(x0, y0, 0), V(x1, y1, 0), V(x1 + 0.008, y1 + 0.004, s * wb), V(x0 + 0.008, y0 + 0.004, s * wa)], TILE.PLAIN, C(i % 2 ? 0x6e665c : 0x8d8478), { ref: V(x0, y0 - f, 0) }); }
-  return b;
-} });
-// (pastimes.js: bannock dough wound on the pointed end, pale to golden by its tint)
-model('doughstick', { hold: 'point', grip: [-0.12, 0.02, 0], tinted: true, build: (b, o) => { const c = o.tint || C(0xeadfc4), pts = []; b.tube([V(-0.62, 0.02, 0), V(-0.1, 0.021, 0.008), V(0.6, 0.02, 0)], (t) => 0.018 * (1 - 0.4 * t), 7, TILE.BARK, C(0x6b5d50), { cap0: true, cap1: true, capCol: C(0xcdb48a) }); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 8; pts.push(V(0.28 + 0.27 * i / 40, 0.02 + Math.cos(a) * 0.022, Math.sin(a) * 0.022)); } b.tube(pts, (t) => 0.021 * Math.min(1, 6 * t + 0.4, 6 * (1 - t) + 0.4), 7, TILE.PLAIN, c, { cap0: true, cap1: true, capCol: c }); return b; } });
-model('harmonica', { hold: 'upright', build: (b) => { flatBox(b, 0, 0.012, 0, 0.05, 0.005, 0.0135, TILE.WOOD, C(0x5a3420)); for (const y of [0.0195, 0.0045]) flatBox(b, 0, y, 0, 0.053, 0.0035, 0.013, TILE.PLAIN, C(0xb8bcc0)); return b; } });
-model('game', { hold: 'hang', tinted: true, build: (b, o) => { const c = o.tint || C(0x8a7458); soft(b, 0.3, 0.09, 0.12, (t) => (t < 0.7 ? Math.sin(Math.PI * Math.min(1, t / 0.75 + 0.08)) : 0.42), () => c, { tile: TILE.CANVAS, sides: 9 }); for (const z of [-0.03, 0.03]) b.tube([V(0.12, 0.03, z), V(0.2, 0.03, z * 0.8)], 0.009, 5, TILE.CANVAS, c, { cap1: true }); return b; } });
-model('branch', { build: (b) => wood(b, 'branch'), hold: 'point', grip: [-0.25, 0.02, 0] });
-model('log', { build: (b) => wood(b, 'log'), hold: 'upright' });
-model('pole', { build: (b) => wood(b, 'pole'), hold: 'point', grip: [-0.6, 0.03, 0] });
-model('firewood', { build: (b) => wood(b, 'split'), hold: 'upright' });
 
 // --- which model an item is ------------------------------------------------------------------------------------------
 // the ids drawn as a particular model (with a tint), before def.model: the base items and those whose look the def's
@@ -145,6 +103,7 @@ const KEY_OF_ID = {
   net: ['net'], knife: ['knife'], axe: ['axe'], axehead: ['axe', 0x3a3532], tradesilver: ['brooch', 0xb9bbbd], brassreel: ['reel', 0xb8923a],
   matchsafe: ['tube', 0xa0a4a8], toque: ['toque', 0xa8322a], luckycap: ['cap', 0x6e2630], guidemap: ['map', 0xd8c9a2],
   'wood:branch': ['branch'], 'wood:log': ['log'], pole: ['pole'], firewood: ['firewood'],
+  hammock: ['hammock'], nightline: ['nightline'], cards: ['cards'], pfd: ['pfd'],
   hatchet: ['hatchet'], chaga: ['chaga'],
   // the found and the kept things (the def's own model, where it names one, is a plain box)
   'lure:hapjigs': ['tin'], waltmatches: ['tin'], ertin: ['tin'], oldtin: ['can'], coffeecan: ['can'], woolsocks: ['socks'], guestbook: ['book'], redlens: ['lens'], foxfire: ['foxfire'],
@@ -161,18 +120,6 @@ const KEY_OF_ICON = {
 const KEY_OF_KIND = { food: ['bowl'], snack: ['bag', 0xc8a46a], meal: ['pouch'], fish: ['fish'], bait: ['cup'], lure: ['lure'], tool: ['box'], gear: ['sack'], map: ['map'], firewood: ['branch'], forage: ['cup'] };
 // a small hard case: a fallback for a tool nobody named
 model('box', { hold: 'upright', tinted: true, build: (b, o) => { const c = o.tint || C(0x4a5a4a); flatBox(b, 0, 0.025, 0, 0.06, 0.025, 0.04, TILE.PLAIN, c); flatBox(b, 0, 0.051, 0, 0.055, 0.002, 0.035, TILE.PLAIN, c.clone().multiplyScalar(0.8)); return b; } });
-// stream A's: the litter packed out, in a small garbage bag twisted shut
-model('trashbag', {
-  hold: 'hang', up: 'y', grip: [0.05, 0.13, 0],
-  build: (b) => {
-    const bag = C(0x2a302a);
-    soft(b, 0.2, 0.11, 0.16, (t) => (t > 0.8 ? 1 - (t - 0.8) * 3.2 : t < 0.06 ? 0.7 : 1), (p) => (p.y < -0.5 ? bag.clone().multiplyScalar(0.8) : bag), { tile: TILE.PLAIN, sides: 9 });
-    b.cyl(V(0.1, 0.055, 0), V(0.14, 0.07, 0), 0.016, 0.006, 6, TILE.PLAIN, bag, { cap1: true, capTile: TILE.PLAIN });
-    for (const s of [-1, 1]) b.tube([V(0.14, 0.07, 0), V(0.16, 0.08 + s * 0.006, s * 0.02), V(0.155, 0.065, s * 0.03)], 0.005, 4, TILE.PLAIN, bag, { cap1: true });
-    return b;
-  },
-});
-
 const look = (id) => {
   const d = itemDef(id); if (!d) return null;
   if (d.kind === 'container' || d.kind === 'long') return null;
@@ -246,12 +193,20 @@ export function modelGeometry(itemId, data = null, { open = false } = {}) {
   return { ...g, scale: key === 'fish' ? cm / 100 : 1 };
 }
 // the same thing upright and facing you, its parts told apart: for its icon (scripts/bake-icons.mjs), never in the game
+const PICTURE_OF = { firefuel: 'firewood', woodarms: 'firewood', tarpup: 'tarp' }; // (a place shown by what is in it)
 export function pictureGeometry(itemId) {
+  const d = itemDef(itemId); itemId = PICTURE_OF[itemId] || itemId;
+  if (itemId === 'grate') return { key: 'grate', geo: clayGrate() };
+  if (itemId === 'stringer') return { key: 'stringer', geo: clayStringer() };
+  if (d && d.mesh === 'mapcase') return { key: 'mapcase', geo: clayMapCase({ picture: true }) };
+  if (d && d.long === 'paddle') return { key: 'paddle', geo: clayPaddle(PADDLE_LOOKS[itemId] || (d.icon === 'ottertail' ? PADDLE_LOOKS.ottertail : PADDLE_LOOKS.ash), itemId === 'bentshaft' || itemId === 'carbon') };
+  if (d && d.long === 'rod') return { key: 'rod', geo: clayRod(ROD_LOOKS[itemId] || ROD_LOOKS.rod, { picture: true }) };
   const l = look(itemId); if (!l) return null;
-  const v = variantOf(l, itemId), clay = (MODELS[l.key] || {}).clay, catches = l.key === 'fish' || l.key === 'lure'; if (!clay && !catches) return null;
+  const v = variantOf(l, itemId), clay = (MODELS[l.key] || {}).clay, catches = l.key === 'fish' || l.key === 'lure' || l.key === 'bow'; if (!clay && !catches) return null;
   const tint = l.tint != null ? C(l.tint) : null;
   if (clay) return { key: l.key, ...v, geo: clayModel(l.key, { tint, def: l.def, id: itemId, data: null, ...v, icon: l.def.icon, picture: true }).geo };
   // (a fish's side, a lure's up side toward you; its head up)
+  if (l.key === 'bow') { const g = restBow(itemId, 2.6); g.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)); return { key: 'bow', geo: g }; }
   const geo = MODELS[l.key].build(new PropBuilder(), { tint, ...v }).build(); geo.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1));
   return { key: l.key, ...v, geo };
 }

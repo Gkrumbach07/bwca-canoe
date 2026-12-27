@@ -239,12 +239,13 @@ const LURES = {
     else { loft(T, [[-4.4, 1.1, .9], [-1, 1.4, 1.2], [3.6, 1.5, 1.3]], (y) => (Math.floor((y + 9) / 0.9) % 2 ? t : t.clone().multiplyScalar(0.78)), 9, 5); T.tube(bend([q(0, -4), q(-.6, -6.6), q(-3, -7.8), q(-4.2, -5.6), q(-3, -4.2)], 3), (f) => 0.95 * (1 - 0.6 * f), t, 6); }
     T.ball(q(0, 5.4), 2.2, 2.2, 2.2, minnow ? t : C(0xc0392b)); for (const s of [1, -1]) { T.ball(q(-.4, 5.9, 1.75 * s), .75, .45, .75, C(WHITE), 8, 4); T.ball(q(-.4, 5.9, 2.1 * s), .4, .3, .4, C(BLACK), 7, 4); } loop(T, -1.6, 7.6);
   },
-  spinner(T, k, tint) {
-    const t = tint || C(BRASS), pale = t.clone().lerp(C(0xffffff), 0.4);
-    T.tube([q(0, 8), q(0, -6)], 0.2, C(WIRE), 4); loop(T, 0, 8.6, .7);
-    const B = [[4.6, 0], [2.4, 1.7], [-1.4, 2.1], [-3.6, 1.1], [-4.4, 0], [-3.6, -1.1], [-1.4, -2.1], [2.4, -1.7]], turn = (l, m) => l.map(([y, x]) => [y * m * 0.97 - x * m * 0.24, x * m * 0.97 + y * m * 0.24]);
-    T.plate(q(1.4, 3.4, 1.2), turn(B, 1), 0.16, t); T.plate(q(1.4, 3.3, 1.22), turn(B, 0.52), 0.24, pale);
-    loft(T, [[-.6, .5, .5], [0, 1.05, 1.05], [.9, 1.05, 1.05], [1.5, .5, .5]], () => C(RED), 10, 2); loft(T, [[-4.4, .7, .7], [-3.6, 1.3, 1.3], [-1.6, 1.3, 1.3], [-.8, .7, .7]], () => t, 10, 2); hook(T, 0, -5.6, 1.05, true);
+  spinner(T, k, tint) { // (the Mepps: one broad gold blade swung out from its wire, a red bead, a dressed tail; nothing else in the box is so round)
+    const t = tint || C(BRASS), pale = t.clone().lerp(C(0xffffff), 0.45), dk = t.clone().multiplyScalar(0.45);
+    T.tube([q(-1.4, 8.4), q(-1.4, -5)], 0.24, C(WIRE), 4); loop(T, -1.4, 9.1, .75);
+    const B = Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * 6.2832; return [Math.cos(a) * 5.2, Math.sin(a) * (3.3 - 0.7 * Math.cos(a))]; }), turn = (l, m) => l.map(([y, x]) => [y * m * 0.93 - x * m * 0.36, x * m * 0.93 + y * m * 0.36]);
+    T.plate(q(1.6, 3, 1.3), turn(B, 1), 0.18, t); T.plate(q(1.3, 3.2, 1.32), turn(B, 0.58), 0.28, pale); for (const [x, y] of [[3.6, 5.2], [3.9, 2.6], [2.8, 0.2]]) T.plate(q(x, y, 1.34), Array.from({ length: 6 }, (_, i) => [Math.cos(i * 1.0472) * .55, Math.sin(i * 1.0472) * .55]), 0.3, dk);
+    loft(T, [[-1.6, .6, .6], [-.8, 1.35, 1.35], [.4, 1.35, 1.35], [1.2, .6, .6]].map(([y, a, c]) => [y - 1, a, c, -1.4]), () => C(RED), 10, 2); loft(T, [[-5.2, .8, .8, -1.4], [-4.4, 1.2, 1.2, -1.4], [-3.4, 1.2, 1.2, -1.4], [-2.7, .7, .7, -1.4]], () => t, 10, 2); hook(T, -1.4, -5, 1.1, true);
+    for (let i = 0; i < 7; i++) { const f = i / 6 - 0.5; T.tube([q(-1.4, -5, 0), q(-1.4 + f * 2.6, -7.4, .6 * (i % 2 ? 1 : -1)), q(-1.4 + f * 4.2, -10.4 + Math.abs(f) * 2, .5 * (i % 2 ? 1 : -1))], (r) => 0.55 - 0.3 * r, i % 2 ? C(0x7a4a2c) : C(CREAM), 4); }
   },
   spinnerbait(T, k, tint) {
     const t = tint || C(0xb8d03a), dark = t.clone().multiplyScalar(0.7);
@@ -261,11 +262,11 @@ const LURES = {
   },
   plug(T, k, tint) {
     const top = k === 'topwater', ban = k === 'lazyike', joint = k === 'crankbait', ced = k === 'cedarminnow';
-    const back = C(joint ? 0x3a4f68 : ced ? 0x4f6a3a : ban ? 0x3b3c46 : RED), side = joint ? C(0xc3ced2) : ced ? C(0xd9c88a) : top ? C(CREAM) : tint || C(0xd9b23a), belly = ban ? side : C(top ? CREAM : WHITE);
+    const back = C(joint ? 0x1f4f8a : ced ? 0x4f6a3a : ban ? 0x3b3c46 : RED), side = joint ? C(0xd6e0e4) : ced ? C(0xd9c88a) : top ? C(CREAM) : tint || C(0xd9b23a), belly = ban ? side : C(top ? CREAM : joint ? 0xe8763a : WHITE); // (the Rapala: a long blue and silver minnow in two halves, orange under)
     const col = (y, a) => (top ? (y > 4.6 ? back : belly) : Math.cos(a) < -0.35 ? back : Math.cos(a) > 0.6 ? belly : side);
     hook(T, ban ? 2 : 1.6, 2.2, .72, true, 0.7); hook(T, 0, ban ? -6.6 : -7.3, .82, true); let s;
     if (ban) s = loft(T, [[-7.4, .6, .6, 1.4], [-4, 1.7, 1.5, .1], [0, 2.1, 1.9, -.6], [4, 1.9, 1.8, 0], [7.2, 1.5, 1.4, 1.4], [8, .6, .6, 1.8]], col);
-    else if (joint) { loft(T, [[-7.6, .5, .4], [-4, 1.4, 1.1], [-1.4, 1.7, 1.3]], col); T.tube([q(0, -1.7), q(0, .3)], .3, C(0xb9bdc1), 5); s = loft(T, [[0, 1.7, 1.3], [3.4, 2.1, 1.7], [6.6, 1.6, 1.3], [8.4, .5, .5]], col); }
+    else if (joint) { loft(T, [[-7.8, .5, .4], [-4.4, 1.7, 1.2], [-1.6, 2, 1.4]], col); T.plate(q(0, -7.6), [[.6, 0], [-2.6, -1.9], [-1.7, 0], [-2.6, 1.9]], .16, back); T.tube([q(0, -1.9), q(0, .5)], .34, C(0xb9bdc1), 5); s = loft(T, [[.2, 2, 1.4], [3.4, 2.4, 1.8], [6.6, 1.8, 1.4], [8.4, .5, .5]], col); }
     else s = loft(T, [[-7.6, .5, .4], [-4.6, 1.4, 1.1], [.4, 2, 1.6], [5, 1.9, 1.6], [8, top ? 1.3 : .7, top ? 1.2 : .6], [8.6, top ? .9 : .2, top ? .8 : .2]], col);
     if (ced) for (let i = 0; i < 4; i++) dab(T, s, -0.2, -3.6 + i * 2.1, .85, .3, 0x4f6a3a, 0.05); if (ban) for (let i = 0; i < 4; i++) dab(T, s, 0.1, -4.4 + i * 2.6, .45, .32, RED, 0.06);
     const ey = joint ? 5.7 : 6.2; dab(T, s, -0.15, ey, .62, .62, WHITE, 0.07, 10); dab(T, s, -0.15, ey, .33, .33, BLACK, 0.12);

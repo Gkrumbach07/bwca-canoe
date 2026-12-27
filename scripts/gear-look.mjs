@@ -96,8 +96,8 @@ try {
   if (SETS.includes('pile')) {
     const r = await P.evaluate(() => {
       const g = window.__game, inv = g.inventory, S = window.__spot, out = [];
-      const piles = [['meal:breakfast', 'meal:supper', 'meal:chili', 'snack:trailmix', 'snack:chocolate', 'snack:sausage', 'snack:tortilla', 'coffee'], ['sleepingbag', 'aframe', 'pad', 'clothes'], ['saw', 'axe', 'knife', 'stove', 'fuel', 'bottle', 'headlamp', 'camera', 'tablets'], ['tarp', 'rainjacket', 'toque', 'net', 'lure:jig', 'lure:daredevle', 'leeches', 'guidemap'], ['chair'], ['fish:walleye', 'fish:perch', 'fillet:walleye', 'blueberries', 'chanterelles']];
-      window.__piles = piles.map((ids, i) => { const x = S.x + ((i % 3) - 1) * 1.15, z = S.z + (Math.floor(i / 3) - 0.5) * 1.1, c = inv.addContainer('pile', 'ground', { x, z, y: g.player.groundAt(x, z), heading: -Math.PI / 2 }, { quiet: true }); for (const id of ids) if (!inv.put(c.id, id, { qty: 1, quiet: true })) out.push(id); return c.id; });
+      const piles = [['meal:breakfast', 'meal:supper', 'meal:chili', 'snack:trailmix', 'snack:chocolate', 'snack:sausage', 'snack:tortilla', 'coffee'], ['sleepingbag', 'aframe', 'pad', 'clothes'], ['saw', 'axe', 'knife', 'stove', 'fuel', 'bottle', 'headlamp', 'camera', 'tablets'], ['tarp', 'rainjacket', 'toque', 'net', 'lure:jig', 'lure:daredevle', 'leeches', 'guidemap'], ['chair'], ['fish:walleye', 'fish:perch', 'fillet:walleye', 'blueberries', 'chanterelles'], ['pfd', 'stick:sharp', 'bow:recurve', 'arrow', 'cord', 'hide', 'feather', 'stone'], ['hammock', 'nightline', 'cards', 'harmonica', 'litter', 'stick:bannock'], ['game:hare', 'game:duck', 'game:squirrel', 'game:turtle', 'wood:branch']];
+      window.__piles = piles.map((ids, i) => { const x = S.x + ((i % 3) - 1) * 1.15, z = S.z + (Math.floor(i / 3) - 1) * 1.1, c = inv.addContainer('pile', 'ground', { x, z, y: g.player.groundAt(x, z), heading: -Math.PI / 2 }, { quiet: true }); for (const id of ids) if (!inv.put(c.id, id, { qty: 1, quiet: true })) out.push(id); return c.id; });
       inv.emit('containers'); g.advance(1 / 60, 10); return out;
     });
     log('would not go in a pile', r);
@@ -121,11 +121,12 @@ try {
     save('film-hot', f.hot); delete f.hot; log('film', f); bad('a still camera is still', f.still.jumps < 60, f.still);
   }
   if (SETS.includes('hand')) {
-    const pairs = [['hatchet', 'saw'], ['knife', 'net'], ['fish:walleye', 'fish:pike'], ['axehead', 'headlamp2'], ['hot:supper', 'strawberries'], ['aframe', 'sleepingbag'], ['snack:trailmix', 'coffee'], ['lure:jig', 'tablets'], ['pot', 'potsmall'], ['tacklebox', 'bucket?leechbucket']];
+    const pairs = [['hatchet', 'saw'], ['knife', 'net'], ['fish:walleye', 'fish:pike'], ['axehead', 'headlamp2'], ['hot:supper', 'strawberries'], ['aframe', 'sleepingbag'], ['snack:trailmix', 'coffee'], ['lure:jig', 'tablets'], ['pot', 'potsmall'], ['tacklebox', 'bucket?leechbucket'],
+      ['rod', 'ash'], ['rodpro', 'bentshaft'], ['pilotcase', 'pfd'], ['bow:recurve', 'arrow'], ['stick:sharp', 'game:hare'], ['wood:log', 'wood:branch'], ['stick:dough', 'stone'], ['lure:mepps', 'lure:rapala'], ['game:duck', 'litter'], ['hammock', 'cards'], ['cord', 'harmonica']].slice(+arg('from', 0));
     for (const [i, pr] of pairs.entries()) {
       const r = await P.evaluate(async (pr) => {
         const g = window.__game, p = g.player, inv = g.inventory, got = []; window.__clearHands(); window.__m.place(g, { mode: 'walk', x: window.__spot.x + 3, z: window.__spot.z, heading: 0.4, canoe: [3.2, 0] });
-        pr.forEach((q, h) => { const id = q.split('?')[0], d = window.__items.itemDef(id); if (!d) return got.push(`${q}: no item`); if (d.container) { const c = inv.addContainer(id, 'hands', null, { quiet: true, hand: h }); got.push(c ? id : `${id}: no`); } else { const k = inv.toHandNew(id, { hand: h, data: d.kind === 'fish' ? { length: 48 } : null }); got.push(k.ok ? id : `${id}: ${k.why}`); } });
+        pr.forEach((q, h) => { const id = q.split('?')[0], d = window.__items.itemDef(id); if (!d) return got.push(`${q}: no item`); if (d.kind === 'long') { inv.addLong(id, 'hands', null, { hand: h }); got.push(id); } else if (d.container || d.kind === 'container') { const c = inv.addContainer(id, 'hands', null, { quiet: true, hand: h }); got.push(c ? id : `${id}: no`); } else { const k = inv.toHandNew(id, { hand: h, data: d.kind === 'fish' ? { length: 48 } : null }); got.push(k.ok ? id : `${id}: ${k.why}`); } });
         g.chase.setMode('third'); g.chase.snap(); g.advance(1 / 60, 30);
         const at = { x: p.x, z: p.z }; window.__snap({ at, yaw: p.heading + 0.5, dist: 2.1, height: 1.25, look: 0.75, fov: 42, y0: p.altitude }); await new Promise((r) => setTimeout(r, 300)); window.__snap({ at, yaw: p.heading + 0.5, dist: 2.1, height: 1.25, look: 0.75, fov: 42, y0: p.altitude }); const a = window.__url();
         g.chase.focus = null; g.chase.setMode('first'); g.chase.snap(); g.advance(1 / 60, 20); g.chase.viewPitch = -0.95; g.advance(1 / 60, 12); g.step(1 / 60, 1); const e = window.__url(); g.chase.setMode('third'); return { a, e, got };
@@ -144,6 +145,17 @@ try {
       const q = { at: { x: p.x, z: p.z }, y0: p.altitude, yaw: p.heading - 0.6, dist: 1.9, height: 1.1, look: 0.7, fov: 42 }; window.__snap(q); window.__snap(q); return { u, v: window.__url(), out };
     });
     save('fire', r.u); save('stringer', r.v); log('fire', r.out);
+  }
+  if (SETS.includes('camp')) { // the tarp on two poles, a woodpile and loose wood under it
+    const r = await P.evaluate(async () => {
+      const g = window.__game, inv = g.inventory, ch = g.chores, S = window.__spot, t = ch.tarp, G = (x, z) => g.player.groundAt(x, z); window.__clearHands(); for (const id of window.__piles || []) { const i = inv.containers.findIndex((c) => c.id === id); if (i >= 0) inv.containers.splice(i, 1); }
+      const rig = t.makeRig('poles', { x: S.x - 2.3, z: S.z, t: 'poles' }, { x: S.x + 2.3, z: S.z, t: 'poles' }, 2.3, 1.5, 2); Object.assign(rig, { id: 'look', placed: true, stage: 3 }); t.rigs.push(rig);
+      const c = inv.addContainer('pile', 'ground', { x: S.x + 0.7, z: S.z + 0.2, y: G(S.x + 0.7, S.z + 0.2), heading: 0.4 }, { quiet: true }); if (c) for (let i = 0; i < 12; i++) inv.put(c.id, 'wood:log', { qty: 1, quiet: true }); inv.emit('containers');
+      ch.pieceGeos.forEach((q, i) => { const m = new g.THREE.Mesh(q, ch.mat), x = S.x - 1.4 + (i % 3) * 0.5, z = S.z - 0.9 + Math.floor(i / 3) * 0.55; m.position.set(x, G(x, z), z); m.rotation.y = 0.2 * i; m.castShadow = m.receiveShadow = true; g.scene.add(m); });
+      g.advance(1 / 60, 40); const out = [];
+      for (const v of [{ yaw: -0.9, dist: 5.6, height: 1.9, look: 0.9, fov: 42 }, { yaw: 1.9, dist: 5.6, height: 3, look: 0.9, fov: 42 }, { yaw: -1.3, dist: 2.6, height: 1.3, look: 0.1, fov: 42 }]) { window.__snap(v); await new Promise((q) => setTimeout(q, 400)); window.__snap(v); out.push(window.__url()); } return { out, pile: !!c };
+    });
+    r.out.forEach((u, i) => save(`camp-${i}`, u)); log('camp', r.pile);
   }
   bad('no page errors', errs === 0, { errs });
 } catch (e) { log('FAILED', e.stack || String(e)); code = 1; await P.screenshot({ path: path.join(OUT, 'failed.jpg'), type: 'jpeg' }).catch(() => {}); }
