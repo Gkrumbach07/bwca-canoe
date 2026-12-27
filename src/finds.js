@@ -17,6 +17,7 @@ import { mulberry32 } from './rng.js';
 import { KIND } from './land.js';
 import { roadClearGap } from './road-grade.js';
 import { cabinExclusions } from './cabins.js';
+import { clearGround } from './props.js';
 import { SECRETS } from './story-data/endgames.js';
 import { REFLECT_LAYER } from './water.js';
 
@@ -87,6 +88,10 @@ export class Finds {
       if (K.bare && k < TRIES * 0.5 && !BARE.has(w.chAt('ground', x, z))) continue; // (thin ground first: the hazel would swallow it)
       if (!this.suits(kind, e, x, z)) continue;
       const d = w.deeperDir(x, z), q = { id: `${ci}:${cj}`, kind, x, z, yaw: Math.atan2(d.x, d.z) + (hash(ci, cj, 903) - 0.5) * 0.5, seed: Math.floor(hash(ci, cj, 904) * 1e9) }, H = T.thicket;
+      { // the tile's own brush let go round it, with a way open toward the water; in the shallows, the reeds and lilies
+        const r = K.depth ? 4.5 : K.r + 1.4, out = Math.max(0, Math.min(16, w.shoreAt(x, z))), box = [-r, r, -r, r], sight = [-r * 0.5, r * 0.5, 0, out];
+        if (kind !== 'bogRaft') clearGround(T, { ep: `find:${q.id}`, x, z, ax: -d.z, az: d.x, bx: d.x, bz: d.z, rects: K.depth ? [] : out > 0 ? [box, sight] : [box], wet: K.depth || out < 2 ? [box] : undefined, r: Math.max(r * 1.5, out + r) });
+      }
       if (K.r && H && H.ex) { // the near ring's brush kept off it, and thinned toward the water
         const r = K.r + 1.6, out = Math.max(0, Math.min(16, w.shoreAt(x, z))), x1 = x + d.x * out, z1 = z + d.z * out;
         for (const seg of [[x, z, x, z, -r], [x, z, x1, z1, -r * 0.55]]) { const c = new Set([[seg[0], seg[1]], [seg[2], seg[3]]].flatMap(([a, b]) => [-r, r].flatMap((u) => [-r, r].map((v) => Math.floor((a + u) / 64) * 100003 + Math.floor((b + v) / 64))))); for (const a of c) { const l = H.ex.get(a); if (l) l.push(seg); else H.ex.set(a, [seg]); } }
@@ -119,7 +124,7 @@ export class Finds {
     for (const o of F.posts || []) solids.push({ x: wx(o.x, o.z), z: wz(o.x, o.z), r: o.r });
     const dyn = T.dynamic || (T.dynamic = []); for (const o of solids) dyn.push(o);
     const probe = () => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([a, d]) => T.groundAt(wx(a, d), wz(a, d)));
-    this.up.set(q.id, { q, g, geo, veg, solids, wet, y, probe, was: probe(), tris: b.count / 3 });
+    this.up.set(q.id, { q, g, geo, veg, solids, wet, afloat: wet || w.shoreAt(q.x, q.z) < 3, y, probe, was: probe(), tris: b.count / 3 });
   }
   drop(id) { const u = this.up.get(id); if (!u) return; this.scene.remove(u.g); u.geo.dispose(); for (const I of u.veg) I.dispose(); const D = this.tiles.dynamic; for (const o of u.solids) { const i = D.indexOf(o); if (i >= 0) D.splice(i, 1); } this.up.delete(id); }
 
@@ -143,15 +148,20 @@ export class Finds {
   holdCanoe() {
     const p = this.player, w = this.world, f = p.forward;
     for (const u of this.up.values()) {
-      if (!u.wet || Math.hypot(u.q.x - p.x, u.q.z - p.z) > 12) continue;
+      if (!u.afloat || Math.hypot(u.q.x - p.x, u.q.z - p.z) > 12) continue;
       for (const o of u.solids) for (const e of [2.2, 1.1, 0, -1.1, -2.2]) {
-        const x = p.x + f.x * e, z = p.z + f.z * e; if (!(o.shape ? o.shape.push(x, z, 0.42, u.y - 0.2, u.y + 1.2, _p) : o.box && offBox(o, x, z, 0.42, _p))) continue;
+        const x = p.x + f.x * e, z = p.z + f.z * e; if (!(o.shape ? o.shape.push(x, z, 0.42, u.y - 0.2, u.y + 1.2, _p) : o.box ? offBox(o, x, z, 0.42, _p) : offPost(o, x, z, 0.42, _p))) continue;
         const dx = _p.x - x, dz = _p.z - z, nx = p.x + dx, nz = p.z + dz, into = (f.x * dx + f.z * dz) * Math.sign(p.speed || 1) < 0;
         if (w.shoreAt(nx, nz) < -1.2 && w.shoreAt(nx + f.x * 2.3, nz + f.z * 2.3) < -0.5 && w.shoreAt(nx - f.x * 2.3, nz - f.z * 2.3) < -0.5) { p.x = nx; p.z = nz; }
         if (into) { if (this.scraped <= 0 && Math.abs(p.speed) > 0.3 && this.audio) { this.scraped = 1.5; this.audio.emit('scrape', { x, z }); } p.speed *= Math.abs(e) > 1.5 ? -0.15 : 0.8; }
       }
     }
   }
+}
+// a circle set clear of a post
+function offPost(o, x, z, r, out) {
+  const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), R = o.r + r; if (d >= R) return false;
+  out.x = o.x + (d > 1e-3 ? dx / d : 1) * R; out.z = o.z + (d > 1e-3 ? dz / d : 0) * R; return true;
 }
 // a circle set clear of a box, by its nearer side
 function offBox(o, x, z, r, out) {

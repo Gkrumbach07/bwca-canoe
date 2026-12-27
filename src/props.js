@@ -2247,6 +2247,13 @@ export function yardBlocked(x, z, pad = 0) {
 const yardFns = [];
 export function onYard(fn) { yardFns.push(fn); }
 // a store's yard as built ({ ep, x, z, ax, az, bx, bz, rects, r }: b toward its dock), or null (stream E3: the truck)
+// a clearing round something else that stands in the woods or the shallows (finds.js): a yard of its own, kept for the
+// session, let go of in the tiles that are in and in every one that comes later
+export function clearGround(T, Y) {
+  if (yards.some((q) => q.ep === Y.ep)) return;
+  yards.push(Y);
+  for (const e of T.tiles.values()) if (e.state === 'ready') clearYards(e, [Y], T.world.tileMetres);
+}
 export function yardOf(ep) { return yards.find((Y) => Y.ep === Number(ep)) || null; }
 function clearYards(e, list, size) {
   if (!e || !e.veg || e.ox === undefined) return 0;

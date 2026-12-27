@@ -2169,7 +2169,7 @@ export class People {
       b.s.breath += dt * Math.PI * 2 * 0.22;
       b.pose(f, dt, G);
     }
-    if (p.onFoot) this.holdOff();
+    if (p.onFoot) this.holdOff(dt);
     this.visitTick(); // content B: a new visit, a clean slate of lines
     this.mem.update(dt); // content B: the catches, the jobs paid and the loons, into the memory
     this.prompt();
@@ -2209,7 +2209,7 @@ export class People {
     s.yaw += (ty - s.yaw) * damp(k, dt); s.pitch += (tp - s.pitch) * damp(k, dt);
   }
   // the walker is held off the people as off a trunk
-  holdOff() {
+  holdOff(dt = 1 / 60) {
     const p = this.player, L = storeLayouts().find((q) => Math.hypot(q.centre.x - p.x, q.centre.z - p.z) < 8), inDoor = L ? this.doorZone(L) : null;
     for (const b of this.bodies) {
       if (!b.who || b.lent || !b.who.person.figs[b.who.fig]) continue;
@@ -2218,7 +2218,7 @@ export class People {
       if (b.who.person.keeper) continue; // behind the counter: the counter holds you off
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
       // (in the doorway there is no way round them: a quarter of a second against them and he squeezes by)
-      b.squeeze = inDoor && !sit && d < keep + 0.05 && inDoor(cx, cz) ? (b.squeeze || 0) + 1 / 60 : 0;
+      b.squeeze = inDoor && !sit && d < keep + 0.05 && inDoor(cx, cz) ? (b.squeeze || 0) + dt : 0;
       if (b.squeeze > 0.25) continue;
       if (d < keep && d > 1e-4) { p.x = cx + (dx / d) * keep; p.z = cz + (dz / d) * keep; }
     }

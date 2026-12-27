@@ -875,7 +875,7 @@ const LOW = {
   hazel: (rng, I) => farTwin(I, 'farClump', rng),
   alder: (rng, I) => farTwin(I, 'farClump', rng),
   sapling: (rng, I) => farTwin(I, 'spireFir', rng, { margin: 0 }),
-  regrowth: (rng, I, v) => farTwin(I, v % 2 ? 'farJackPine' : 'farSucker', rng), // (the young jack pine and the suckers: each its own)
+  regrowth: (rng, I, v) => { if (!(v % 2)) I.leaf.multiplyScalar(0.8); return farTwin(I, v % 2 ? 'farJackPine' : 'farSucker', rng); }, // (the young jack pine and the suckers: each its own)
   fern: (rng, I) => farTwin(I, 'frond', rng),
   log: (rng) => { const g = new GeoBuilder(); g.trunk(0, -3.4, 0, 0.32, 0.2, 6.8, 3, vary(0x857360, rng, 0.07), rng); const geo = g.build(); geo.rotateZ(Math.PI / 2); geo.translate(0, 0.26, 0); return geo; },
   stump: (rng) => { const g = new GeoBuilder(); g.trunk(0, -0.4, 0, 0.32, 0.26, 1.1, 4, vary(0x625040, rng, 0.06), rng); return g.build(); },
