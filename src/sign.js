@@ -104,7 +104,7 @@ export class Sign {
     const w = this.wounds.get(h.a) || { rate: 0, left: 0, x: h.a.x, z: h.a.z, t: 0, run: 0, tr: null }; w.left += h.E * 0.9; w.rate = w.left / 25; h.a.wound = true; this.wounds.set(h.a, w); this.drip(h.a, w, 0.16); this.drip(h.a, w, 0.12);
   }
   // on snow it is a stain; anywhere else the red over 1 also says to add the sky's share (the shader, uFill)
-  red(x, z) { const g = this.under(x, z); return g && g.on === 'snow' ? [0.62, 0.05, 0.045] : [1.15, 0.1, 0.08]; }
+  red(x, z) { const g = this.under(x, z); return g && g.on === 'snow' ? [0.62, 0.05, 0.045] : [1.4, 0.1, 0.08]; }
   drip(a, w, s) { const id = `blood:${a.id}`; let tr = this.trails.get(id); if (!tr) this.trails.set(id, tr = { id, kind: a.kind, m: [], r: rng(seedOf(id)), own: true, blood: true }); tr.seen = this.t; if (this.world.shoreAt(a.x, a.z) < 0.1) return; const m = this.mark(tr, a.x + (tr.r() - 0.5) * 0.25, a.z + (tr.r() - 0.5) * 0.25, tr.r() * 6.28, 4, s * (0.7 + 0.6 * tr.r()), 0.95, this.red(a.x, a.z)); this.dirty = true; if (this.coop && this.coop.live) (this.out || (this.out = [])).push([a.id, a.kind, +m.x.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(1), +m.s.toFixed(3)]); }
   bleed(dt) {
     for (const [a, w] of this.wounds) {
@@ -134,7 +134,7 @@ export class Sign {
       const M = this.fauna && this.fauna.moose; for (const [i, m] of ((M && M.list) || []).entries()) if (m.alive && Math.hypot(m.x - p.x, m.z - p.z) < 200) { if (!m.signId) m.signId = `moose:${i}:${Math.round(m.x)}:${Math.round(m.z)}`; this.follow(m.signId, 'moose', m.x, m.z, false); }
       if (this.trails.size > TRAILS) { const far = [...this.trails.values()].filter((t) => t.seen < this.t - 60 && !t.m.some((m) => Math.hypot(m.x - p.x, m.z - p.z) < 60)).sort((a, b) => a.seen - b.seen)[0]; if (far) this.trails.delete(far.id); }
     }
-    const H = this.day.t.hemi; this.mat.uniforms.uFill.value = 0.075 * H.intensity * (0.3 * H.color.r + 0.59 * H.color.g + 0.11 * H.color.b);
+    const H = this.day.t.hemi; this.mat.uniforms.uFill.value = 0.135 * H.intensity * (0.3 * H.color.r + 0.59 * H.color.g + 0.11 * H.color.b);
     if (this.dirty ? (this.redraw = (this.redraw || 0) - dt) <= 0 : !(Math.hypot(p.x - this.x, p.z - this.z) < 2.5)) this.draw();
   }
   draw() {
