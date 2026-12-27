@@ -75,7 +75,7 @@ const REACH = 4.5;         // m from the sheet's middle within which the dot tak
 const SHOW = 260;          // m within which a rig is drawn
 const AHEAD = 0.9;         // m ahead of you the sheet's middle goes (you under its near half), where it will stand
 const GHOST = { ok: 0x86e29a, no: 0xe86a52 }; // fb5 D: the ghost green where it can stand, red where it can't
-const NYLON = new THREE.Color(0x5c7a58), UNDERSIDE = new THREE.Color(0x4a6347), CORD = new THREE.Color(0xd8d2b8), POLE = new THREE.Color(0x9a7a52), STAKE = new THREE.Color(0x9a958c);
+const NYLON = new THREE.Color(0x628052), NYLON2 = new THREE.Color(0x587449), HEM = new THREE.Color(0x3f5638), PATCH = new THREE.Color(0xd8c48c), UNDERSIDE = new THREE.Color(0x4a6347), CORD = new THREE.Color(0xdccba0), POLE = new THREE.Color(0xa58a68), STAKE = new THREE.Color(0xc99a62);
 
 // The pitch, phase by phase (hold.js): its name once done, what is being done meanwhile, game minutes, real seconds held
 // (fb5 D: the words a line each, short)
@@ -150,10 +150,10 @@ export function rigGeometry(r, k, ground) {
       for (const side of [-1, 1]) {
         const fx = ex + nx * SPREAD * side + r.tx * E.out * 0.1, fz = ez + nz * SPREAD * side + r.tz * E.out * 0.1;
         const F = L(fx, ground(fx, fz) - 0.06, fz), d = X.clone().sub(F).normalize(), c0 = b.count;
-        b.tube([F, X.clone().addScaledVector(d, 0.14)], (u) => 0.024 * (1 - u) + 0.017 * u, 5, TILE.BARK, POLE, { cap1: true });
+        b.tube([F, X.clone().addScaledVector(d, 0.14)], (u) => 0.03 * (1 - u) + 0.021 * u, 7, TILE.BARK, POLE, { cap1: true });
         shade(c0, 0.86);
       }
-      if (rise > 0.6) { const c0 = b.count; b.cyl(X.clone().addScaledVector(V(nx, 0, nz), -0.05), X.clone().addScaledVector(V(nx, 0, nz), 0.05), 0.03, 0.03, 6, TILE.ROPE, CORD); shade(c0, 0.92); }
+      if (rise > 0.6) { const c0 = b.count; b.cyl(X.clone().addScaledVector(V(nx, 0, nz), -0.05), X.clone().addScaledVector(V(nx, 0, nz), 0.05), 0.038, 0.038, 8, TILE.ROPE, CORD); shade(c0, 0.92); }
     } else {
       // a few turns of the line round the trunk at the tie (the trunk is thinner up there than at its foot)
       if (lineK > 0) {
@@ -161,7 +161,7 @@ export function rigGeometry(r, k, ground) {
         for (const dy of [0, -0.035]) {
           const ring = [];
           for (let q = 0; q <= 12; q++) { const a = (q / 12) * Math.PI * 2; ring.push(L(ex + Math.cos(a) * tr, E.y + dy + 0.01 * (q / 12), ez + Math.sin(a) * tr)); }
-          b.tube(ring, 0.0075, 4, TILE.ROPE, CORD);
+          b.tube(ring, 0.009, 5, TILE.ROPE, CORD);
         }
         shade(c0, 0.9);
       }
@@ -175,7 +175,7 @@ export function rigGeometry(r, k, ground) {
     for (let i = 0; i <= n; i++) { const s = lerp(s0, s1, i / n), [x, z] = at(s), u = i / n; pts.push(L(x, ridgeY(r, s) + 0.012 - sag * 4 * u * (1 - u), z)); }
     if (r.ends[1] === 'poles') { const [sx, sz] = at(r.len + END_GUY); pts.push(L(sx, ground(sx, sz) + 0.03, sz)); }
     const c0 = b.count;
-    b.tube(pts, 0.0065, 4, TILE.ROPE, CORD);
+    b.tube(pts, 0.008, 5, TILE.ROPE, CORD);
     shade(c0, 0.92);
     for (const E of ends) if (E.t === 'poles') { const [sx, sz] = at(E.s + E.out * END_GUY); stake(b, L(sx, ground(sx, sz), sz)); }
   }
@@ -204,11 +204,12 @@ export function rigGeometry(r, k, ground) {
     const c0 = b.count, tri = (pa, pb, pc, na, nb, nc, col, up) => {
       const g = pb.clone().sub(pa).cross(pc.clone().sub(pa)), want = na.clone().add(nb).add(nc).multiplyScalar(up ? 1 : -1);
       const flip = g.dot(want) < 0, q = flip ? [[pa, na], [pc, nc], [pb, nb]] : [[pa, na], [pb, nb], [pc, nc]];
-      for (const [p, nn] of q) b.vert(p, up ? nn : nn.clone().negate(), p.x, p.z, TILE.PLAIN, col);
+      for (const [p, nn] of q) b.vert(p, up ? nn : nn.clone().negate(), p.x / 1.2, p.z / 1.2, TILE.CANVAS, col);
     };
     for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
       const a = P[i][j], bb = P[i + 1][j], c = P[i + 1][j + 1], d = P[i][j + 1], na = N[i][j], nb = N[i + 1][j], nc = N[i + 1][j + 1], nd = N[i][j + 1];
-      tri(a, bb, c, na, nb, nc, NYLON, true); tri(a, c, d, na, nc, nd, NYLON, true);
+      const col = (i === 0 || i === NU - 1) && (j === 0 || j === NV - 1) ? PATCH : Math.floor(i / 2.5) % 2 ? NYLON2 : NYLON; // (sewn of four widths, its corners patched)
+      tri(a, bb, c, na, nb, nc, col, true); tri(a, c, d, na, nc, nd, col, true);
     }
     const top = b.count;
     for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
@@ -218,6 +219,8 @@ export function rigGeometry(r, k, ground) {
     // shade: the top lighter at the ridge, the underside dark (the ground under it sees little sky)
     for (let q = c0; q < top; q++) b.o[q] = 0.9 + 0.08 * Math.min(1, Math.max(0, (b.p[q * 3 + 1] + oy - (r.ga + r.gb) / 2) / 2));
     for (let q = top; q < b.count; q++) b.o[q] = 0.62;
+    // the hem all round, and a tape down the ridge
+    { const h0 = b.count, up = (p, q) => p.clone().addScaledVector(q, 0.006), R = NV / 2; for (const e of [P.map((r) => r[0]), P.map((r) => r[NV]), P[0], P[NU]]) b.tube(e, 0.013, 5, TILE.CANVAS, HEM); b.tube(P.map((r, i) => up(r[R], N[i][R])), 0.016, 5, TILE.CANVAS, HEM); shade(h0, 0.85); }
     // the top alone, for the dot's rim (the cords would read thick in it)
     sheet = new THREE.BufferGeometry();
     sheet.setAttribute('position', new THREE.Float32BufferAttribute(b.p.slice(c0 * 3, top * 3), 3));
@@ -229,7 +232,7 @@ export function rigGeometry(r, k, ground) {
       const along = end ? 1 : -1, wx = C.x + ox, wz = C.z + oz;
       const sx = wx + nx * side * GUY.out + r.tx * along * GUY.along, sz = wz + nz * side * GUY.out + r.tz * along * GUY.along;
       const S = L(sx, ground(sx, sz) + 0.03, sz), mid = C.clone().lerp(S, 0.5).add(V(0, -0.03, 0)), c1 = b.count;
-      b.tube([C, mid, S], 0.0055, 4, TILE.ROPE, CORD);
+      b.tube([C, mid, S], 0.007, 4, TILE.ROPE, CORD);
       shade(c1, 0.9);
       stake(b, L(sx, ground(sx, sz), sz));
     }
@@ -239,7 +242,7 @@ export function rigGeometry(r, k, ground) {
 }
 function stake(b, p) {
   const c0 = b.count;
-  b.box(p.clone().add(V(0, 0.035, 0)), V(1, 0, 0), V(0, 1, 0), V(0, 0, 1), 0.007, 0.05, 0.007, TILE.METAL, STAKE, { grain: 'y' });
+  b.cyl(p.clone().add(V(0.01, -0.03, 0)), p.clone().add(V(-0.02, 0.1, 0)), 0.011, 0.014, 6, TILE.WOOD, STAKE, { cap1: true });
   for (let i = c0; i < b.count; i++) b.o[i] = 0.8;
 }
 const tinyGeo = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.01, 0, 0, 0, 0.01, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); return g; };

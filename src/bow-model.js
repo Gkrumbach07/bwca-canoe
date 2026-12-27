@@ -31,16 +31,17 @@ function table(id) {
   for (let i = 0; i <= 32; i++) { const d = B.brace + (B.D - B.brace) * (i / 32); T.push(curve(B, i ? solve((k) => { const e = curve(B, k)[N]; return Math.hypot(d + e[0], e[1]) - S; }) : k0)); }
   return (tables[id] = T);
 }
-export function bowParts(id) {
-  const B = BOWS[id], b = new PropBuilder(), s = new PropBuilder(), stick = id === 'bow:stick', n = 17;
+export function bowParts(id, fat = 1) { // (fat: its icon's, or it would be a hair)
+  const B = BOWS[id], b = new PropBuilder(), s = new PropBuilder(), stick = id === 'bow:stick', n = 33;
   const pts = Array.from({ length: n }, (_, i) => V(0, -B.L + (2 * B.L * i) / (n - 1), 0));
   const maple = C(0xb06f38), dark = C(0x4a2a1a), pale = C(0xd8c092), grip = C(0x2b2320), bark = C(0x6b5d50), wrap = C(0xc9b98a);
-  if (stick) b.tube(pts, (t) => 0.0135 - 0.007 * Math.abs(2 * t - 1), 6, TILE.BARK, (p) => (Math.abs(p.y) > B.L * 0.93 ? wrap : bark), { cap0: true, cap1: true });
+  if (stick) b.tube(pts, (t) => 0.0135 - 0.007 * Math.abs(2 * t - 1), 6, TILE.BARK, (p) => { const u = Math.abs(p.y) / B.L; return u > 0.93 || (u > 0.1 && u < 0.16) ? wrap : u < 0.1 ? grip : bark; }, { cap0: true, cap1: true });
   else {
-    b.tube(pts, (t) => { const u = Math.abs(2 * t - 1); return u < 0.1 ? 0.0155 : u < 0.22 ? 0.019 : 0.0165 - 0.0075 * u; }, 8, TILE.WOOD, (p) => { const u = Math.abs(p.y) / B.L; return u < 0.13 ? grip : u < 0.26 ? dark : u > 0.94 ? pale : maple; }, { cap0: true, cap1: true });
+    b.tube(pts, (t) => { const u = Math.abs(2 * t - 1); return u < 0.1 ? 0.0165 : u < 0.22 ? 0.022 : u < 0.28 ? 0.019 : 0.0175 - 0.008 * u; }, 8, TILE.WOOD, (p) => { const u = Math.abs(p.y) / B.L; return u < 0.13 ? grip : u < 0.26 ? dark : u < 0.32 ? pale : u > 0.94 ? pale : maple; }, { cap0: true, cap1: true });
   }
   const limbs = b.build();
   if (!stick) { const P = limbs.getAttribute('position'); for (let i = 0; i < P.count; i++) { const u = Math.abs(P.getY(i)) / B.L; P.setX(i, P.getX(i) * (u < 0.24 ? 1.15 : 0.5)); } }
+  if (fat !== 1) { const P = limbs.getAttribute('position'); for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) * fat, P.getY(i), P.getZ(i) * fat); }
   s.tube([V(0, -1, 0), V(0, 0, 0), V(0, 1, 0)], 0.0021, 4, TILE.PLAIN, C(0xe6dfcc));
   const string = s.build();
   for (const g of [limbs, string]) { g.userData.p0 = g.getAttribute('position').array.slice(); g.userData.n0 = g.getAttribute('normal').array.slice(); g.boundingSphere = new THREE.Sphere(V(), 1.1); }
@@ -62,8 +63,8 @@ export function bend(id, parts, dist, fat = 1) { // fat: the string that much th
   for (let i = 0; i < P.count; i++) { const y = p0[i * 3 + 1], u = Math.abs(y); P.setXYZ(i, -d + (tx + d) * u + p0[i * 3] * fat, Math.sign(y) * ty * u, p0[i * 3 + 2] * fat); }
   P.needsUpdate = true;
 }
-export function restBow(id) {
-  const parts = bowParts(id), b = new PropBuilder(); bend(id, parts, BOWS[id].brace);
+export function restBow(id, fat = 1) {
+  const parts = bowParts(id, fat), b = new PropBuilder(); bend(id, parts, BOWS[id].brace, fat);
   // limbs along x, the flat of it on the ground: (x, y, z) → (y, z, x)
   const M = new THREE.Matrix4().set(0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1);
   for (const g of [parts.limbs, parts.string]) { g.applyMatrix4(M); b.addBuilt(g); g.dispose(); }

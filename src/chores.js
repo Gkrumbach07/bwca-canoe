@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { PropBuilder, propMaterial, TILE } from './prop-kit.js';
+import { propMaterial } from './prop-kit.js';
+import { Clay } from './clay.js';
+import { clayWood, logInto } from './gear-shapes.js';
 import { registerKind } from './tasks.js';
 import { dayOfYear } from './astro.js';
 import { word, plural } from './hud.js';
@@ -121,20 +123,22 @@ function shadeBy(geo, f) {
 // split lengths crossed on the one below, birch and pine, some split to show the pale wood. Three geometries.
 function woodpileGeometry() {
   const rng = mulberry32(911), out = [];
-  const birch = 0xcdc6b6, pine = 0x5e4a39, inner = 0xc6a77c, end = 0xcfb894;
+  const birch = 0xcdc6b6, pine = 0x5e4a39, inner = 0xdcb886;
   let y = 0;
   for (let layer = 0; layer < 3; layer++) {
-    const b = new PropBuilder(), along = layer % 2 === 0, n = 5;
+    const c = new Clay(), along = layer % 2 === 0, n = 5;
     let top = 0;
     for (let i = 0; i < n; i++) {
       const r = 0.05 + rng() * 0.026, off = (i - (n - 1) / 2) * 0.145 + (rng() - 0.5) * 0.025, h = y + r * 0.92, len = 0.6 + rng() * 0.14;
       const sl = (rng() - 0.5) * 0.08, sk = (rng() - 0.5) * 0.09, bark = rng() < 0.45 ? tone(birch, rng, 0.08) : tone(pine, rng, 0.1);
       const p0 = along ? V(-len / 2 + sl, h, off - sk) : V(off - sk, h, -len / 2 + sl), p1 = along ? V(len / 2 + sl, h + (rng() - 0.5) * 0.015, off + sk) : V(off + sk, h + (rng() - 0.5) * 0.015, len / 2 + sl);
-      const split = rng() < 0.55, up = V(Math.cos(rng() * 6.28), 0.6 + rng(), Math.sin(rng() * 6.28)).normalize();
-      b.cyl(p0, p1, r, r * 0.94, 7, TILE.BARK, bark, { arc: split ? [Math.PI * 0.1, Math.PI * 1.25] : null, flatTile: TILE.SPLIT, flatCol: tone(inner, rng, 0.08), cap0: true, cap1: true, capCol: tone(end, rng, 0.08), phase: rng() * 6, up });
+      const split = rng() < 0.55; rng(); rng(); rng(); // (as many draws as ever: the pile lies as it lay)
+      const d = p1.clone().sub(p0).normalize(), x = V(0, 1, 0).cross(d).normalize();
+      c.m.makeBasis(x, d, x.clone().cross(d)).setPosition(p0.clone().multiplyScalar(100));
+      logInto(c, p0.distanceTo(p1) * 100, r * 100, bark, tone(inner, rng, 0.08), { split, seed: i + layer * 5 });
       top = Math.max(top, h + r);
     }
-    const g = b.build();
+    const g = c.geometry({ centre: false }).geo;
     const y0 = y, y1 = top;
     shadeBy(g, (py, ny) => (0.62 + 0.38 * Math.min(1, Math.max(0, (py - y0) / Math.max(0.05, y1 - y0)))) * (ny < -0.3 ? 0.72 : 1) * (layer === 0 ? 0.9 : 1));
     out.push(g);
@@ -145,28 +149,7 @@ function woodpileGeometry() {
 // A loose piece lying on the ground, in its own frame (along x, the bottom on y = 0): a dead branch (crooked, tapering,
 // a stub of a twig or two, grey bark or birch) or a short log (a sawn length, the pale ends showing). Variant v (0..2).
 function pieceGeometry(kind, v) {
-  const rng = mulberry32(4401 + v * 97 + (kind === 'log' ? 7 : kind === 'pole' ? 13 : 0)), b = new PropBuilder();
-  const len = LENGTH[kind][v];
-  if (kind === 'pole') { // fb4 E: a straight dead pole, grey and weathered, tapering, a broken stub or two, the butt sawn
-    const r = 0.026 + v * 0.003, bark = tone(0x8b8276, rng, 0.07), pts = [];
-    for (let i = 0; i <= 4; i++) { const t = i / 4; pts.push(V(-len / 2 + len * t, r * (1 - 0.3 * t) + Math.sin(t * 2.2 + v) * 0.006, Math.sin(t * 2.7 + v) * 0.012)); }
-    b.tube(pts, (t) => r * (1 - 0.4 * t), 6, TILE.BARK, bark, { cap0: true, cap1: true });
-    for (let k = 0; k < 2; k++) { const t = 0.35 + 0.3 * k, base = pts[Math.round(t * 4)], side = k ? 1 : -1; b.tube([base.clone(), base.clone().add(V(0.05, 0.01, side * 0.06))], (q) => r * 0.38 * (1 - 0.6 * q), 4, TILE.BARK, bark, { cap1: true }); }
-  } else if (kind === 'branch') {
-    const r = 0.022 + v * 0.006, birch = v === 1, bark = birch ? tone(0xd2cbbd, rng, 0.06) : tone(0x6b5d50, rng, 0.08), pts = [];
-    for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push(V(-len / 2 + len * t, r * (1 - 0.35 * t) + Math.sin(t * 5 + v) * 0.012, Math.sin(t * 3.3 + v * 2) * 0.035)); }
-    b.tube(pts, (t) => r * (1 - 0.55 * t), 6, TILE.BARK, bark, { cap0: true, cap1: true });
-    for (let k = 0; k < 2; k++) {
-      const t = 0.3 + 0.35 * k + rng() * 0.08, base = pts[Math.round(t * 5)], side = k ? 1 : -1, l = 0.16 + rng() * 0.12;
-      b.tube([base.clone(), base.clone().add(V(l * 0.6, 0.012 + rng() * 0.02, side * l * 0.8))], (q) => r * 0.42 * (1 - 0.6 * q), 4, TILE.BARK, bark, { cap1: true });
-    }
-    if (birch) for (let k = 0; k < 3; k++) { const t = 0.15 + k * 0.3, p0 = pts[Math.round(t * 5)]; b.cyl(V(p0.x - 0.015, p0.y, p0.z), V(p0.x + 0.015, p0.y, p0.z), r * 1.04, r * 1.04, 6, TILE.BARK, tone(0x34302b, rng, 0.05)); }
-  } else {
-    const r = 0.055 + v * 0.012, birch = v === 2, bark = birch ? tone(0xd8d1c3, rng, 0.05) : tone(v === 0 ? 0x5d4c3c : 0x705f4c, rng, 0.08), end = tone(0xcdb48a, rng, 0.06);
-    b.cyl(V(-len / 2, r, 0), V(len / 2, r * 0.97, 0.01), r, r * 0.94, 9, TILE.BARK, bark, { cap0: true, cap1: true, capCol: end, phase: rng() * 6 });
-    if (birch) for (let k = 0; k < 3; k++) { const x = -len / 2 + len * (0.2 + k * 0.28); b.cyl(V(x - 0.012, r, 0), V(x + 0.012, r, 0), r * 1.03, r * 1.03, 9, TILE.BARK, tone(0x3a342d, rng, 0.05)); }
-  }
-  return shadeBy(b.build(), (py, ny) => (ny < -0.35 ? 0.55 : 0.78 + 0.22 * Math.min(1, py / 0.12)));
+  return shadeBy(clayWood(kind, v, LENGTH[kind][v]), (py, ny) => (ny < -0.35 ? 0.55 : 0.78 + 0.22 * Math.min(1, py / 0.12)));
 }
 // many pieces in one geometry: each variant's buffers moved by its piece's matrix (positions and normals), the rest copied
 function mergePieces(list, geos) {

@@ -779,7 +779,7 @@ function picture(id, w0, h0) {
   c.scale(dpr, dpr);
   const A = iconArt(id);
   if (A) { // the picture of its model (icon-atlas.js), as large as it goes, turned if the box is the other way than it is
-    if (Math.min(w, h) >= 36) { const top = h >= 70 ? 9 : 5; c.translate(0, top); h -= top; } // (a cell's name is written along its top)
+    if (Math.min(w, h) >= 36 && Math.max(w, h) > 44) { const top = h >= 70 ? 9 : 5; c.translate(0, top); h -= top; } // (a cell's name is written along its top)
     const turn = (A.w > A.h * 1.6 && h > w * 1.6) || (A.h > A.w * 1.6 && w > h * 1.6); if (turn) { c.translate(w, 0); c.rotate(Math.PI / 2); [w, h] = [h, w]; }
     const s = Math.min(w / A.w, h / A.h); c.imageSmoothingQuality = 'high'; c.drawImage(A.img, A.x, A.y, A.w, A.h, (w - A.w * s) / 2, (h - A.h * s) / 2, A.w * s, A.h * s);
     CACHE.set(ck, cv); return cv;
@@ -808,7 +808,7 @@ function copyOf(src, w, h) {
 // The contract's icon: item id's picture in a size × size box (48 by default), as a new canvas
 export function icon(itemId, size = 48) { return copyOf(picture(itemId, size, size), size, size); }
 // an item's picture at its footprint (w × h cells, unturned), as a new canvas
-export function iconAt(itemId, wPx, hPx) { return copyOf(picture(itemId, wPx, hPx), wPx, hPx); }
+export function iconAt(itemId, wPx, hPx) { const cv = copyOf(picture(itemId, wPx, hPx), wPx, hPx), d = itemDef(itemId); if (iconKey(d, itemId) || (d && typeof d.draw === 'function') || iconArt(itemId)) cv.dataset.own = 1; return cv; } // (own: a picture, not a paper tag with its name)
 // a data url of the picture (for markup that wants an <img>)
 const URLS = new Map();
 export function iconUrl(itemId, wPx = 48, hPx = wPx) { const k = `${itemId}|${wPx}x${hPx}`; let u = URLS.get(k); if (!u) { u = picture(itemId, wPx, hPx).toDataURL(); URLS.set(k, u); } return u; }
@@ -1006,7 +1006,7 @@ class Grid {
     it.dataset.uid = e.uid; it.dataset.id = e.id;
     const pic = iconAt(e.id, uw * CELL - 4, uh * CELL - 4); pic.className = `ig-pic${e.rot ? ' rot' : ''}`;
     it.appendChild(pic);
-    it.appendChild(mk('span', 'ig-nm', esc(gridName(d, w) || e.id)));
+    if (shelf || w * h > 1 || !pic.dataset.own) it.appendChild(mk('span', 'ig-nm', esc(gridName(d, w) || e.id))); // (a one-cell thing is told by its picture; its name is in its tip)
     const st = d ? d.stack || 1 : 1;
     if ((e.qty || 1) > 1 || st > 1) it.appendChild(mk('span', 'ig-qty', String(e.qty || 1)));
     if (e.data && Number.isFinite(e.data.length)) it.appendChild(mk('span', 'ig-qty ig-len', fmtIn(e.data.length))); // (tuning, the content join's leftover: a line above the raw or eat mark, not on it)

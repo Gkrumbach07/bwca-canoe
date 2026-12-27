@@ -9,6 +9,7 @@
 //   clayPot(item, { open, food, down }) → a pot's geometry, for the grate (cook.js) and the hand (containers.js)
 //   clayBarrel, clayBucket, clayTackle → the containers' geometries at the sizes given
 import { TILE } from './prop-kit.js';
+import { addGear } from './gear-shapes.js';
 import { Clay, P, hex, mix, dark, pale, hash, way, hoop, ring, coil } from './clay.js';
 
 const PI = Math.PI, { PLAIN, WOOD, BARK, CANVAS, ROPE } = TILE;
@@ -384,6 +385,7 @@ shape('pie', 'stand', 0.26, (c) => {
 });
 shape('berrypail', 'stand', 0.17, (c) => berries(c, 'snack:wildblue', hex(0x3f4f8a)));
 
+addGear(shape, H); // (the rods' kin, the wood, the game and the rest: gear-shapes.js)
 export const CLAY_KEYS = Object.keys(S);
 export function clayModel(key, o) {
   const s = S[key]; if (!s) return null;

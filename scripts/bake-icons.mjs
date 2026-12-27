@@ -20,10 +20,13 @@ const VIEW = {
   glassbottle: [12, -8], butt: [30, 0, -24], lens: [0, 0], foxfire: [24, -16, 12], pie: [48, 20], berrypail: [18, -14],
   pack: [12, -22], barrel: [14, -20], bucket: [14, -34], tacklebox: [20, -20], pot: [18, 76], junespot: [14, 84], tradekettle: [18, 76], chaga: [20, -16],
 };
-const LURE = { jig: 28, jigminnow: 28, spinner: 24, spinnerbait: 24, spoon: 28, silverminnow: 28, copperspoon: 28 }; // the rest, the plugs: 26
-// drawn by hand still: these only borrow another thing's model in the world (a hammock is a tarp's sack there)
-// (and the clean water and the lake's are told apart by their drops; the map in its case reads better drawn)
-const BY_HAND = ['pfd', 'hammock', 'nightline', 'cards', 'water:lake', 'water:clean', 'mapcase'];
+Object.assign(VIEW, { // (gear-shapes.js's)
+  paddle: [0, 0], rod: [0, 0], mapcase: [0, 0], grate: [34, -24], stringer: [0, 0], bow: [0, 0], arrow: [0, 24], spear: [0, 0], doughstick: [0, 0], branch: [0, 0], log: [24, 0], pole: [0, 0], firewood: [20, -36], stone: [40, -20],
+  cord: [10, -24], hide: [12, -8, 78], feather: [0, 0, -24], harmonica: [26, -14], game: [0, 0], trashbag: [14, -10], hammock: [6, 0, 90], nightline: [0, 0], cards: [0, 0], pfd: [0, 0],
+});
+const LURE = { jig: 28, jigminnow: 28, spinner: 14, spinnerbait: 24, spoon: 28, silverminnow: 28, copperspoon: 28, crankbait: 38 }; // the rest, the plugs: 26
+// drawn by hand still: the clean water and the lake's are told apart by their drops
+const BY_HAND = ['water:lake', 'water:clean'];
 
 const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await (await b.newContext({ viewport: { width: 800, height: 500 } })).newPage(); let bad = 0;

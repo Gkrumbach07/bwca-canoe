@@ -28,6 +28,7 @@ import { paddleMesher, PADDLE_COLORS } from './gear.js';
 import * as gearKit from './gear.js';
 import { itemDef } from './items.js';
 import { modelGeometry, holdMatrix, mergeModels, itemMaterial, cordGeometry } from './item-models.js';
+import { clayRod, clayMapCase } from './gear-shapes.js';
 import { clayBarrel, clayBucket, clayTackle, clayPot } from './clay-shapes.js';
 
 const C = (h) => new THREE.Color(h);
@@ -48,7 +49,6 @@ const PADDLE_LOOKS = {
   carbon: { shaft: 0x2a2c2e, blade: 0x262829, tip: 0x1c1d1e, grip: 0x3a3c3e },     // carbon, black
   ottertail: { shaft: 0xb0784a, blade: 0xa86c42, tip: 0x3a2a1d, grip: 0x9a6640 }, // cherry
 };
-const ROD_COLORS = { rod: { blank: COL.rodBlank, reel: COL.reel }, rodmh: { blank: 0x23303a, reel: 0x3b3f45 }, rodpro: { blank: 0x3a4630, reel: 0xc9a04a } };
 
 // ------------------------------------------------------------------------------------------------------------------
 // the shapes
@@ -77,24 +77,13 @@ const barrelGeometry = (key) => plain(clayBarrel(BARREL[key].R, BARREL[key].H, k
 const bucketGeometry = () => plain(clayBucket(BUCKET.R, BUCKET.H));
 const tackleGeometry = () => plain(clayTackle(BOX));
 const potGeometry = (id) => plain(clayPot(id, { scale: ((itemDef(id) || {}).pot || {}).scale || 1 }));
-// the map case: a flat clear sleeve with an edge, standing on its narrow side
-function mapcaseGeometry() {
-  const m = new Mesher();
-  boxAt(m, V(0, 0.2, 0), 0.16, 0.2, 0.012, C(COL.mapcase), 6);
-  tubeAlong(m, [V(-0.16, 0.4, 0), V(0.16, 0.4, 0)], 0.008, C(COL.mapEdge), 5);
-  return m.geometry();
-}
-// a rod in its stowed state: the cork grip and the reel at the butt (y 0), the blank up to the tip
-function rodGeometry(look = ROD_COLORS.rod) {
-  const m = new Mesher(), cork = C(look.cork ?? COL.cork), blank = C(look.blank), reel = C(look.reel);
-  loft(m, [[0, 0.013, blank], [0.02, 0.014, cork], [0.3, 0.012, cork], [0.34, 0.009, blank], [0.8, 0.0065, blank], [1.4, 0.0042, blank], [ROD_LEN, 0.002, blank]].map(([y, r, col]) => ringPts(V(0, y, 0), V(1, 0, 0), V(0, 0, 1), 7, r, { col })), { capStart: true, capEnd: true });
-  boxAt(m, V(0.04, 0.36, 0), 0.025, 0.03, 0.022, reel, 3);
-  return m.geometry();
-}
+// the map case and a rod in its stowed state (the butt at y 0, the reel toward +x): gear-shapes.js's
+const mapcaseGeometry = () => plain(clayMapCase());
+const rodGeometry = (look) => plain(clayRod(look, { fat: 0.5, long: ROD_LEN * 100 - 1 }));
 // content D: an iron-shod ash setting pole, laid as a rod is (y 0 the butt)
 function poleGeometry() {
   const m = new Mesher(), ash = C(0xc2a070), iron = C(0x3a3a38);
-  loft(m, [[0, 0.016, iron], [0.12, 0.018, iron], [0.13, 0.019, ash], [POLE_LEN, 0.016, ash]].map(([y, r, col]) => ringPts(V(0, y, 0), V(1, 0, 0), V(0, 0, 1), 8, r, { col })), { capStart: true, capEnd: true });
+  loft(m, [[0, 0.004, iron], [0.04, 0.02, iron], [0.09, 0.027, iron], [0.24, 0.025, iron], [0.241, 0.02, ash], [1.6, 0.0205, ash], [POLE_LEN, 0.016, ash]].map(([y, r, col]) => ringPts(V(0, y, 0), V(1, 0, 0), V(0, 0, 1), 8, r, { col })), { capStart: true, capEnd: true });
   return m.geometry();
 }
 function ropeGeometry() { const m = new Mesher(); tubeAlong(m, [V(0, 0, 0), V(0, 1, 0)], 0.006, C(COL.rope), 5); return m.geometry(); }
@@ -245,8 +234,8 @@ export class ContainerView {
   // a rod's colours: stream C's ROD_LOOKS in gear.js when it has them (ROD_COLORS-shaped: blank, reel, cork, by id), else ours
   rodLook(id) {
     const L = gearKit.ROD_LOOKS && id ? gearKit.ROD_LOOKS[id] : null;
-    if (L && (Number.isFinite(L.blank) || Number.isFinite(L.reel))) return { blank: L.blank ?? COL.rodBlank, reel: L.reel ?? COL.reel, cork: L.cork ?? COL.cork };
-    return ROD_COLORS[id] || ROD_COLORS.rod;
+    if (L && (Number.isFinite(L.blank) || Number.isFinite(L.reel))) return { blank: L.blank ?? COL.rodBlank, reel: L.reel ?? COL.reel, cork: L.cork ?? COL.cork, thread: L.thread };
+    return gearKit.ROD_LOOKS.rod;
   }
   meshKey(id) {
     const d = itemDef(id); if (!d) return null;

@@ -2869,13 +2869,13 @@ function buildCampsite(ctx, c, pieces, ledges) {
     b.cyl(p0, p1, r, r * 0.9, 6, TILE.BARK, C(0x2b2724), { cap0: true, cap1: true, capCol: C(0x7d766c), phase: crng() });
   }
   // the grate: a frame of flat bar, round bars across it, angle-iron legs into the ground, a back rail
-  const gy = fy + 0.3, ga = Math.atan2(backZ, backX), gX = V(-Math.sin(ga), 0, Math.cos(ga)), gZ = V(Math.cos(ga), 0, Math.sin(ga)), Y = V(0, 1, 0), iron = C(0xffffff);
+  const gy = fy + 0.3, ga = Math.atan2(backZ, backX), gX = V(-Math.sin(ga), 0, Math.cos(ga)), gZ = V(Math.cos(ga), 0, Math.sin(ga)), Y = V(0, 1, 0), iron = C(0xffffff), rust = C(0xe0a58c); // (the Unity game's: stout bars, rusted legs; the bars' tops where they were)
   const GP = (u, y, w) => L(fx + gX.x * u + gZ.x * w, y, fz + gX.z * u + gZ.z * w);
-  for (const w of [-0.26, 0.26]) b.box(GP(0, gy, w), gX, Y, gZ, 0.42, 0.014, 0.012, TILE.METAL, iron, { grain: 'x' });
-  for (const u of [-0.41, 0.41]) b.box(GP(u, gy, 0), gX, Y, gZ, 0.012, 0.014, 0.26, TILE.METAL, iron, { grain: 'z' });
-  for (let k = 0; k < 9; k++) { const u = -0.36 + k * 0.09; b.cyl(GP(u, gy + 0.012, -0.25), GP(u, gy + 0.012, 0.25), 0.008, 0.008, 4, TILE.METAL, iron, {}); }
-  for (const [u, w] of [[-0.4, -0.25], [0.4, -0.25], [-0.4, 0.25], [0.4, 0.25]]) { const x = fx + gX.x * u + gZ.x * w, z = fz + gX.z * u + gZ.z * w, g = H(x, z) - 0.22; b.box(L(x, (g + gy) / 2, z), gX, Y, gZ, 0.016, (gy - g) / 2, 0.016, TILE.METAL, iron, { grain: 'y' }); }
-  b.cyl(GP(-0.41, gy + 0.16, 0.26), GP(0.41, gy + 0.16, 0.26), 0.009, 0.009, 4, TILE.METAL, iron, {});
+  for (const w of [-0.26, 0.26]) b.box(GP(0, gy, w), gX, Y, gZ, 0.43, 0.018, 0.02, TILE.METAL, iron, { grain: 'x' });
+  for (const u of [-0.41, 0.41]) b.box(GP(u, gy, 0), gX, Y, gZ, 0.02, 0.018, 0.26, TILE.METAL, iron, { grain: 'z' });
+  for (let k = 0; k < 7; k++) { const u = -0.333 + k * 0.111; b.cyl(GP(u, gy + 0.007, -0.25), GP(u, gy + 0.007, 0.25), 0.013, 0.013, 5, TILE.METAL, iron, {}); }
+  for (const [u, w] of [[-0.4, -0.25], [0.4, -0.25], [-0.4, 0.25], [0.4, 0.25]]) { const x = fx + gX.x * u + gZ.x * w, z = fz + gX.z * u + gZ.z * w, g = H(x, z) - 0.22; b.box(L(x, (g + gy) / 2, z), gX, Y, gZ, 0.022, (gy - g) / 2, 0.022, TILE.METAL, rust, { grain: 'y' }); }
+  b.cyl(GP(-0.41, gy + 0.16, 0.26), GP(0.41, gy + 0.16, 0.26), 0.013, 0.013, 5, TILE.METAL, iron, {});
   for (const u of [-0.41, 0.41]) b.box(GP(u, gy + 0.08, 0.26), gX, Y, gZ, 0.01, 0.08, 0.01, TILE.METAL, iron, { grain: 'y' });
   // the bench: a split log, flat face up, on two rounds standing in the ground
   const bx = fx + Math.cos(a) * 2.6, bz = fz + Math.sin(a) * 2.6, ax = -Math.sin(a), az = Math.cos(a);
