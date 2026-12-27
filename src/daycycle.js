@@ -25,13 +25,15 @@ const T = {
   // the fill stays blue right down to the horizon, with the golden hour in the key and the sky's own band
   sunColor: [0x000000, 0x000000, 0xff7a3a, 0xffb05c, 0xffc884, 0xffe6bc],
   sunInt: [0, 0, 0.6, 2.0, 2.1, 2.2],
-  hemiSky: [0x121a2a, 0x263347, 0x7088ac, 0x78a0bc, 0x86b2cc, 0x86b8d6],
-  hemiGround: [0x0b0e12, 0x1a1d1a, 0x4a3e3a, 0x6a5a50, 0x7a7462, 0x847e68], // by day the bounce off sunlit ground is warm and not small
+  // (the moonless night, 2026-12-26: it was nearly black; the starlight now tells the sky, the water and the shore apart,
+  // the sky's rim palest, then the water that mirrors it, the shore a dark shape: still far under the headlamp)
+  hemiSky: [0x46587a, 0x4a5d7e, 0x7088ac, 0x78a0bc, 0x86b2cc, 0x86b8d6],
+  hemiGround: [0x1c2326, 0x24292a, 0x4a3e3a, 0x6a5a50, 0x7a7462, 0x847e68], // by day the bounce off sunlit ground is warm and not small
   // the fill carries every shaded side by itself now the toon ramp's floor (a quarter of the key on any face
   // turned from the sun) is gone: about a third of the key on flat ground by day (pass 1, smooth light)
   // the golden-hour keys (3 and 10 degrees) carry a little more fill than the light alone would, so ground in full
   // shade at 16:30-17:30 in October reads as cool shade, not a hole, while the key's warm side keeps its contrast
-  hemiInt: [0.35, 0.45, 0.85, 1.2, 1.3, 1.2],
+  hemiInt: [1.5, 1.4, 0.85, 1.2, 1.3, 1.2],
   // the air (fog.js): two colour ramps by distance, one looking away from the sun and one looking into it. Each
   // key gives each ramp a mid colour (the band a few hundred metres out, where the haze starts to take things)
   // and a far colour (where the far shore goes flat); the amount follows AMOUNT below with its distances
@@ -39,11 +41,11 @@ const T = {
   // blue, never lilac), into a low sun warm (orange-yellow) and bright. The far colours sit a step darker than
   // the sky's horizon so the far shore stays a shape against it. fogSky is the haze looking up; fogDesat how
   // much the mid band greys what it covers.
-  fogMid: [0x131a2a, 0x26314e, 0x71889e, 0x86a6b2, 0x84aeba, 0x80aebc],
-  fogFar: [0x1b2639, 0x283450, 0x94a6b8, 0xb4cace, 0xb2d0d4, 0xacd0d6],
-  fogSunMid: [0x131a2a, 0x3a3858, 0xd09078, 0xf0b878, 0xe4cca0, 0xc4ccd0],
-  fogSunFar: [0x1b2639, 0x4e4462, 0xe8a888, 0xffd498, 0xf2dcb8, 0xd8e0e4],
-  fogSky: [0x070d18, 0x14223a, 0x3e5a86, 0x5b7fb0, 0x6b97c4, 0x74a4d2],
+  fogMid: [0x24334c, 0x2c3a58, 0x71889e, 0x86a6b2, 0x84aeba, 0x80aebc],
+  fogFar: [0x32456a, 0x374868, 0x94a6b8, 0xb4cace, 0xb2d0d4, 0xacd0d6],
+  fogSunMid: [0x24334c, 0x3a3858, 0xd09078, 0xf0b878, 0xe4cca0, 0xc4ccd0],
+  fogSunFar: [0x32456a, 0x4e4462, 0xe8a888, 0xffd498, 0xf2dcb8, 0xd8e0e4],
+  fogSky: [0x111d33, 0x1c2d4a, 0x3e5a86, 0x5b7fb0, 0x6b97c4, 0x74a4d2],
   fogReach: [1.25, 1.1, 0.9, 0.85, 0.95, 1.0],
   fogDesat: [0.3, 0.35, 0.35, 0.3, 0.3, 0.3],
   // the blend toward the sun-ward ramp: pow(cos(angle to the sun), sunwardPow) * sunwardAmt
@@ -54,17 +56,17 @@ const T = {
   // and toward it the warm bands reach higher (skyLift). By day every warm stop is yellow-orange (green well above
   // blue) and every cool one cyan-blue (green above red), so no blend between them can go violet; pink and violet
   // are the sky's at dusk and night only (keys -5 and -1)
-  zenith: [0x060c1a, 0x0f1f3a, 0x2a4c78, 0x3f7ca8, 0x4a88b0, 0x4a92bc],
-  skyMid: [0x0a1224, 0x1c2d4c, 0xc49a94, 0xd6d4b4, 0xb4d0d2, 0x8fc4d6],
-  horizon: [0x222f46, 0x2e3d58, 0xe49464, 0xf0c084, 0xeedfba, 0xe4ecda],
+  zenith: [0x192a48, 0x1c3154, 0x2a4c78, 0x3f7ca8, 0x4a88b0, 0x4a92bc],
+  skyMid: [0x1f304f, 0x283d62, 0xc49a94, 0xd6d4b4, 0xb4d0d2, 0x8fc4d6],
+  horizon: [0x3e5478, 0x425673, 0xe49464, 0xf0c084, 0xeedfba, 0xe4ecda],
   skyGlowAmt: [0, 0.3, 0.6, 0.3, 0.14, 0.08],
   skyGlowPow: [8, 3, 3, 4, 6, 8],
   skyLift: [0, 0.6, 1.0, 0.9, 0.5, 0.1], // how much higher the warm bands reach looking toward the sun (sky.js)
   skySun: [0x000000, 0x5a3a48, 0xff9858, 0xffd080, 0xffe4b4, 0xfff2cc],
   ground: [0x0d1210, 0x1e241e, 0x5e5a4a, 0x80765a, 0x8e9a7e, 0x9aa58a],
-  cloudTop: [0x1f2634, 0x2e3648, 0xffb080, 0xffd4a4, 0xfce6c0, 0xfdeec8],
-  cloudBase: [0x101522, 0x1c2434, 0x7c6a6c, 0xa89a92, 0xc2b69c, 0xc8ba98],
-  moonInt: [0.3, 0.22, 0.08, 0, 0, 0],
+  cloudTop: [0x33415a, 0x3a465c, 0xffb080, 0xffd4a4, 0xfce6c0, 0xfdeec8],
+  cloudBase: [0x1b2538, 0x222c40, 0x7c6a6c, 0xa89a92, 0xc2b69c, 0xc8ba98],
+  moonInt: [0.8, 0.5, 0.08, 0, 0, 0],
   stars: [1, 0.6, 0.05, 0, 0, 0],
   // the grade (post.js), in display values after the tone map: exposure, saturation, and a five-point curve
   // per channel (out at in = 0, 1/4, 1/2, 3/4, 1). Lifting a channel's low end tints the shade, its top end the
@@ -234,6 +236,9 @@ export class DayCycle {
     return smoothstep(rise - 1.3, rise - 0.2, this.hours) * (1 - smoothstep(rise + 0.6, rise + 2.6, this.hours)) * (0.7 + 0.6 * this.season.cold);
   }
 
+  // how far the fill is the night's own (0 by day .. 1 once the dusk has gone)
+  get starlit() { return 1 - smoothstep(-10, -4, this.elevation); }
+
   lerpColor(key, out) {
     const [a, b, t] = this._seg;
     return out.copy(colors[key][a]).lerp(colors[key][b], t);
@@ -316,7 +321,7 @@ export class DayCycle {
     // brightest thing in an overcast dusk)
     const wu = t.water.uniforms;
     wu.uFoam.value.copy(this.lerpColor('foam', c));
-    if (wu.uFoamNight) wu.uFoamNight.value.set(0, NIGHT_GLOW.foam); // round A-E: no night floor until applyWeather says
+    if (wu.uFoamNight) wu.uFoamNight.value.set(this.starlit, NIGHT_GLOW.foam); // round A-E: the night's fill is a floor, not a light on white water; applyWeather adds the deck's
     if (wu.uIce) wu.uIce.value = this.season.ice;
     wu.uSunDir.value.copy(this.sunDir.y > 0.02 ? this.sunDir : this.moonDir);
     // the grade and the god rays (post.js)
@@ -364,13 +369,13 @@ export class DayCycle {
     const glow = night * deck;
     if (glow > 0.001) {
       t.hemi.color.lerp(_glow, NIGHT_GLOW.fill * glow);
-      t.hemi.intensity = Math.max(t.hemi.intensity, (NIGHT_GLOW.floor + moonFull * 0.8 * 0.6) * glow);
+      t.hemi.intensity += (NIGHT_GLOW.floor + moonFull * 0.3 - t.hemi.intensity) * glow; // (the starlight's fill gives way to the deck's own)
     }
     // round A-E: white water (the hull's water line, the wake, the whitecaps, the lap) takes the floor as the water's own
     // surface does, not at its albedo (water.js glslWaterOwn): it read pale blue-white, the brightest thing on the water.
     // Fully so once the floor is NIGHT_GLOW.foamOn on (by 21:30 in July, the sun 4 degrees down under cloud)
     const wn = t.water.uniforms.uFoamNight;
-    if (wn) wn.value.set(smoothstep(0, NIGHT_GLOW.foamOn, glow), NIGHT_GLOW.foam);
+    if (wn) wn.value.set(Math.max(this.starlit, smoothstep(0, NIGHT_GLOW.foamOn, glow)), NIGHT_GLOW.foam);
     // the cloud's own colour
     const DC = toGrey(_dc.copy(colors.cloudBase[this._seg[0]]).lerp(colors.cloudBase[this._seg[1]], this._seg[2]), 1, 1.05 * bright);
     if (glow > 0.001) DC.lerp(_glow, NIGHT_GLOW.deck * glow);
@@ -474,7 +479,7 @@ const _white = new THREE.Color(1, 1, 1), _dc = new THREE.Color(), _far = new THR
 // water is lit as the water's own surface is, this much brighter than it (water.js glslWaterOwn), wholly so from
 // foamOn of the floor (night x deck) up
 const _glow = new THREE.Color(0x7c8898);
-export const NIGHT_GLOW = { fill: 0.75, floor: 0.5, deck: 0.3, haze: 0.3, foam: 2.4, foamOn: 0.75 };
+export const NIGHT_GLOW = { fill: 0.75, floor: 0.75, deck: 0.3, haze: 0.3, foam: 2.4, foamOn: 0.75 };
 // a colour toward the neutral (a breath of blue in it) of its own luminance times bright, by k
 function toGrey(col, k, bright = 1) {
   const l = (0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b) * bright;

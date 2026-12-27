@@ -4,6 +4,7 @@ import { QH, QS } from './scale.js'; // the small map
 import * as THREE from 'three';
 import { glslWaves, glslRipples, waveHeight, windWeights, windHeight, N as WAVE_DIRS, CHOP, CHOP_W, CHOP_PH } from './waves.js';
 import { glslNoise } from './shading.js';
+import { fogState } from './fog.js';
 import { SNOW } from './snow.js';
 import * as Sky from './sky.js';
 import { groundUniforms } from './terrain.js';
@@ -725,7 +726,8 @@ const frag = /* glsl */ `
     }
     float ra = refl.a;
     ra *= 1.0 - 0.6 * gale * smoothstep(0.0, 1.0, rough + 0.3);   // a wind takes the picture off the water
-    vec3 mirrored = refl.rgb / max(refl.a, 1e-3) * mix(vec3(0.8), vec3(0.6, 0.86, 0.95), 0.6 * (1.0 - bog));   // a darker picture than the shore itself. The pass clears to transparent black: its colour comes premultiplied
+    vec3 dim = mix(vec3(0.8), vec3(0.6, 0.86, 0.95), 0.6 * (1.0 - bog));
+    vec3 mirrored = refl.rgb / max(refl.a, 1e-3) * dim;   // a darker picture than the shore itself. The pass clears to transparent black: its colour comes premultiplied
     // the sun's glint, wherever a ripple mirrors the sun into the eye: at a low sun a path of sparkles across the
     // water toward it with a soft sheen under them, at noon a faint sheen; never where the shore hides the sun
     vec3 H = normalize(uSunDir + v);
@@ -740,7 +742,9 @@ const frag = /* glsl */ `
     float wObj = F * ra;
     vec3 rest = (F * (1.0 - ra) * sky + (1.0 - F) * ab * body + G) / max(A - wObj, 1e-4);
     #ifdef USE_FOG
-      rest = fogApply(rest, vFogDir);
+      vec4 air = fogAt(vFogDir);
+      rest = mix(mix(rest, vec3(dot(rest, vec3(0.2126, 0.7152, 0.0722))), air.a * fogParams.z), air.rgb, air.a);
+      mirrored += air.rgb * air.a * (1.0 - dim);   // only the picture is darker: the haze in front of it is the land's
     #endif
     vec3 col = mix(rest, mirrored, wObj / max(A, 1e-4));
     // the shore: where the wind raises a lap, a pale broken line where it runs up the beach and the rock, its width
@@ -1319,7 +1323,9 @@ export class WaterSystem {
     const bg = scene.background, auto = scene.matrixWorldAutoUpdate;
     scene.background = null;
     scene.matrixWorldAutoUpdate = false;
+    fogState.air[2] = Math.max(0.01, _camPos.y - level); // (fog.js: the air on the way down to the water and up again)
     const ok = R.render(renderer, scene, camera, level, (1 << REFLECT_LAYER) | (1 << REFLECT_SHORE_LAYER));
+    fogState.air[2] = 0;
     scene.background = bg;
     scene.matrixWorldAutoUpdate = auto;
     for (let i = 0; i < saved.length; i += 3) { const m = saved[i]; m.visible = true; m.geometry = saved[i + 1]; m.count = saved[i + 2]; }
