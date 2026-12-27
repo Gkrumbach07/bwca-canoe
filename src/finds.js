@@ -26,7 +26,7 @@ const DIV = SMALL ? 2 : 3, DRAW = 420, SHADOW = 130, EDGE = 14, TRIES = 400;
 const RULES = {
   splitRock: { p: 0.16, shore: [4, 32], flat: 0.26, r: 3 }, chimney: { p: 0.035, shore: [9, 48], flat: 0.18, r: 2.9, bare: true }, boiler: { p: 0.012, shore: [7, 40], flat: 0.16, r: 3.4 },
   driftwood: { p: 0.16, shore: [0.8, 2.6], flat: 0.24, r: 1.3 }, ospreyTree: { p: 0.05, shore: [-2, 1.5], flat: 0.4, r: 2.2 },
-  gullRock: { p: 0.14, shore: [-80, -16], depth: [0.6, 3.2] }, boomCrib: { p: 0.035, shore: [-16, -6.5], depth: [0.7, 2.2] }, ribs: { p: 0.05, shore: [-14, -4.5], depth: [0.3, 1.1] },
+  gullRock: { p: 0.14, shore: [-80, -16], depth: [0.6, 3.2] }, boomCrib: { p: 0.02, shore: [-16, -6.5], depth: [0.7, 2.2] }, ribs: { p: 0.025, shore: [-14, -4.5], depth: [0.3, 1.1] },
   bogRaft: { p: 0.2, shore: [-34, -12], depth: [0.4, 4], bog: true },
 };
 const DRY = new Set([KIND.none, KIND.upland, KIND.rock, KIND.boulder, KIND.sand]);
