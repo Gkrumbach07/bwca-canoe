@@ -7,6 +7,7 @@ import { aquaticAtlas, aquaticUV } from './aquatic-textures.js';
 import { SWAY, glslSway } from './wind.js';
 import { REGION } from './placement.js';
 import { applySnow } from './snow.js';
+import { COVER, coverFor } from './coverage.js';
 
 // The lake plants (docs/look.md: crisp graphic clumps that sit in the water). Placement runs in the build worker
 // (placement.js placeAquatic); this file turns a tile's bins into instanced meshes in tile-local coordinates that
@@ -258,29 +259,31 @@ const vertexBody = (kind) => INSTANCE_ORIGIN + /* glsl */ `
   }`;
 const PLANT_DECL = 'uniform float uGrow, uRiceGrow, uIceHide;\nattribute float aPart;\nvarying vec2 vAqUv;\nvarying float vAqPart;\n' + glslSway;
 const fragCut = /* glsl */ `
-  vec4 aq = texture2D( uAquaMap, vAqUv );
+  vec4 aq = texture2D( uAquaMap, vAqUv, uLodBias );
   vec2 tsz = vAqUv * 1024.0;
-  float lod = max( 0.0, 0.5 * log2( max( dot( dFdx( tsz ), dFdx( tsz ) ), dot( dFdy( tsz ), dFdy( tsz ) ) ) ) );
+  float lod = max( 0.0, 0.5 * log2( max( dot( dFdx( tsz ), dFdx( tsz ) ), dot( dFdy( tsz ), dFdy( tsz ) ) ) ) + uLodBias );
   float aqA = aq.a * ( 1.0 + lod * 0.28 );
   aqA = clamp( ( aqA - 0.5 ) / max( fwidth( aqA ), 1e-4 ) + 0.5, 0.0, 1.0 );
-  if ( aqA <= 0.0 || ( vAqPart > 0.5 && uBloom < 0.5 ) ) discard;`;
+  // (no samples to spread the edge over: cut at its middle, or every stem stands a pixel wider)
+  if ( aqA <= 0.0 || ( uCardCover < 0.5 && aqA < 0.5 ) || ( vAqPart > 0.5 && uBloom < 0.5 ) ) discard;`;
 function makeAquaticMaterial(water, kind) {
   const m = makeLookMaterial({ side: THREE.DoubleSide, alphaToCoverage: true }, {
     wrap: FOLIAGE_WRAP, name: `look-aquatic-${kind}`,
     compile: (shader) => {
-      addSurface(shader, water, { ...AQUA, ...SWAY }, PLANT_DECL);
+      addSurface(shader, water, { ...AQUA, ...SWAY, ...COVER }, PLANT_DECL);
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertexBody(kind));
       const tan = kind === 1 || kind === 3 || kind === 4
         ? '\n  if ( vAqPart < 0.5 ) { float l = dot( diffuseColor.rgb, vec3( 0.3, 0.5, 0.2 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.55, 0.4, 0.2 ) * ( 0.35 + 1.6 * l ), uTan ); }'
         : '';
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uAquaMap;\nuniform float uBloom, uTan;\nvarying vec2 vAqUv;\nvarying float vAqPart;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uAquaMap;\nuniform float uBloom, uTan, uCardCover, uLodBias;\nvarying vec2 vAqUv;\nvarying float vAqPart;')
         .replace('#include <map_fragment>', fragCut + '\n  diffuseColor.rgb *= aq.rgb;\n  diffuseColor.a = aqA;' + tan)
         .replace('#include <normal_fragment_begin>', noFlip);
       // the reeds on land (thicket.js) stand in the snow, their feet buried (snow.js); the lake's are under the ice
       if (kind === 4) applySnow(shader, { foot: true, lie: '0.15' });
     },
   });
+  m.onBeforeRender = coverFor;
   return m;
 }
 // the reeds' shadows: the same ride, sway and cut in the depth pass

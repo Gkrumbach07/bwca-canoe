@@ -10,6 +10,7 @@
 //     (the water, the leaves in the wind and the animals, whose motion is not known, rest on this alone).
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { VIEW } from './coverage.js';
 
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 const BOX = { paddle: [new THREE.Vector3(-2.9, 0.02, -0.95), new THREE.Vector3(2.9, 1.7, 0.95)], walk: [new THREE.Vector3(-0.9, 0.06, -0.6), new THREE.Vector3(0.9, 2.2, 0.6)] };
@@ -20,6 +21,7 @@ export class TemporalPass extends Pass {
     this.needsSwap = false;
     this.enabled = false;
     this.camera = camera;
+    this.box = BOX;
     this.follow = null;           // () => { matrix, kind }: the frame that moves with the player (main.js)
     const target = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.now = target(); this.then = target();
@@ -30,7 +32,7 @@ export class TemporalPass extends Pass {
       uLow: { value: new THREE.Vector2() }, uFull: { value: new THREE.Vector2() }, uJitter: { value: this.jitter },
       uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uPrevBox: { value: new THREE.Matrix4() },
       uToBox: { value: new THREE.Matrix4() }, uBoxA: { value: new THREE.Vector3() }, uBoxB: { value: new THREE.Vector3() },
-      uKeep: { value: 0 },
+      uKeep: { value: 0 }, uYield: { value: 0.35 },
     };
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
@@ -41,7 +43,7 @@ export class TemporalPass extends Pass {
         uniform vec2 uLow, uFull, uJitter;
         uniform mat4 uInv, uPrev, uPrevBox, uToBox;
         uniform vec3 uBoxA, uBoxB;
-        uniform float uKeep;
+        uniform float uKeep, uYield;
         varying vec2 vUv;
         // bright things are weighed down while frames are mixed, or one glint would outweigh ten frames of shade
         vec3 squash(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
@@ -94,6 +96,9 @@ export class TemporalPass extends Pass {
             age = min(t.a, 24.0);
             // a new pixel takes what it is given; an old one a little, and most from a sample that fell close to it
             float a = max(1.0 / (age + 1.0), 0.06) * mix(0.35, 1.0, best);
+            // what had to be pulled in was something else (a paddle's stroke, a bird): the more so, the sooner it goes
+            float gone = smoothstep(1.0, 3.0, far) * uYield;
+            a = max(a, gone); age *= 1.0 - gone;
             if (age < 1.0) a = 1.0;
             float wa = a, wt = 1.0 - a;
             c = (cur * wa + then * wt) / (wa + wt);
@@ -117,8 +122,9 @@ export class TemporalPass extends Pass {
     this.jitter.set(halton(this.index + 1, 2) - 0.5, halton(this.index + 1, 3) - 0.5);
     this._p8 = P[8]; this._p9 = P[9];
     P[8] -= (2 * this.jitter.x) / w; P[9] -= (2 * this.jitter.y) / h;
+    VIEW.camera = cam; VIEW.bias = -Math.log2(Math.max(1, s)); // the cards' textures read as finely as the full picture would
   }
-  after() { const P = this.camera.projectionMatrix.elements; P[8] = this._p8; P[9] = this._p9; }
+  after() { const P = this.camera.projectionMatrix.elements; P[8] = this._p8; P[9] = this._p9; VIEW.bias = 0; }
 
   render(renderer, writeBuffer, readBuffer) {
     const cam = this.camera, u = this.uniforms, W = this._was;
@@ -142,7 +148,7 @@ export class TemporalPass extends Pass {
       // the box's frame, its place from the eye; its own motion: into the frame now, out of it as it was
       const B = N.copy(f.matrix); B.elements[12] -= eye.x; B.elements[13] -= eye.y; B.elements[14] -= eye.z;
       u.uToBox.value.copy(B).invert();
-      u.uBoxA.value.copy(BOX[f.kind][0]); u.uBoxB.value.copy(BOX[f.kind][1]);
+      u.uBoxA.value.copy(this.box[f.kind][0]); u.uBoxB.value.copy(this.box[f.kind][1]);
       if (W.kind === f.kind) u.uPrevBox.value.copy(W.pv).multiply(W.box).multiply(u.uToBox.value); else u.uPrevBox.value.copy(u.uPrev.value);
       W.box.copy(B); W.kind = f.kind;
     } else { u.uBoxA.value.set(1, 1, 1); u.uBoxB.value.set(0, 0, 0); W.kind = null; }

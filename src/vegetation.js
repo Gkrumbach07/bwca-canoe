@@ -7,6 +7,7 @@ import { angularRock, makeRockMaterial, smoothToon, screeBlock, farRock } from '
 import { cliffModule, cliffModuleFar, makeCliffMaterial } from './cliffs.js';
 import { GROUPS } from './placement.js';
 import { makeLookMaterial, FOLIAGE_WRAP } from './shading.js';
+import { COVER, coverFor } from './coverage.js';
 import { bakeOcclusion } from './occlusion.js';
 import { foliageAtlas, registerFarPainter, paintFarSprite, ATLAS_SIZE, FAR_MARGIN } from './textures.js';
 import { REGION } from './placement.js';
@@ -1020,7 +1021,7 @@ export const CARD = {
   // the orange a lit leaf turns toward, as multiples of its own luminance (so a dark leaf stays dark)
   uLeafWarmTint: { value: new THREE.Vector3(2.0, 0.92, 0.26) },
   // 1 while the pass draws into a multisampled target (the cards' alpha to coverage), 0 into one without samples
-  uCardCover: { value: 1 },
+  ...COVER, // uCardCover, uLodBias
 };
 const noFlip = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '');
 if (noFlip === THREE.ShaderChunk.normal_fragment_begin) console.warn('vegetation: normal chunk changed, cards seen from behind will go dark');
@@ -1115,7 +1116,7 @@ const cardBegin = (eye) => `
 // Into a target with no samples (the water's mirror pass, or a preset without MSAA) the coverage would be dithered
 // or cut at half by the driver, so there uCardCover is 0 and the card cuts at the middle of the ramp, opaque.
 const cardCut = `
-  vec4 cardTex = texture2D( uCardMap, max( vCardUv, 0.0 ), 0.7 ); // (a little soft: the dabs are small and bright, and must not sparkle as the canoe glides)
+  vec4 cardTex = texture2D( uCardMap, max( vCardUv, 0.0 ), 0.7 + uLodBias ); // (a little soft: the dabs are small and bright, and must not sparkle as the canoe glides)
   float cardCut = mix( uCardCut.x, uCardCut.y, smoothstep( uCardCut.z, uCardCut.w, vCardDist ) );
   #ifdef ALPHA_TO_COVERAGE
     float cardAw = max( fwidth( cardTex.a ), 1e-4 );
@@ -1164,7 +1165,6 @@ const glowAt = `
 // Every pass says whether the target it draws into has samples (uCardCover, see cardCut): set as each card mesh is
 // drawn, before three uploads the material's uniforms (they are uploaded again whenever the camera or the target
 // changes, so once per pass).
-const coverFor = (renderer) => { const t = renderer.getRenderTarget(); CARD.uCardCover.value = t && t.samples > 0 ? 1 : 0; };
 
 // The burns (placement.js scorchTint): an instance colour's blue carries the char up a trunk's foot as whole fours over
 // the tint, a quarter metre each; the true blue is what is left over. The vertex passes the height over the instance's
@@ -1198,7 +1198,7 @@ function makeCardMaterial(autumn, species = null) {
       vs = vs.replace('#include <color_vertex>', '#include <color_vertex>\n' + SCORCH); // (before the autumn's turn: it reads the true colour)
       shader.vertexShader = vs;
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uCardMap;\nuniform vec4 uCardCut;\nuniform float uCardCover;\nvarying vec2 vScorch;\n' + cardVarying + (autumn ? '\nvarying float vLeaf;\nuniform float uLeafOn, uMatBloom;' : ''))
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uCardMap;\nuniform vec4 uCardCut;\nuniform float uCardCover, uLodBias;\nvarying vec2 vScorch;\n' + cardVarying + (autumn ? '\nvarying float vLeaf;\nuniform float uLeafOn, uMatBloom;' : ''))
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + SCORCH_FRAG)
         .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n' + glowPars)
         .replace('#include <map_fragment>', '#include <map_fragment>\n' + cardCut + (autumn ? '\n  if (vLeaf > 0.5 && uLeafOn < 0.5) discard;\n  if (vLeaf > 0.1 && vLeaf < 0.3 && uMatBloom < 0.5) discard;' : '') + '\n  if ( vCardUv.x >= 0.0 ) diffuseColor.rgb *= cardTex.rgb;\n  #ifdef ALPHA_TO_COVERAGE\n    diffuseColor.a = cardCover;\n  #endif' + glowAt)
@@ -1229,7 +1229,7 @@ function makeCardDepth(leafOn, sw) {
       .replace('#include <common>', '#include <common>\nuniform vec3 uEye;\n' + cardPars + (leafOn ? '\nattribute float aLeaf;\nvarying float vLeaf;' : ''))
       .replace('#include <begin_vertex>', cardBegin('uEye') + (leafOn ? '\n  vLeaf = aLeaf;' : ''));
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uCardMap;\nuniform vec4 uCardCut;\n' + cardVarying + (leafOn ? '\nuniform float uLeafOn;\nvarying float vLeaf;' : ''))
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uCardMap;\nuniform vec4 uCardCut;\n#define uLodBias 0.0\n' + cardVarying + (leafOn ? '\nuniform float uLeafOn;\nvarying float vLeaf;' : ''))
       // the bark draws only its back faces into the shadow map, as a one-sided material would, so the lit
       // side of a trunk does not shadow itself
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + cardCut + '\n  if ( vCardUv.x < 0.0 && gl_FrontFacing ) discard;' + (leafOn ? '\n  if ( vLeaf > 0.5 && uLeafOn < 0.5 ) discard;' : ''));

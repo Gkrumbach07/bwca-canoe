@@ -99,6 +99,7 @@ export const SECTIONS = [
 ];
 export const SCHEMA = SECTIONS.flatMap((s) => [{ group: s.label }, ...s.rows.filter((r) => r.key in DEFAULTS)]);
 
+const TEMPORAL_SCALE = 0.65;
 export class Settings {
   constructor() {
     const stored = save.read('settings', {}) || {};
@@ -112,12 +113,16 @@ export class Settings {
   get(k) { return this.values[k]; }
   set(k, v) {
     if (!(k in DEFAULTS) || this.values[k] === v) return;
+    const was = this.values[k];
     this.values[k] = v;
     save.write('settings', this.values);
     this.apply(k);
     for (const fn of this.listeners) fn(k, v);
     // a display row changed by hand: the quality is now the player's own
     if (!this.presetting && PRESET_KEYS.has(k) && this.values.quality !== 'custom') this.set('quality', 'custom');
+    // Temporal gathers a scene drawn smaller: picked by hand it brings its own render scale, and takes it away again
+    if (!this.presetting && k === 'antialias' && v === 'temporal' && this.values.renderScale > TEMPORAL_SCALE) this.set('renderScale', TEMPORAL_SCALE);
+    else if (!this.presetting && k === 'antialias' && was === 'temporal' && this.values.renderScale === TEMPORAL_SCALE) this.set('renderScale', 1);
   }
   toggle(k) { this.set(k, !this.values[k]); }
   reset() {
