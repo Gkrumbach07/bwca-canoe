@@ -269,7 +269,8 @@ async function main() {
   const settings = new Settings();
   const hud = new Hud(world, { onTeleport: async (x, z) => { if (trip && trip.adventure) return; if (await player.teleport(x, z)) chase.snap(); }, settings, camera }); // trip core A: the map moves you in Sandbox only
   const post = makePost(renderer, scene, camera);
-  tiles.culler.grid = post.grid; water.woods = tiles.culler; // what the woods in front hide is not drawn (occlude.js)
+  tiles.culler.grid = post.grid; water.woods = tiles.culler;
+  post.temporal.follow = () => (canoe.rig.visible ? { matrix: canoe.rig.matrixWorld, kind: player.mode === 'paddle' ? 'paddle' : 'walk' } : null); // what moves with you (temporal.js) // what the woods in front hide is not drawn (occlude.js)
   const { lat, lon } = world.toLatLon(start.x, start.z);
   const day = new DayCycle({ scene, sun, hemi, moon, sky, clouds, water, post, stars, mist, ripples, hullFoam: canoe.rig.userData.foam.material, moonDisc }, { lat, lon });
   const faunaCtx = { player, world, water, day, camera, ripples, audio };

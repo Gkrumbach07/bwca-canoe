@@ -351,6 +351,8 @@ export function makeAquaticMeshes(bins, kit) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, mx = 0, mz = 0;
     for (let i = 0; i < b.count; i++) { const x = a[i * 16 + 12], z = a[i * 16 + 14]; mx += x; mz += z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const ox = b.cx - (Math.floor(mx / b.count / REGION) + 0.5) * REGION, oz = b.cz - (Math.floor(mz / b.count / REGION) + 0.5) * REGION;
+    mesh.matrixWorldAutoUpdate = false; // placed once, by the LOD pass (vegetation.js updateVegetationLOD)
+    mesh.userData.plants = true;
     mesh.userData.lod = { full: geo, low: geo, cx: ox + (x0 + x1) / 2, cz: oz + (z0 + z1) / 2, lod: Infinity, cull: (CULL[b.kind] ?? 600) + Math.hypot(x1 - x0, z1 - z0) / 2 };
     meshes.push(mesh);
   }

@@ -1302,7 +1302,7 @@ export class WaterSystem {
     // before any way out below, so tiles passed with the reflections off or inland are let go too
     if (++this._sweep % 240 === 0) this.dropGoneTiles();
     if (!this.reflectionsOn) { u.uReflOn.value = 0; return; }
-    renderer.getDrawingBufferSize(_size);
+    renderer.getDrawingBufferSize(_size).multiplyScalar(this.sceneScale || 1); // (temporal: the scene is drawn smaller than the canvas)
     const w = Math.max(16, Math.round(_size.x * REFLECTION.scale)), h = Math.max(16, Math.round(_size.y * REFLECTION.scale));
     if (R.target.width !== w || R.target.height !== h) { R.target.setSize(w, h); u.uReflTexel.value.set(1 / w, 1 / h); }
     camera.getWorldPosition(_camPos);
@@ -1321,6 +1321,7 @@ export class WaterSystem {
       if (l.total) m.count = l.total;
       if (this.woods && this.woods.mirror(m)) m.visible = false; // (tiles.js draws what of it can show)
     }
+    const land = this.world.tiles && this.world.tiles.mirrorLand ? this.world.tiles.mirrorLand(_camPos) : null;
     const bg = scene.background, auto = scene.matrixWorldAutoUpdate;
     scene.background = null;
     scene.matrixWorldAutoUpdate = false;
@@ -1329,6 +1330,7 @@ export class WaterSystem {
     fogState.air[2] = 0;
     scene.background = bg;
     scene.matrixWorldAutoUpdate = auto;
+    if (land) for (let i = 0; i < land.length; i += 2) land[i].visible = land[i + 1];
     for (let i = 0; i < saved.length; i += 3) { const m = saved[i]; m.visible = true; m.geometry = saved[i + 1]; m.count = saved[i + 2]; }
     u.uReflOn.value = ok ? 1 : 0;
   }

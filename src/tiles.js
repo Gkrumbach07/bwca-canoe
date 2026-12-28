@@ -8,7 +8,7 @@ import { MeshGround } from './prop-kit.js';
 import { RockShape, stemOf, trunkProfile, profileAt } from './collide.js';
 import { meshHeightAt } from './terrain-build.js';
 import { cascadeHooks } from './sunlight.js';
-import { memory, note, hiddenNow } from './occlude.js';
+import { memory, note, hiddenNow, listed } from './occlude.js';
 import { REFLECT_SHORE_LAYER } from './water.js';
 import { burnDate } from './burns.js';
 import { setMireExclusions } from './mire-relief.js';
@@ -76,6 +76,7 @@ export const CULL = {
   understory: 1,     // the share of the understory and the scree drawn (the density scale); the trees are not thinned (their trunks collide)
   farSmall: 0,       // far cascade: instances whose sphere is under this radius (m) cast no shadow past farSmallFrom metres
   farSmallFrom: 60,
+  plants: true,      // the lake plants (aquatic.js) through the pools too
   occlude: true,     // what stands behind the woods in front is not drawn (occlude.js; the shadows and the mirror keep it)
   occludeBudget: 1.5, // milliseconds a frame for asking (occlude); the next depth waits till all have been
   budget: 2,         // milliseconds a frame may spend preparing meshes
@@ -239,16 +240,17 @@ function makeProxy(D, shadow) {
 // One pooled instanced mesh: a (geometry, material, pass) across all tiles, in the scene itself, its origin at the
 // first member's tile (the instances are offset from their own tile to it as they are copied in).
 class Pool {
-  constructor(scene, geometry, material, pass, depth, anchor) {
+  constructor(scene, geometry, material, pass, depth, anchor, like) {
     const cap = 256;
     const P = this.mesh = new THREE.InstancedMesh(geometry, material, cap);
     P.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16).setUsage(THREE.DynamicDrawUsage);
-    if (pass !== 's') P.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    P.renderOrder = like.renderOrder;
+    if (pass !== 's' && like.instanceColor) P.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
     P.count = 0; P.visible = false;
     P.frustumCulled = false; // culled per chunk (the far bins: not at all, they are a few triangles a tree)
     P.matrixAutoUpdate = false; P.matrixWorldAutoUpdate = false;
     P.position.set(anchor[0], anchor[1], anchor[2]); P.updateMatrix(); P.matrixWorld.copy(P.matrix);
-    P.castShadow = pass === 's'; P.receiveShadow = pass !== 's';
+    P.castShadow = pass === 's'; P.receiveShadow = pass !== 's' && like.receiveShadow;
     if (pass === 'm') P.layers.set(REFLECT_SHORE_LAYER); // the water's mirror sees it, the view does not
     if (pass === 's') { P.customDepthMaterial = depth; P.userData.frustum = null; P.frustumCulled = true; P.intersectsFrustum = ownCascade; }
     P.userData.pool = pass;
@@ -311,15 +313,16 @@ class Pool {
 // across a plane instance by instance; the proxy is refilled (copied and uploaded) only when what it holds changed.
 let _runs = new Int32Array(512);
 function fill(D, n, planes, ex, ey, ez, P, keep, small, from, odo = -1, mem = D.userData.cull.occ) {
-  const st = D.userData.cull, B = st.chunks, starts = st.starts, S = st.spheres, nc = B.length / 5, occ = odo >= 0 ? mem : null; // odo: the eye's way, where the chunks mem says are hidden are left out (occlude.js)
+  const st = D.userData.cull, B = st.chunks, starts = st.starts, S = st.spheres, nc = B.length / 5, occ = odo >= 0 ? listed(mem, odo) : null; // odo: the eye's way, where the chunks mem says are hidden are left out (occlude.js)
   const G = CARD.uCardGrow.value, g = G.x, g0 = G.y, gi = 1 / Math.max(1e-3, G.z - G.y);
   let m = 0; // runs [a, b) of instances, pairs in _runs
   const push = (a, b) => {
     if (m && _runs[m - 1] === a) _runs[m - 1] = b;
     else { if (m + 2 > _runs.length) { const r = new Int32Array(_runs.length * 2); r.set(_runs); _runs = r; } _runs[m++] = a; _runs[m++] = b; }
   };
-  for (let c = 0; c < nc && starts[c] < n; c++) {
-    if (occ && hiddenNow(occ, c, odo)) continue;
+  for (let i = 0, e = occ ? occ.n : nc; i < e; i++) {
+    const c = occ ? occ.list[i] : i;
+    if (starts[c] >= n) break;
     const x = B[c * 5], y = B[c * 5 + 1], z = B[c * 5 + 2], R0 = B[c * 5 + 3];
     const dx = x - ex, dy = y - ey, dz = z - ez, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     let t = (d + R0 - g0) * gi; t = t < 0 ? 0 : t > 1 ? 1 : t; // the swell grows with distance: at its farthest instance
@@ -385,6 +388,17 @@ function farInView(D, planes, ex, ey, ez) {
   for (let p = 0; p < 24; p += 4) if (planes[p] * s[0] + planes[p + 1] * s[1] + planes[p + 2] * s[2] + planes[p + 3] < -R) return (u.farIn = false);
   return (u.farIn = true);
 }
+// whether a bin's box (occlude) lies wholly past one of the planes
+function boxOut(q, planes) {
+  const X = q && q.box;
+  if (!X) return false;
+  for (let p = 0; p < 24; p += 4) {
+    const a = planes[p], b = planes[p + 1], c = planes[p + 2];
+    if (a * X[a > 0 ? 3 : 0] + b * X[b > 0 ? 4 : 1] + c * X[c > 0 ? 5 : 2] + planes[p + 3] < 0) return true;
+  }
+  return false;
+}
+const MIRROR_COARSE = 250; // metres (mirrorLand)
 const POOL_IDLE = 600; // frames a pool may stand empty before it is let go
 
 const newCull = (D) => ({ on: false, ready: false, seen: 0, view: null, c0: null, c1: null, understory: UNDERSTORY.has(D.userData.sp ?? D.userData.cullSp) });
@@ -400,6 +414,7 @@ class InstanceCuller {
     this.serial = 0;
     this.farWait = [];
     this.asking = null; this.asked = 0; this.askFar = 0;
+    this.ground = [];        // the quarters of the fine terrain, asked about too
     this.mirrored = [];      // the bins the mirror gave to its pools this frame
     this.frame = 0;
     this._stage = 0;
@@ -415,7 +430,7 @@ class InstanceCuller {
     let q = this.pools.get(key);
     if (!q) {
       const W = D.matrixWorld.elements;
-      q = new Pool(this.scene, D.geometry, D.material, pass === 'v' || pass === 'm' ? pass : 's', D.customDepthMaterial, [W[12], W[13], W[14]]);
+      q = new Pool(this.scene, D.geometry, D.material, pass === 'v' || pass === 'm' ? pass : 's', D.customDepthMaterial, [W[12], W[13], W[14]], D);
       q.key = key; q.kind = pass;
       this.pools.set(key, q);
     }
@@ -453,6 +468,7 @@ class InstanceCuller {
   // and the variant groups beside them), preparing the ones that are not yet within the frame's budget; and which
   // far bins the view's pools draw whole (each tile's list worked out again only when its LOD was: e.farDirty).
   update(tiles, world, camPos) {
+    this.tiles = tiles;
     const list = [], wait = [], far = [];
     this.frame++;
     for (const e of tiles.values()) {
@@ -466,7 +482,8 @@ class InstanceCuller {
       if (dx * dx + dz * dz > reach * reach) continue;
       for (const m of e.veg) {
         const l = m.userData.lod;
-        if (m.userData.sp === undefined || !l || !l.placed) continue; // the lake plants stay as they are
+        if (!l || !l.placed) continue;
+        if (m.userData.sp === undefined) { if (m.userData.plants) this.manage(m, CULL.enabled && CULL.plants && m.visible, list, wait); continue; } // the lake plants: a region's worth a mesh, most of it out of the view
         this.manage(m, CULL.enabled && m.visible && (m.geometry === l.full || m.castShadow), list, wait);
         const G = l.groups;
         if (G && G.meshes && m.userData.cull && m.userData.cull.ready) for (const k of G.meshes) { k.userData.cullSp = m.userData.sp; this.manage(k, CULL.enabled && k.visible, list, wait); }
@@ -521,6 +538,7 @@ class InstanceCuller {
     const planes = planesOf(_frustum.setFromProjectionMatrix(_pm), _planes[0]), E = camera.matrixWorld.elements;
     let kept = 0;
     for (const D of this.mirrored) {
+      if (boxOut(D.userData.occ, planes)) continue;
       const st = D.userData.cull, P = st.mirror || (st.mirror = makeProxy(D, false));
       const k = fill(D, D.count, planes, E[12], E[13], E[14], P, 1, 0, 0, this.grid.odo, st.behind);
       if (k) this.pool(D, 'm', P).add(P.M, P.C, k, P.userData.ver, D.matrixWorld.elements);
@@ -538,6 +556,14 @@ class InstanceCuller {
       this.serial = g.serial;
       this.farWait.length = 0;
       this.asked = 0; this.asking = this.far.concat(this.managed); this.askFar = this.far.length;
+      this.ground.length = 0;
+      for (const e of this.tiles.values()) if (e.state === 'ready' && e.group.visible && e.land && !e.coarse) for (const m of e.land) {
+        const u = m.userData;
+        if (!u.box) continue;
+        if (!u.occ) { const b = u.box, W = e.group.position; u.occ = { box: new Float32Array([b.min.x + W.x, b.min.y + W.y - 0.5, b.min.z + W.z, b.max.x + W.x, b.max.y + W.y + 0.5, b.max.z + W.z]), m: memory(1) }; }
+        note(u.occ.m, 0, g.test(u.occ.box, 0), g);
+        this.ground.push(m);
+      }
     }
     if (!this.asking) return;
     const look = (D, far) => {
@@ -557,6 +583,7 @@ class InstanceCuller {
         const r = g.ask(st.boxes, c * 6);
         note(st.occ, c, r, g); note(st.behind, c, r === 1 ? g.ask(st.boxes, c * 6, true) : r, g);
       }
+      st.occ.until = -1; st.behind.until = -1; // (the lists are made again)
     };
     const Q = this.asking;
     while (this.asked < Q.length) {
@@ -577,11 +604,13 @@ class InstanceCuller {
     // the near
     const g = this.grid, on = CULL.occlude && g && g.enabled, odo = on ? g.odo : -1;
     if (g) { g.poll(renderer, camera, !!this.asking && on); if (on) this.occlude(); }
+    for (const m of this.ground) m.userData.behind = on && hiddenNow(m.userData.occ.m, 0, g.odo);
     const gone = (D) => on && D.userData.occ && D.userData.occ.box && hiddenNow(D.userData.occ.m, 0, g.odo);
     let farKept = 0;
     for (const D of this.far) {
       if (!farInView(D, planes, ex, ey, ez) || gone(D)) continue;
       const st = D.userData.cull;
+      if (on && boxOut(D.userData.occ, planes)) continue;
       if (on && st && st.ready) { // its chunks one by one, the hidden ones left out
         const P = st.view || (st.view = makeProxy(D, false)), k = fill(D, D.count, planes, ex, ey, ez, P, 1, 0, 0, odo);
         if (k) this.pool(D, 'v', P).add(P.M, P.C, k, P.userData.ver, D.matrixWorld.elements);
@@ -633,6 +662,14 @@ class InstanceCuller {
 // cost the GPU. TERRAIN_GROUP blocks a mesh (1, 4 or 16). A terrain built without blocks (the far chunks) stays one.
 // (Same triangles, same arrays: MeshGround and the props read the index in any order.)
 const TERRAIN_GROUP = 4, PART_STRIDE = 8;
+// A quarter that stands behind the woods and the hills in front is drawn with nothing in the view: it still casts its
+// shadow and is still mirrored, so the mesh stays visible and only the view's own draw is emptied.
+function quarterBefore(renderer, scene, camera) {
+  const u = this.userData;
+  if (!u.behind || !(camera.layers.mask & 1)) return;
+  u.whole = this.geometry.drawRange.count; this.geometry.drawRange.count = 0;
+}
+function quarterAfter() { const u = this.userData; if (u.whole !== undefined) { this.geometry.drawRange.count = u.whole; u.whole = undefined; } }
 function terrainParts(res, material) {
   const whole = makeTerrainMesh(res, material), P = res.parts;
   if (!P) return [whole];
@@ -656,6 +693,7 @@ function terrainParts(res, material) {
     const m = new THREE.Mesh(geo, material);
     m.receiveShadow = whole.receiveShadow; m.castShadow = whole.castShadow; m.matrixAutoUpdate = false;
     m.name = 'terrain';
+    m.userData.box = box.clone(); m.onBeforeRender = quarterBefore; m.onAfterRender = quarterAfter; // (occlude)
     m.userData.quarter = q0 / TERRAIN_GROUP; // (a 5 m detail chunk covers exactly this quarter: detail.js cover)
     out.push(m);
   }
@@ -1127,6 +1165,21 @@ export class TileManager {
       w.clearFar(e.fx, e.fy);
       this.farTiles.delete(e.key);
     }
+  }
+
+  // The mirror's ground (water.js): past MIRROR_COARSE metres a tile's far chunk stands in for its fine quarters, which
+  // are a million triangles into a picture a quarter the size, rippled; put back after (back: what this returned)
+  mirrorLand(cam) {
+    const back = [], half = this.world.tileMetres / 2;
+    for (const [key, e] of this.tiles) {
+      if (e.state !== 'ready' || !e.land || e.coarse || !e.group.visible) continue;
+      const g = this.farChunks.get(key);
+      if (!g || g.visible) continue;
+      if (Math.hypot(Math.max(0, Math.abs(cam.x - g.userData.cx) - half), Math.max(0, Math.abs(cam.z - g.userData.cz) - half)) < MIRROR_COARSE) continue;
+      g.visible = true; back.push(g, false);
+      for (const m of e.land) if (m.visible) { m.visible = false; back.push(m, true); }
+    }
+    return back;
   }
 
   // --- the ground ---------------------------------------------------------------------------------------------

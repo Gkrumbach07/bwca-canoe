@@ -20,7 +20,7 @@ export const DEFAULTS = {
   vegDensity: 1,        // the share of the understory and the scree drawn, 0.5..1 (the trees are never thinned)
   reflections: true,    // the mirror pass: the shore, its trees and the canoe in the water (off: the sky alone)
   reflectionScale: 0.25, // the mirror pass's size against the drawing buffer, each way (water.js REFLECTION.scale)
-  antialias: '4',       // '4' | '2' (MSAA samples) | 'fxaa' | 'off' (post.js)
+  antialias: '4',       // 'temporal' (temporal.js) | '4' | '2' (MSAA samples) | 'fxaa' | 'off' (post.js)
   godRays: true,        // the sun's shafts (post.js)
   renderScale: 1,       // 0.5..1 of the device pixel ratio (capped at 2)
   volume: 1,            // 0..1
@@ -60,7 +60,7 @@ export const SECTIONS = [
     { key: 'lod', label: 'Tree detail distance', type: 'range', min: 0.5, max: 2, step: 0.25, format: (v) => `${v}×` },
     { key: 'vegDensity', label: 'Undergrowth', desc: 'The shrubs, saplings, ferns and scree drawn', type: 'range', min: 0.5, max: 1, step: 0.05, format: pct },
     { key: 'renderScale', label: 'Render scale', type: 'range', min: 0.5, max: 1, step: 0.05, format: pct },
-    { key: 'antialias', label: 'Anti-aliasing', type: 'select', options: [['4', 'MSAA 4×'], ['2', 'MSAA 2×'], ['fxaa', 'FXAA'], ['off', 'Off']] },
+    { key: 'antialias', label: 'Anti-aliasing', type: 'select', options: [['temporal', 'Temporal'], ['4', 'MSAA 4×'], ['2', 'MSAA 2×'], ['fxaa', 'FXAA'], ['off', 'Off']] },
     { key: 'reflections', label: 'Shore and sky in the water', desc: 'The shore, its trees and the canoe mirrored with the sky, a second pass over the scene; off, the water mirrors the sky alone', type: 'toggle' },
     { key: 'reflectionScale', label: 'Reflection detail', type: 'select', parse: Number, options: [[0.15, 'Low'], [0.2, 'Medium'], [0.25, 'Standard'], [0.35, 'High']] },
     { key: 'godRays', label: 'Sun shafts', type: 'toggle' },
@@ -192,11 +192,14 @@ export class Settings {
       case 'vegDensity': CULL.understory = v; break;
       case 'reflections': t.water.reflectionsOn = v; break;
       case 'reflectionScale': REFLECTION.scale = v; break;
-      case 'antialias': if (t.post.setAntialias) t.post.setAntialias(v === 'fxaa' ? 'fxaa' : v === 'off' ? 0 : parseInt(v, 10)); break;
+      case 'antialias': if (t.post.setAntialias) t.post.setAntialias(v === 'fxaa' || v === 'temporal' ? v : v === 'off' ? 0 : parseInt(v, 10)); this.apply('renderScale', initial); break;
       case 'godRays': t.post.rays.enabled = v; break;
       case 'renderScale': {
-        t.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * v);
-        t.post.composer.setPixelRatio(t.renderer.getPixelRatio()); // re-sizes the passes too
+        // temporal: the canvas keeps the screen's own size, the scene alone is drawn smaller (temporal.js)
+        const full = Math.min(window.devicePixelRatio || 1, 2), gathered = this.values.antialias === 'temporal';
+        t.renderer.setPixelRatio(gathered ? full : full * v);
+        t.post.composer.setPixelRatio(full * v); // re-sizes the passes too
+        t.water.sceneScale = gathered ? v : 1;
         break;
       }
       case 'fps': if (t.stats) t.stats.enabled = v; break;

@@ -195,7 +195,19 @@ export class DepthGrid extends Pass {
 }
 
 // What is remembered of n boxes: how many grids running each was hidden in, and the eye's way when last seen so
-export const memory = (n) => ({ streak: new Uint8Array(n), odo: new Float64Array(n) });
+// (list, n: the ones not hidden, kept so nobody walks the rest each frame; good until the eye's way reaches `until`)
+export const memory = (n) => ({ streak: new Uint8Array(n), odo: new Float64Array(n), list: null, n: 0, until: -1 });
+export function listed(M, odo) {
+  if (M.list && odo < M.until) return M;
+  const all = M.streak.length;
+  if (!M.list) M.list = new Int32Array(all);
+  M.n = 0; M.until = Infinity;
+  for (let i = 0; i < all; i++) {
+    if (M.streak[i] >= STREAK && odo - M.odo[i] < KEEP_FOR) { const u = M.odo[i] + KEEP_FOR; if (u < M.until) M.until = u; }
+    else M.list[M.n++] = i;
+  }
+  return M;
+}
 export function note(M, i, r, grid) {
   if (r === 0) M.streak[i] = 0;
   else if (r === 1) { if (M.streak[i] < STREAK) M.streak[i]++; M.odo[i] = grid.odoAt; }

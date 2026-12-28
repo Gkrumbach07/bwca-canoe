@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { DepthGrid } from './occlude.js';
+import { TemporalPass } from './temporal.js';
 
 // The chain (docs/look.md, pass 4): the scene into a multisampled target, god rays from the sun at half
 // resolution, then one last pass that adds the rays, tone maps, and grades by curves on its way to the screen.
@@ -13,6 +14,9 @@ import { DepthGrid } from './occlude.js';
 //                   setAntialias (the quality setting) changes the samples (4, 2 or 0), or takes none and runs
 //                   FXAA in the grade pass instead, on the scene as it comes in (edges found on its tone-mapped
 //                   luma), for a fraction of the cost; with no samples alphaToCoverage falls back to a plain cut.
+//                   Or 'temporal': the scene at the render scale, the frames gathered at the screen's size
+//                   (temporal.js); the composer's pixel ratio is then below the renderer's, and the grade draws
+//                   the gathered picture.
 //   god rays        a mask of the open sky about the sun (the depth buffer's clear value is the sky: the dome
 //                   writes no depth, so trees, terrain and clouds all occlude), blurred radially toward the
 //                   sun's place on screen in two passes (32 taps, then 8 between them) and added in linear
@@ -141,12 +145,13 @@ const GradeShader = {
     uSaturation: { value: 1.0 },
     uVignette: { value: 0.22 },
     uTexel: { value: new THREE.Vector2(1, 1) },
+    uSharp: { value: 0 },
   },
   vertexShader: quadVert,
   fragmentShader: /* glsl */ `
     #include <tonemapping_pars_fragment>
     uniform sampler2D tDiffuse, tRays, tDepth;
-    uniform float uRays, uSaturation, uVignette, uRayAir;
+    uniform float uRays, uSaturation, uVignette, uRayAir, uSharp;
     uniform vec2 uTexel;
     // FXAA (the classic five-tap edge search and a blend along the edge), on linear HDR input: the edges are
     // found on a tone-mapped luma, so a bright sky does not swamp the shade beside it
@@ -183,6 +188,12 @@ const GradeShader = {
         vec3 c = fxaa(vUv);
       #else
         vec3 c = texture2D(tDiffuse, vUv).rgb;
+        if (uSharp > 0.0) {
+          // a little sharper than it was gathered, never past the range of its four neighbours (so no bright rims)
+          vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb, s = texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb;
+          vec3 e = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb, w = texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb;
+          c = clamp(c + (c - 0.25 * (n + s + e + w)) * uSharp, min(c, min(min(n, s), min(e, w))), max(c, max(max(n, s), max(e, w))));
+        }
       #endif
       // the shafts are light the air scatters toward the eye, so they are as strong as the air in front of a
       // pixel is deep: full over the sky and the far shore, faint on the shack ten metres away
@@ -206,21 +217,23 @@ const GradeShader = {
 };
 
 class GradePass extends Pass {
-  constructor(look, rays) {
+  constructor(look, rays, temporal) {
     super();
-    this.look = look; this.rays = rays;
+    this.look = look; this.rays = rays; this.temporal = temporal;
     this.uniforms = THREE.UniformsUtils.clone(GradeShader.uniforms);
     this.uniforms.uCurve.value = look.curve; // shared: the day cycle writes it
     // FXAA is compiled in or out (a define, not a branch: the grade costs nothing more with it off)
     this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, defines: { FXAA: 0 }, vertexShader: GradeShader.vertexShader, fragmentShader: GradeShader.fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
     this.quad = new FullScreenQuad(this.material);
+    this.sharp = 0.5; // how much of the gathered picture's softness is taken back
     this._black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this._black.needsUpdate = true;
   }
   get fxaa() { return this.material.defines.FXAA === 1; }
   set fxaa(on) { const v = on ? 1 : 0; if (this.material.defines.FXAA !== v) { this.material.defines.FXAA = v; this.material.needsUpdate = true; } }
   render(renderer, writeBuffer, readBuffer) {
     const u = this.uniforms, L = this.look;
-    u.tDiffuse.value = readBuffer.texture;
+    u.tDiffuse.value = this.temporal.enabled ? this.temporal.output : readBuffer.texture;
+    u.uSharp.value = this.temporal.enabled ? this.sharp : 0;
     const rays = this.rays.enabled ? this.rays.strength : 0;
     u.uRays.value = rays;
     u.tRays.value = rays > 0 ? this.rays.output : this._black;
@@ -231,7 +244,8 @@ class GradePass extends Pass {
     u.toneMappingExposure.value = renderer.toneMappingExposure * L.exposure;
     u.uSaturation.value = L.saturation;
     u.uVignette.value = L.vignette;
-    u.uTexel.value.set(1 / readBuffer.width, 1 / readBuffer.height);
+    if (this.temporal.enabled) u.uTexel.value.set(1 / this.temporal.now.width, 1 / this.temporal.now.height);
+    else u.uTexel.value.set(1 / readBuffer.width, 1 / readBuffer.height);
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     this.quad.render(renderer);
   }
@@ -258,18 +272,25 @@ export function makePost(renderer, scene, camera, { samples = 4 } = {}) {
   composer.addPass(grid);
   const rays = new GodRaysPass(camera, look);
   composer.addPass(rays);
-  const grade = new GradePass(look, rays);
+  const temporal = new TemporalPass(camera);
+  composer.addPass(temporal);
+  const grade = new GradePass(look, rays, temporal);
   composer.addPass(grade);
   composer.setSize(size.width, size.height); // the composer keeps the CSS size and applies the pixel ratio itself
   return {
-    composer, grade, rays, look, grid,
-    render() { composer.render(); },
+    composer, grade, rays, look, grid, temporal,
+    render() {
+      if (!temporal.enabled) { composer.render(); return; }
+      temporal.before(composer.renderTarget1.width, composer.renderTarget1.height);
+      try { composer.render(); } finally { temporal.after(); }
+    },
     resize(w, h) { composer.setSize(w, h); },
-    // mode: 4 or 2 (samples), 'fxaa' (no samples, FXAA in the grade) or 0 (none). The targets are re-made on the
+    // mode: 'temporal', 4 or 2 (samples), 'fxaa' (no samples, FXAA in the grade) or 0 (none). The targets are re-made on the
     // next frame when the samples change; nothing recompiles.
     setAntialias(mode) {
       const n = typeof mode === 'number' ? mode : 0;
       grade.fxaa = mode === 'fxaa';
+      if (temporal.enabled !== (mode === 'temporal')) { temporal.enabled = mode === 'temporal'; temporal.fresh = true; }
       for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); }
     },
   };

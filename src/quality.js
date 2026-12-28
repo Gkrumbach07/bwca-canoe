@@ -209,6 +209,8 @@ export async function prewarmPasses(t) {
     const R = post.rays, was = R.quad.material;
     for (const m of [R.mask, R.blur1, R.blur2]) { R.quad.material = m; renderer.setRenderTarget(R.a); renderer.compile(R.quad._mesh, camera); }
     R.quad.material = was;
+    // the frames gathered (temporal.js), for a change to it in the settings
+    renderer.setRenderTarget(post.temporal.now); renderer.compile(post.temporal.quad._mesh, camera);
   } catch (e) { console.warn('quality: the prewarm failed', e); }
   finally {
     renderer.setRenderTarget(null);
@@ -277,7 +279,7 @@ export async function profile(game, { frames = 30, dt = 1 / 60, simulate = true,
   const flush = () => { for (const s of seg.values()) { s.cpu.push(s._cpu); s.calls.push(s._calls); s.tris.push(s._tris); s._cpu = 0; s._calls = 0; s._tris = 0; } };
   const sm = renderer.shadowMap, smRender = sm.render;
   sm.render = function (...a) { const was = curLabel; rec('shadow'); const r = smRender.apply(this, a); rec(was || 'main'); return r; };
-  const passes = post.composer.passes, saved = passes.map((p) => p.render), names = ['main', 'grid', 'rays', 'grade'];
+  const passes = post.composer.passes, saved = passes.map((p) => p.render), names = ['main', 'grid', 'rays', 'temporal', 'grade'];
   passes.forEach((p, i) => { const f = p.render; p.render = function (...a) { rec(names[i] || `pass${i}`); return f.apply(this, a); }; });
   const sim = [], total = [], gpuFrames = [];
   try {
