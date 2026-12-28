@@ -8,6 +8,8 @@ import { MeshGround } from './prop-kit.js';
 import { RockShape, stemOf, trunkProfile, profileAt } from './collide.js';
 import { meshHeightAt } from './terrain-build.js';
 import { cascadeHooks } from './sunlight.js';
+import { memory, note, hiddenNow } from './occlude.js';
+import { REFLECT_SHORE_LAYER } from './water.js';
 import { burnDate } from './burns.js';
 import { setMireExclusions } from './mire-relief.js';
 import { DetailStreamer } from './detail.js'; // the LiDAR detail near the player (docs/detail.md)
@@ -74,6 +76,8 @@ export const CULL = {
   understory: 1,     // the share of the understory and the scree drawn (the density scale); the trees are not thinned (their trunks collide)
   farSmall: 0,       // far cascade: instances whose sphere is under this radius (m) cast no shadow past farSmallFrom metres
   farSmallFrom: 60,
+  occlude: true,     // what stands behind the woods in front is not drawn (occlude.js; the shadows and the mirror keep it)
+  occludeBudget: 1.5, // milliseconds a frame for asking (occlude); the next depth waits till all have been
   budget: 2,         // milliseconds a frame may spend preparing meshes
   understoryShadow: true, // round A-C: the understory casts into the cascades (main.js: off at half the undergrowth, Low)
 };
@@ -130,10 +134,45 @@ function sortRange(A, C, a, b) {
   }
 }
 
+// How far D's geometries (the full one and the far twin) reach under and over their origin, and out from it
+function localHeights(D) {
+  const l = D.userData.lod, H = [Infinity, -Infinity, 0];
+  for (const g of l ? [l.full, l.low] : [D.geometry]) {
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox;
+    H[0] = Math.min(H[0], b.min.y); H[1] = Math.max(H[1], b.max.y);
+    H[2] = Math.max(H[2], Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)));
+  }
+  return H;
+}
+// The world box round instances [a, b) into X at o, for the test against the depth (occlude.js): each instance no more
+// than its sphere, and no taller than its geometry stands (a crown's sphere reaches well over its top); the cards'
+// swell and the sway allowed for
+function boxOf(X, o, S, A, W, a, b, r, H) {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = a; i < b; i++) {
+    const j = i * 4, R = S[j + 3], k = R / r, m = i * 16, y = A[m + 13] + W[13], out = H[2] * k;
+    const lean = Math.hypot(A[m + 1], A[m + 9]) * H[2]; // (a tilted one: its foot's edge dips and lifts)
+    x0 = Math.min(x0, S[j] - R); x1 = Math.max(x1, S[j] + R); z0 = Math.min(z0, S[j + 2] - R); z1 = Math.max(z1, S[j + 2] + R);
+    y0 = Math.min(y0, Math.max(S[j + 1] - R, y + Math.min(0, H[0]) * k - lean)); y1 = Math.max(y1, Math.min(S[j + 1] + R, y + Math.max(0, H[1]) * k + lean) + 0.12 * Math.min(out, R));
+  }
+  const m = SWAY_MARGIN;
+  X[o] = x0 - m; X[o + 1] = y0 - m; X[o + 2] = z0 - m; X[o + 3] = x1 + m; X[o + 4] = y1 + m; X[o + 5] = z1 + m;
+}
+// The same round a whole bin, from the worker's extent of its instances (null: none was sent)
+function binBox(D) {
+  const b = D.userData.lod.bounds, W = D.matrixWorld.elements;
+  if (!b) return null;
+  const H = localHeights(D), s = b[6], o = H[2] * s * 1.12 + SWAY_MARGIN;
+  return new Float32Array([b[0] + W[12] - o, b[1] + W[13] + Math.min(0, H[0]) * s - o, b[2] + W[14] - o, b[3] + W[12] + o, b[4] + W[13] + Math.max(0, H[1]) * s + o, b[5] + W[14] + o]);
+}
+
 // Prepares D: sorts a bin's instances inside each variant group (once per bin; its group meshes share the arrays),
 // then the spheres of its instances (x, y, z, r: world space) and of its chunks (x, y, z, R, rMax).
-function prepare(D) {
-  const st = D.userData.cull, l = D.userData.lod;
+// coarse: a far bin, in chunks of twice the block and four times the count (tens of thousands of small ones to ask about)
+function prepare(D, coarse = false) {
+  const st = D.userData.cull, l = D.userData.lod, block = (coarse ? 4 : 2) * CELL, most = coarse ? 4 * CHUNK : CHUNK;
+  st.coarse = coarse;
   if (l && !l.sorted) {
     const A = D.instanceMatrix.array, C = D.instanceColor ? D.instanceColor.array : null;
     const counts = l.groups ? l.groups.counts : [l.total];
@@ -164,13 +203,13 @@ function prepare(D) {
     let x0 = Infinity, z0 = Infinity, last = -1, size = 0;
     for (let i = a; i < b; i++) { x0 = Math.min(x0, A[i * 16 + 12]); z0 = Math.min(z0, A[i * 16 + 14]); }
     for (let i = a; i < b; i++) {
-      const key = morton(Math.min(1023, Math.floor((A[i * 16 + 12] - x0) / (2 * CELL))), Math.min(1023, Math.floor((A[i * 16 + 14] - z0) / (2 * CELL))));
-      if (key !== last || size >= CHUNK) { starts.push(i); last = key; size = 0; }
+      const key = morton(Math.min(1023, Math.floor((A[i * 16 + 12] - x0) / block)), Math.min(1023, Math.floor((A[i * 16 + 14] - z0) / block)));
+      if (key !== last || size >= most) { starts.push(i); last = key; size = 0; }
       size++;
     }
   }
   starts.push(n);
-  const nc = starts.length - 1, B = new Float32Array(nc * 5);
+  const nc = starts.length - 1, B = new Float32Array(nc * 5), X = new Float32Array(nc * 6), H = localHeights(D);
   for (let c = 0; c < nc; c++) {
     const a = starts[c], b = starts[c + 1];
     let mx = 0, my = 0, mz = 0, rmax = 0;
@@ -178,8 +217,10 @@ function prepare(D) {
     mx /= b - a; my /= b - a; mz /= b - a;
     let R = 0;
     for (let i = a; i < b; i++) R = Math.max(R, Math.hypot(S[i * 4] - mx, S[i * 4 + 1] - my, S[i * 4 + 2] - mz) + S[i * 4 + 3]);
+    boxOf(X, c * 6, S, A, W, a, b, r, H);
     B[c * 5] = mx; B[c * 5 + 1] = my; B[c * 5 + 2] = mz; B[c * 5 + 3] = R; B[c * 5 + 4] = rmax;
   }
+  st.boxes = X; st.occ = memory(nc); st.behind = memory(nc); // hidden from the view, and from the mirror
   st.spheres = S; st.chunks = B; st.starts = Int32Array.from(starts); st.ready = true;
 }
 
@@ -202,13 +243,14 @@ class Pool {
     const cap = 256;
     const P = this.mesh = new THREE.InstancedMesh(geometry, material, cap);
     P.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16).setUsage(THREE.DynamicDrawUsage);
-    if (pass === 'v') P.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    if (pass !== 's') P.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
     P.count = 0; P.visible = false;
     P.frustumCulled = false; // culled per chunk (the far bins: not at all, they are a few triangles a tree)
     P.matrixAutoUpdate = false; P.matrixWorldAutoUpdate = false;
     P.position.set(anchor[0], anchor[1], anchor[2]); P.updateMatrix(); P.matrixWorld.copy(P.matrix);
-    P.castShadow = pass !== 'v'; P.receiveShadow = pass === 'v';
-    if (pass !== 'v') { P.customDepthMaterial = depth; P.userData.frustum = null; P.frustumCulled = true; P.intersectsFrustum = ownCascade; }
+    P.castShadow = pass === 's'; P.receiveShadow = pass !== 's';
+    if (pass === 'm') P.layers.set(REFLECT_SHORE_LAYER); // the water's mirror sees it, the view does not
+    if (pass === 's') { P.customDepthMaterial = depth; P.userData.frustum = null; P.frustumCulled = true; P.intersectsFrustum = ownCascade; }
     P.userData.pool = pass;
     scene.add(P);
     this.pass = pass; this.anchor = anchor;
@@ -228,7 +270,7 @@ class Pool {
     this.used = 0;
     let first = 0, at = 0;
     while (first < m && first < this.srcs.length && this.srcs[first] === q.srcs[first] && this.vers[first] === q.vers[first] && this.ks[first] === q.ks[first]) at += q.ks[first++];
-    if (first === m && m === this.srcs.length) { P.count = this.n; P.visible = this.pass === 'v' ? this.n > 0 : P.visible; return this.n; }
+    if (first === m && m === this.srcs.length) { P.count = this.n; P.visible = this.pass !== 's' ? this.n > 0 : P.visible; return this.n; }
     let total = at;
     for (let i = first; i < m; i++) total += q.ks[i];
     if (total > P.instanceMatrix.count) { this.grow(total); first = 0; at = 0; } // a new buffer: all of it goes in
@@ -249,7 +291,7 @@ class Pool {
     for (let i = first; i < m; i++) { this.srcs[i] = q.srcs[i]; this.vers[i] = q.vers[i]; this.ks[i] = q.ks[i]; }
     for (let i = 0; i < m; i++) { q.srcs[i] = null; q.C[i] = null; }
     this.n = total; P.count = total;
-    if (this.pass === 'v') P.visible = total > 0;
+    if (this.pass !== 's') P.visible = total > 0;
     return total;
   }
   // a bigger buffer (whole: the old one's contents are kept), the count to the next power of two
@@ -268,8 +310,8 @@ class Pool {
 // `small` metres of radius past `from` metres are left out (0: none). Chunks wholly inside go in whole, chunks
 // across a plane instance by instance; the proxy is refilled (copied and uploaded) only when what it holds changed.
 let _runs = new Int32Array(512);
-function fill(D, n, planes, ex, ey, ez, P, keep, small, from) {
-  const st = D.userData.cull, B = st.chunks, starts = st.starts, S = st.spheres, nc = B.length / 5;
+function fill(D, n, planes, ex, ey, ez, P, keep, small, from, odo = -1, mem = D.userData.cull.occ) {
+  const st = D.userData.cull, B = st.chunks, starts = st.starts, S = st.spheres, nc = B.length / 5, occ = odo >= 0 ? mem : null; // odo: the eye's way, where the chunks mem says are hidden are left out (occlude.js)
   const G = CARD.uCardGrow.value, g = G.x, g0 = G.y, gi = 1 / Math.max(1e-3, G.z - G.y);
   let m = 0; // runs [a, b) of instances, pairs in _runs
   const push = (a, b) => {
@@ -277,6 +319,7 @@ function fill(D, n, planes, ex, ey, ez, P, keep, small, from) {
     else { if (m + 2 > _runs.length) { const r = new Int32Array(_runs.length * 2); r.set(_runs); _runs = r; } _runs[m++] = a; _runs[m++] = b; }
   };
   for (let c = 0; c < nc && starts[c] < n; c++) {
+    if (occ && hiddenNow(occ, c, odo)) continue;
     const x = B[c * 5], y = B[c * 5 + 1], z = B[c * 5 + 2], R0 = B[c * 5 + 3];
     const dx = x - ex, dy = y - ey, dz = z - ez, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     let t = (d + R0 - g0) * gi; t = t < 0 ? 0 : t > 1 ? 1 : t; // the swell grows with distance: at its farthest instance
@@ -344,6 +387,8 @@ function farInView(D, planes, ex, ey, ez) {
 }
 const POOL_IDLE = 600; // frames a pool may stand empty before it is let go
 
+const newCull = (D) => ({ on: false, ready: false, seen: 0, view: null, c0: null, c1: null, understory: UNDERSTORY.has(D.userData.sp ?? D.userData.cullSp) });
+
 class InstanceCuller {
   constructor(scene) {
     this.scene = scene;
@@ -351,10 +396,15 @@ class InstanceCuller {
     this.far = [];           // the far bins drawn by the view's pools this frame (tiles' e.far, gathered)
     this.pools = new Map();  // key: geometry, material and pass (or one proxy's own, CULL.pool off) -> Pool
     this.stats = { managed: 0, waiting: 0, instances: 0, view: 0, near: 0, far: 0, farBins: 0, pools: 0, draws: 0 }; // meshes through proxies, waiting to be prepared; instances they hold, kept for the view and each cascade; the far bins pooled; pools drawing
+    this.grid = null;        // the scene's depth, reduced (occlude.js DepthGrid; main.js sets it)
+    this.serial = 0;
+    this.farWait = [];
+    this.asking = null; this.asked = 0; this.askFar = 0;
+    this.mirrored = [];      // the bins the mirror gave to its pools this frame
     this.frame = 0;
     this._stage = 0;
     const culler = this, prev = scene.onBeforeRender;
-    scene.onBeforeRender = function (renderer, s, camera, target) { prev.call(this, renderer, s, camera, target); culler.beforeRender(camera); };
+    scene.onBeforeRender = function (renderer, s, camera, target) { prev.call(this, renderer, s, camera, target); culler.beforeRender(camera, renderer); };
     cascadeHooks.push((shadow, camera) => this.cascades(shadow, camera));
   }
 
@@ -365,7 +415,7 @@ class InstanceCuller {
     let q = this.pools.get(key);
     if (!q) {
       const W = D.matrixWorld.elements;
-      q = new Pool(this.scene, D.geometry, D.material, pass === 'v' ? 'v' : 's', D.customDepthMaterial, [W[12], W[13], W[14]]);
+      q = new Pool(this.scene, D.geometry, D.material, pass === 'v' || pass === 'm' ? pass : 's', D.customDepthMaterial, [W[12], W[13], W[14]]);
       q.key = key; q.kind = pass;
       this.pools.set(key, q);
     }
@@ -373,11 +423,11 @@ class InstanceCuller {
     return q;
   }
 
-  // commits every pool of a pass ('v', or the cascades'), the untouched ones emptied; returns the draws
-  commit(view) {
+  // commits every pool of a pass ('v', the mirror's 'm', or the cascades' 's'), the untouched ones emptied; returns the draws
+  commit(pass, hold = false) {
     let draws = 0;
     for (const q of this.pools.values()) {
-      if ((q.kind === 'v') !== view) continue;
+      if (q.pass !== pass || (hold && q.kind === 'c1')) continue;
       if (q.commit() > 0) draws++;
     }
     return draws;
@@ -387,8 +437,8 @@ class InstanceCuller {
   manage(D, on, list, wait) {
     let st = D.userData.cull;
     if (on) {
-      if (!st) st = D.userData.cull = { on: false, ready: false, seen: 0, view: null, c0: null, c1: null, understory: UNDERSTORY.has(D.userData.sp ?? D.userData.cullSp) };
-      if (!st.ready) { wait.push(D); return; }
+      if (!st) st = D.userData.cull = newCull(D);
+      if (!st.ready || st.coarse) { wait.push(D); if (!st.ready) return; } // (cut coarse as a far bin: cut again, drawn as it is till then)
       if (!st.on) { st.on = true; D.layers.disable(0); }
       st.seen = this.frame;
       list.push(D);
@@ -436,36 +486,127 @@ class InstanceCuller {
       const t0 = performance.now();
       for (let i = 0; i < wait.length && (i === 0 || performance.now() - t0 < CULL.budget); i++) prepare(wait[i]);
     }
+    // and the far bins that show, for their chunks (occlude): what is left of the budget, nearest first
+    if (this.farWait.length && !wait.length) {
+      const key = (D) => Math.hypot(D.userData.lod.cx - camPos.x, D.userData.lod.cz - camPos.z), t0 = performance.now();
+      this.farWait.sort((a, b) => key(b) - key(a));
+      while (this.farWait.length && performance.now() - t0 < CULL.budget) {
+        const D = this.farWait.pop(), u = D.userData;
+        if (!D.parent || (u.cull && u.cull.ready)) continue;
+        if (!u.cull) u.cull = newCull(D);
+        prepare(D, true);
+      }
+    }
     this.managed = list;
     // pools empty for a while (a geometry no longer near, the A/B's own) are let go
     if (this.frame % 120 === 0) for (const [k, q] of this.pools) if (this.frame - q.lastUsed > POOL_IDLE) { this.scene.remove(q.mesh); q.mesh.dispose(); this.pools.delete(k); }
     this.stats.managed = list.length; this.stats.waiting = wait.length; this.stats.farBins = far.length; this.stats.pools = this.pools.size;
   }
 
-  beforeRender(camera) {
-    for (const q of this.pools.values()) if (q.kind !== 'v') q.mesh.visible = false;
-    if (!(camera.layers.mask & 1)) return; // the mirror's camera: it draws the bins themselves
+  // whether a whole bin stands behind the far woods, for the water's mirror (water.js renderReflection)
+  behind(D) { const g = this.grid, q = D.userData.occ; return !!(CULL.occlude && g && g.enabled && q && q.box && hiddenNow(q.far, 0, g.odo)); }
+
+  // A bin the mirror would draw, taken into the mirror's pools instead, chunk by chunk (its low twin set already); false:
+  // it is not cut into chunks yet, and draws itself
+  mirror(D) {
+    const g = this.grid, st = D.userData.cull;
+    if (!CULL.occlude || !g || !g.enabled || !st || !st.ready) return false;
+    this.mirrored.push(D);
+    return true;
+  }
+
+  // the mirror's own camera is about to draw: what it was given, by its frustum and the chunks' memory
+  reflect(camera) {
+    _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const planes = planesOf(_frustum.setFromProjectionMatrix(_pm), _planes[0]), E = camera.matrixWorld.elements;
+    let kept = 0;
+    for (const D of this.mirrored) {
+      const st = D.userData.cull, P = st.mirror || (st.mirror = makeProxy(D, false));
+      const k = fill(D, D.count, planes, E[12], E[13], E[14], P, 1, 0, 0, this.grid.odo, st.behind);
+      if (k) this.pool(D, 'm', P).add(P.M, P.C, k, P.userData.ver, D.matrixWorld.elements);
+      kept += k;
+    }
+    this.mirrored.length = 0;
+    this.commit('m');
+    this.stats.mirror = kept;
+  }
+
+  // A new depth is in: every bin that could be drawn against it, and the chunks of the ones that show
+  occlude() {
+    const g = this.grid, t0 = performance.now();
+    if (this.serial !== g.serial) {
+      this.serial = g.serial;
+      this.farWait.length = 0;
+      this.asked = 0; this.asking = this.far.concat(this.managed); this.askFar = this.far.length;
+    }
+    if (!this.asking) return;
+    const look = (D, far) => {
+      const u = D.userData;
+      let q = u.occ;
+      if (!q) { const box = u.lod ? binBox(D) : null; q = u.occ = { box, m: memory(1), far: memory(1) }; }
+      if (q.box) {
+        const r = g.test(q.box, 0);
+        note(q.m, 0, r, g);
+        note(q.far, 0, r === 1 ? g.test(q.box, 0, true) : r, g);
+        if (r === 1 || (r === -2 && !(far && u.farIn && !(u.cull && u.cull.ready)))) return; // (hidden, or out of the picture: its chunks need no look; one about to come in is cut into them)
+      }
+      const st = u.cull;
+      if (!st || !st.ready) { if (far) this.farWait.push(D); return; }
+      for (let c = 0, n = st.occ.streak.length; c < n; c++) {
+        if (st.occ.streak[c] === 0 && (c + g.serial) & 3) continue; // (one that shows can wait to be asked again; a hidden one cannot)
+        const r = g.ask(st.boxes, c * 6);
+        note(st.occ, c, r, g); note(st.behind, c, r === 1 ? g.ask(st.boxes, c * 6, true) : r, g);
+      }
+    };
+    const Q = this.asking;
+    while (this.asked < Q.length) {
+      const i = this.asked++, D = Q[i];
+      if (D.parent && D.visible && D.count) look(D, i < this.askFar);
+      if ((i & 15) === 15 && performance.now() - t0 > CULL.occludeBudget) return; // the rest next frame, by the same depth
+    }
+    this.asking = null;
+  }
+
+  beforeRender(camera, renderer) {
+    for (const q of this.pools.values()) if (q.pass === 's') q.mesh.visible = false;
+    if (!(camera.layers.mask & 1)) { if (camera.layers.mask & (1 << REFLECT_SHORE_LAYER)) this.reflect(camera); return; } // the water's mirror
     _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const planes = planesOf(_frustum.setFromProjectionMatrix(_pm), _planes[0]);
     const E = camera.matrixWorld.elements, ex = E[12], ey = E[13], ez = E[14];
     // the far bins in view first (they hold still, so a pool's refill starts after them), then what the view keeps of
     // the near
-    for (const D of this.far) if (farInView(D, planes, ex, ey, ez)) this.pool(D, 'v', null).add(D.instanceMatrix.array, D.instanceColor ? D.instanceColor.array : null, D.count, D.instanceMatrix.version, D.matrixWorld.elements);
+    const g = this.grid, on = CULL.occlude && g && g.enabled, odo = on ? g.odo : -1;
+    if (g) { g.poll(renderer, camera, !!this.asking && on); if (on) this.occlude(); }
+    const gone = (D) => on && D.userData.occ && D.userData.occ.box && hiddenNow(D.userData.occ.m, 0, g.odo);
+    let farKept = 0;
+    for (const D of this.far) {
+      if (!farInView(D, planes, ex, ey, ez) || gone(D)) continue;
+      const st = D.userData.cull;
+      if (on && st && st.ready) { // its chunks one by one, the hidden ones left out
+        const P = st.view || (st.view = makeProxy(D, false)), k = fill(D, D.count, planes, ex, ey, ez, P, 1, 0, 0, odo);
+        if (k) this.pool(D, 'v', P).add(P.M, P.C, k, P.userData.ver, D.matrixWorld.elements);
+        farKept += k; continue;
+      }
+      this.pool(D, 'v', null).add(D.instanceMatrix.array, D.instanceColor ? D.instanceColor.array : null, D.count, D.instanceMatrix.version, D.matrixWorld.elements);
+      farKept += D.count;
+    }
+    this.stats.farKept = farKept;
     let inst = 0, kept = 0;
     for (const D of this.managed) {
       const st = D.userData.cull, P = st.view || (st.view = makeProxy(D, false));
-      const n = D.visible ? D.count : 0;
-      const k = n ? fill(D, n, planes, ex, ey, ez, P, st.understory ? CULL.understory : 1, 0, 0) : 0;
+      const n = D.visible && !gone(D) ? D.count : 0;
+      const k = n ? fill(D, n, planes, ex, ey, ez, P, st.understory ? CULL.understory : 1, 0, 0, odo) : 0;
       if (k) this.pool(D, 'v', P).add(P.M, P.C, k, P.userData.ver, D.matrixWorld.elements);
       inst += n; kept += k;
     }
-    this.stats.draws = this.commit(true);
+    this.stats.draws = this.commit('v');
     this.stats.instances = inst; this.stats.view = kept;
   }
 
   cascades(shadow, camera) {
     const f0 = shadow.getFrustum(0), f1 = shadow.getFrustum(1), p0 = planesOf(f0, _planes[1]), p1 = planesOf(f1, _planes[2]);
     const E = camera.matrixWorld.elements, ex = E[12], ey = E[13], ez = E[14];
+    const hold = shadow.holdFar; // the far cascade keeps last frame's map (sunlight.js): its pools stay as they are
     let near = 0, far = 0;
     for (const D of this.managed) {
       const st = D.userData.cull;
@@ -474,14 +615,14 @@ class InstanceCuller {
       if (!st.c0) { st.c0 = makeProxy(D, true); st.c1 = makeProxy(D, true); }
       const P0 = st.c0, P1 = st.c1, keep = st.understory ? CULL.understory : 1;
       const k0 = fill(D, D.count, p0, ex, ey, ez, P0, keep, 0, 0);
-      const k1 = fill(D, D.count, p1, ex, ey, ez, P1, keep, CULL.farSmall, CULL.farSmallFrom);
+      const k1 = hold ? 0 : fill(D, D.count, p1, ex, ey, ez, P1, keep, CULL.farSmall, CULL.farSmallFrom);
       if (k0) this.pool(D, 'c0', P0).add(P0.M, null, k0, P0.userData.ver, D.matrixWorld.elements);
       if (k1) this.pool(D, 'c1', P1).add(P1.M, null, k1, P1.userData.ver, D.matrixWorld.elements);
       near += k0; far += k1;
     }
-    this.commit(false);
-    for (const q of this.pools.values()) if (q.kind !== 'v') { q.mesh.userData.frustum = q.kind === 'c0' ? f0 : f1; q.mesh.visible = q.n > 0; }
-    this.stats.near = near; this.stats.far = far;
+    this.commit('s', hold);
+    for (const q of this.pools.values()) if (q.pass === 's') { q.mesh.userData.frustum = q.kind === 'c0' ? f0 : f1; q.mesh.visible = q.n > 0 && !(hold && q.kind === 'c1'); if (hold) q.lastUsed = this.frame; }
+    this.stats.near = near; if (!hold) this.stats.far = far;
   }
 }
 

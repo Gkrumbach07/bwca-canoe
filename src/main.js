@@ -269,6 +269,7 @@ async function main() {
   const settings = new Settings();
   const hud = new Hud(world, { onTeleport: async (x, z) => { if (trip && trip.adventure) return; if (await player.teleport(x, z)) chase.snap(); }, settings, camera }); // trip core A: the map moves you in Sandbox only
   const post = makePost(renderer, scene, camera);
+  tiles.culler.grid = post.grid; water.woods = tiles.culler; // what the woods in front hide is not drawn (occlude.js)
   const { lat, lon } = world.toLatLon(start.x, start.z);
   const day = new DayCycle({ scene, sun, hemi, moon, sky, clouds, water, post, stars, mist, ripples, hullFoam: canoe.rig.userData.foam.material, moonDisc }, { lat, lon });
   const faunaCtx = { player, world, water, day, camera, ripples, audio };
@@ -491,7 +492,7 @@ async function main() {
   prewarm(tiles.prewarmGroup()); // and every species the tiles may bring
 
   window.__game = { THREE, scene, camera, renderer, player, world, canoe, tiles, chase, hud, geo, water, day, post, loons, fauna, weather, cover, mist, audio, wind, fishing, energy, tasks, outfitter, settings, title, saver, stats: fps, fps, journal, tripStats, sun, hemi, moon, store: kv };
-  window.__game.trip = trip; window.__game.veil = veil; // trip core A
+  window.__game.cull = CULL; window.__game.trip = trip; window.__game.veil = veil; // trip core A
   hud.veil = veil; // (the game-loop play: no action line over a veil's card, the bunk night's)
   window.__game.profile = profile; // hubs 1A
   window.__game.props = { storeLayout, onStore, storeLayouts, setStoreNotices, stats: storeStats }; // hubs 2A

@@ -1375,7 +1375,7 @@ export function makeVegetationMeshes(bins, kit) {
     mesh.matrixWorldAutoUpdate = false;
     mesh.userData.sp = b.sp;
     mesh.userData.lod = {
-      full: v.full, low: v.low, cx: b.cx, cz: b.cz, half: (b.size || REGION) / 2, total: b.count,
+      full: v.full, low: v.low, cx: b.cx, cz: b.cz, half: (b.size || REGION) / 2, total: b.count, bounds: b.bounds || null, // (bounds: the worker's extent of its instances, for tiles.js binBox)
       lod: S.lod || LOD_DISTANCE, cull: S.cull || CULL_DISTANCE, shadow: S.shadow !== false,
       groups: groups ? { counts: groups, geos: picks.map((i) => vs[i].full), meshes: null } : null,
     };

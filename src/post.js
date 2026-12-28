@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { DepthGrid } from './occlude.js';
 
 // The chain (docs/look.md, pass 4): the scene into a multisampled target, god rays from the sun at half
 // resolution, then one last pass that adds the rays, tone maps, and grades by curves on its way to the screen.
@@ -253,13 +254,15 @@ export function makePost(renderer, scene, camera, { samples = 4 } = {}) {
     sunDir: new THREE.Vector3(0, 1, 0),
   };
   composer.addPass(new RenderPass(scene, camera));
+  const grid = new DepthGrid(camera); // what the woods in front hide (occlude.js), read by the culler (tiles.js)
+  composer.addPass(grid);
   const rays = new GodRaysPass(camera, look);
   composer.addPass(rays);
   const grade = new GradePass(look, rays);
   composer.addPass(grade);
   composer.setSize(size.width, size.height); // the composer keeps the CSS size and applies the pixel ratio itself
   return {
-    composer, grade, rays, look,
+    composer, grade, rays, look, grid,
     render() { composer.render(); },
     resize(w, h) { composer.setSize(w, h); },
     // mode: 4 or 2 (samples), 'fxaa' (no samples, FXAA in the grade) or 0 (none). The targets are re-made on the

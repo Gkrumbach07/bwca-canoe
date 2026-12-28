@@ -277,7 +277,7 @@ export async function profile(game, { frames = 30, dt = 1 / 60, simulate = true,
   const flush = () => { for (const s of seg.values()) { s.cpu.push(s._cpu); s.calls.push(s._calls); s.tris.push(s._tris); s._cpu = 0; s._calls = 0; s._tris = 0; } };
   const sm = renderer.shadowMap, smRender = sm.render;
   sm.render = function (...a) { const was = curLabel; rec('shadow'); const r = smRender.apply(this, a); rec(was || 'main'); return r; };
-  const passes = post.composer.passes, saved = passes.map((p) => p.render), names = ['main', 'rays', 'grade'];
+  const passes = post.composer.passes, saved = passes.map((p) => p.render), names = ['main', 'grid', 'rays', 'grade'];
   passes.forEach((p, i) => { const f = p.render; p.render = function (...a) { rec(names[i] || `pass${i}`); return f.apply(this, a); }; });
   const sim = [], total = [], gpuFrames = [];
   try {

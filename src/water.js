@@ -1316,9 +1316,10 @@ export class WaterSystem {
       const l = m.userData.lod, half = l.half || 320;
       const d = Math.hypot(Math.max(0, Math.abs(_camPos.x - l.cx) - half), Math.max(0, Math.abs(_camPos.z - l.cz) - half));
       saved.push(m, m.geometry, m.count);
-      if (d > REFLECTION.reach) { m.visible = false; continue; }
+      if (d > REFLECTION.reach || (this.woods && this.woods.behind(m))) { m.visible = false; continue; }
       m.geometry = SMALL || d > REFLECTION.full ? l.low : l.full; // (the small map's lakes are narrow, the woods all round you: at a quarter of the pixels the far twin does)
       if (l.total) m.count = l.total;
+      if (this.woods && this.woods.mirror(m)) m.visible = false; // (tiles.js draws what of it can show)
     }
     const bg = scene.background, auto = scene.matrixWorldAutoUpdate;
     scene.background = null;
