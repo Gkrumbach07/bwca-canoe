@@ -21,7 +21,7 @@ import { sx } from './scale.js'; // the small map
 export const REACH_M = sx(25000);
 
 export const DOORS = {
-  1: { x: -82415, z: 19605 }, 12: { x: -89005, z: -20325 }, 16: { x: -65735, z: -4485 }, 6: { x: -56625, z: 10845 },
+  1: { x: -82415, z: 19605 }, 12: { x: -92215, z: -25775, was: { x: -89005, z: -20325 }, why: 'moved to the Little Vermilion Narrows (the edge round, ep-fixes.json storeMoved)' }, 16: { x: -65735, z: -4485 }, 6: { x: -56995, z: 11125, was: { x: -56625, z: 10845 }, why: 'moved onto Slim Lake (the edge round)' },
   31: { x: -39185, z: 21815 }, 25: { x: -21225, z: 11115 }, 36: { x: 9685, z: 30915 },
   67: { x: -13325, z: 34305, was: { x: -11773, z: 34392 }, why: 'moved onto Bog Lake (main 3e17424, ep-fixes.json storeMoved)' },
   38: { x: 24205, z: 24455 }, 40: { x: 39465, z: 21175 }, 51: { x: 28165, z: 1755 }, 64: { x: 63375, z: 5075 },

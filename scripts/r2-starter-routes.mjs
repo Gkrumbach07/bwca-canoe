@@ -6,7 +6,7 @@
 //   - the way: a search over the water's own cells (any water, rivers and creeks too) from the put-in to the site's
 //     landing (world.js c.access, else the water by the site), the portages joining water to water at a cost (each one
 //     dear, a long one dearer); its length, the carries on it (index, rods) and the beaver dams it passes (creeks.js);
-//   - the site: its bank (camp-access.json b), a landing and a way up, how often the parties camp there (parties.js, a
+//   - the site: in the wilderness (edge.js zone 1; the edge round), its bank (camp-access.json b), a landing and a way up, how often the parties camp there (parties.js, a
 //     summer of blocks under three seeds: a party-heavy site is no first night), its kind of shore (tasks.js
 //     siteFeature: the point, the island, the bay);
 //   - the score: no carry best, one short one at most where the outfitter's water has no site of its own; 2–5 km, a
@@ -16,7 +16,7 @@
 // dams, feature, usfs, nights, bank, way: [[x, z], ...] (the pencil's line, every ~60 m), why } } }.
 //
 //   npx vite --port 5204 --strictPort &
-//   APP=http://localhost:5204 node scripts/r2-starter-routes.mjs [--only 25,38]
+//   APP=http://localhost:5204 node scripts/r2-starter-routes.mjs [--only 25,38]     (then scripts/small-story.mjs --map small)
 import { createRequire } from 'node:module';
 import { readdirSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -180,7 +180,7 @@ async function main() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => log('pageerror', e.message));
-  await page.goto(APP, { timeout: 180000 });
+  await page.goto(`${APP}/?map=big`, { timeout: 180000 });
   await page.waitForFunction(() => window.__game && window.__game.title && window.__game.title.state === 'title' && typeof window.__game.step === 'function' && window.__game.moves, null, { timeout: 300000, polling: 500 });
   log('loaded');
   await page.evaluate(PAGE);
@@ -215,8 +215,10 @@ async function main() {
       const P0 = g.outfitters.placeOf(ep), from = P0 && P0.dock && Number.isFinite(P0.dock.x) ? P0.dock : e;
       const r = await S.search({ x: from.x, z: from.z }, R);
       if (!r || r.error) return { error: r ? r.error : 'tiles' };
+      const { zoneAt, ZONE } = await import('/src/edge.js');
       const out = [];
       w.campsites.forEach((s, i) => {
+        if (zoneAt(s.x, s.z) !== ZONE.WILD) return; // (the edge round: a first night is in the wilderness, not on a lake short of it)
         const d = Math.hypot(s.x - from.x, s.z - from.z); if (d > R - 600) return;
         const A = s.access, lx = A && A.landing ? A.landing[0] : s.x, lz = A && A.landing ? A.landing[1] : s.z;
         const way = S.wayTo(lx, lz); if (!way) return;

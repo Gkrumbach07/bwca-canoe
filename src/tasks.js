@@ -9,7 +9,7 @@ import { itemDef } from './items.js';
 import { fmtIn, fmtInUp } from './units.js';
 import { flyerHtml, flyerStyle } from './flyers.js'; // the notices as the paper they are, on the cork and in the pile as in the journal
 import './flyers.css';
-import { isPast } from './edge.js'; // (r4 loopfix: no notice sends you past the edge of the Boundary Waters, Quetico included)
+import { isPast, zoneAt, ZONE, EDGE } from './edge.js'; // (r4 loopfix: no notice sends you past the edge of the Boundary Waters, Quetico included)
 
 // The board: notices pinned up at each outfitter, the tasks they set, and the money they pay.
 //
@@ -45,6 +45,8 @@ import { isPast } from './edge.js'; // (r4 loopfix: no notice sends you past the
 // (hintFor: 400–700 m, the spot inside the ring, never the whole lake); a laker notice rings the lake's deep middle.
 
 const HOPS = 4;              // portages out from the landing a notice may send you
+const ERRAND_R = sx(600);        // (onErrand)
+const DAY_KM = 20, IN_TIME = 0.7, WINDS = 1.3; // (inTime, kmByWater)
 const RANGE = sx(14000);         // metres from the landing, as the crow flies
 // tuning (the content join's leftover: "the deadfall pays $45, as for a day trip, 13 km out"): the bands go by portages, so
 // a medium notice ("a day trip") could lie 13 km out, a full day each way at the pace, and a local one ("close by") 12 km
@@ -560,14 +562,16 @@ export class Tasks {
     this.ads.set(t.id, t);
     return t;
   }
-  // r4 loopfix (the adversarial check: board notices sat past the edge at dams, views and portages): a notice any of whose
-  // places (its spot, its ring or rings, its area) is past the edge (edge.js isPast: out of the Boundary Waters, Quetico
-  // included) is never written. An exact place (a spot, a dam, a station, a tight ring) is past when it is; an area (a
-  // lake's hint, a loose ring) only when all of it is: a lake the edge cuts (Snowbank: its south shore private land) is
-  // still a lake in the wilderness. t: a notice (or the make's fields with its kind)
+  // Where a notice may send you (r4 loopfix; the edge round, the owner 2026-12-28: "the first night task ... says, oh, you're
+  // not in the boundary waters ... making sure like the first task is all legit"): true when it is written for a place
+  // it may not name, and it is never written. A notice is a job in the wilderness: each exact place of it (a campsite, a
+  // spot, a dam, a station, a tight ring) lies inside it (edge.js ZONE.WILD, not the band outside that only goes without
+  // the notice), an area (a lake's hint, a loose ring) has some of itself inside, a portage touches it. An errand to another
+  // outfitter's landing (t.to) is outside by nature: it only may not lie past the edge. And its water is one a canoe
+  // reaches from the outfitter's dock within HOPS portages. t: a notice (or the make's fields with its kind)
   pastNotice(t, K = KINDS[t && t.kind]) {
     if (!t) return false;
-    const pts = [];
+    const pts = [], errand = this.isErrand(t);
     const add = (q, area = false) => { if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) pts.push({ x: q.x, z: q.z, r: area || (q.r > 0 && !q.tight) ? q.r || AREA[1] : 0 }); };
     add(this.spotOf(t)); add(t.at); add(t.hint, true); add(t.station);
     for (const d of t.dams || []) add({ x: d.x, z: d.z });
@@ -577,8 +581,66 @@ export class Tasks {
       try { if (typeof K.targets === 'function') for (const r of K.targets(this, tt) || []) add(r); } catch { /* the kind's own */ }
       try { if (typeof K.target === 'function') add(K.target(this, tt)); } catch { /* the kind's own */ }
     }
-    const pastArea = (q) => { if (!isPast(q.x, q.z)) return false; if (!q.r) return true; for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; if (!isPast(q.x + Math.cos(a) * q.r * 0.6, q.z + Math.sin(a) * q.r * 0.6)) return false; } return true; };
-    return pts.some(pastArea);
+    const portage = Number.isInteger(t.portage) ? this.world.portages[t.portage] : null;
+    if (portage && EDGE.ready && !portage.pts.some((q) => zoneAt(q[0], q[1]) === ZONE.WILD)) return true;
+    const ok = errand || portage ? (x, z) => !isPast(x, z) : (x, z) => !EDGE.ready || zoneAt(x, z) === ZONE.WILD;
+    const off = (q) => { if (ok(q.x, q.z)) return false; if (!q.r) return true; for (const f of [0.35, 0.65]) for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; if (ok(q.x + Math.cos(a) * q.r * f, q.z + Math.sin(a) * q.r * f)) return false; } return true; };
+    return pts.some(off) || (!errand && !this.byWater(t)) || !this.inTime(t);
+  }
+  // an errand to another outfitter's landing (npcs.js fetch, npc)
+  isErrand(t) { return !!t && t.to != null && typeof t.to !== 'string' && (t.kind === 'fetch' || t.kind === 'npc'); }
+  // the notice's own water is one reached from its outfitter's landing (reach: within HOPS portages); one with no place
+  // of its own (a fish, a moose anywhere) is
+  byWater(t) {
+    const L = this.landing(t.from); if (!L || t.kind === 'starter') return true; // (a first night's way is worked out cell by cell: scripts/r2-starter-routes.mjs)
+    const q = this.spotOf(t), R = this.reach(L.lake);
+    const id = t.lakeId || t.lakeHint || (t.target && t.target.lake) || (q && q.camp && q.camp.lake) || (q ? this.lakeNear(q.x, q.z) : 0);
+    return !id || R.has(this.basinOf(id));
+  }
+  // The way out to a notice's place and back fits in its days with time to spare (IN_TIME of them, at DAY_KM of paddling a day):
+  // four portages off can be 12 km as the crow flies and 65 by water (Moose Lake to Ella Hall Lake)
+  inTime(t) {
+    const L = this.landing(t.from); if (!L || t.road || t.kind === 'starter') return true;
+    const to = this.isErrand(t) ? this.landing(t.to) : null, l = this.lakeRec(t.lakeId || t.lakeHint || (t.target && t.target.lake)), q = to || this.spotOf(t) || t.at || t.station || (t.dams || [])[0] || (l ? { x: l.cx, z: l.cz } : null);
+    if (!q || !Number.isFinite(q.x)) return true;
+    const km = this.kmByWater(L, q, to ? to.lake : l ? l.id : (q.camp && q.camp.lake) || this.lakeNear(q.x, q.z));
+    return km == null || (2 * km) / DAY_KM <= this.daysFor(t) * IN_TIME;
+  }
+  // the way by water from a landing to a spot on a lake, in km of paddling (a carry as 1.5 km and three times its length):
+  // the shortest over the portages' ends, straight between two on one water (WINDS longer); null with no way
+  kmByWater(L, q, lakeId) {
+    const key = `${Math.round(L.x)}:${Math.round(L.z)}`, W = this._ways || (this._ways = new Map()), b = this.basinOf(lakeId), own = this.basinOf(L.lake);
+    if (!W.has(key)) {
+      const R = this.reach(L.lake), ends = new Map(), km = (a, c) => (Math.hypot(a.x - c.x, a.z - c.z) / KM) * WINDS, open = [];
+      this.world.portagesPublic().forEach((p) => {
+        const e = p.launch.map((l) => ({ x: l.x, z: l.z, b: this.basinOf(l.lake), d: Infinity })); if (e.length < 2 || !e.every((n) => R.has(n.b))) return;
+        const c = 1.5 + (3 * (p.lengthM || (p.rods || 0) * 5.03 * HS)) / KM;
+        e[0].over = [e[1], c]; e[1].over = [e[0], c];
+        for (const n of e) { if (!ends.has(n.b)) ends.set(n.b, []); ends.get(n.b).push(n); open.push(n); }
+      });
+      for (const n of ends.get(own) || []) n.d = km(L, n);
+      for (;;) {
+        let at = null; for (const n of open) if (!n.done && n.d < (at ? at.d : Infinity)) at = n;
+        if (!at) break;
+        at.done = true;
+        const [o, c] = at.over; o.d = Math.min(o.d, at.d + c);
+        for (const n of ends.get(at.b)) if (!n.done) n.d = Math.min(n.d, at.d + km(at, n));
+      }
+      W.set(key, ends);
+    }
+    let best = b === own ? (Math.hypot(q.x - L.x, q.z - L.z) / KM) * WINDS : Infinity;
+    for (const n of W.get(key).get(b) || []) best = Math.min(best, n.d + (Math.hypot(q.x - n.x, q.z - n.z) / KM) * WINDS);
+    return best < Infinity ? best : null;
+  }
+  // where a job you have taken sends you: near its exact place, or the landing of an errand (edge.js EdgeWatch: the notice
+  // is not put up over someone doing what they were told: a job of an older save, a store by the road)
+  onErrand(x, z) {
+    const near = (q) => !!q && Number.isFinite(q.x) && Math.hypot(q.x - x, q.z - z) < ERRAND_R;
+    for (const t of this.ads.values()) {
+      if (t.status !== 'open' && t.status !== 'done') continue;
+      if (near(this.spotOf(t)) || near(t.at) || near(t.station) || (t.dams || []).some(near) || (this.isErrand(t) && near(this.landing(t.to)))) return true;
+    }
+    return false;
   }
   // home turf (stream B's reach): the basins of the lakes of the entry points an outfitter serves, or null without it
   turfOf(ep) {
@@ -655,15 +717,16 @@ export class Tasks {
     }
     return best;
   }
-  // a deep named lake (lake trout water) near a landing: by water within HOPS if there is one, else the nearest
+  // a deep named lake (lake trout water) near a landing, by water within HOPS, some of it in the wilderness, or null
   troutLake(landing, reach) {
     let best = null;
     for (const l of this.world.lakes) {
-      if (!l || !l.name || !this.troutIn(l)) continue; // (d1 lakes)
+      if (!l || !l.name || !this.troutIn(l) || (EDGE.ready && zoneAt(l.cx, l.cz) !== ZONE.WILD)) continue; // (d1 lakes)
       const d = Math.hypot(l.cx - landing.x, l.cz - landing.z);
       if (d > RANGE * 1.5) continue;
       const r = reach.get(l.basin), hops = r ? r.hops : null;
-      const score = (hops != null ? hops * 3000 : 30000) + d / HS;
+      if (hops == null) continue; // (the edge round: no water to it from here)
+      const score = hops * 3000 + d / HS;
       if (!best || score < best.score) best = { l, d, hops, score };
     }
     return best;

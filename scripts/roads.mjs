@@ -69,6 +69,10 @@ const TARGET_MIN = 2500;                        // the way out heads for a count
 const STEP = 6, SMOOTH = 14;                    // the heights: a sample every STEP m, smoothed over a Gaussian of SMOOTH m
 const SHOULDER = (cut) => Math.min(10, 2.5 + 2.2 * Math.abs(cut));
 const OUTFITTERS = [51, 64, 49, 69, 40, 38, 36, 67, 25, 31, 6, 16, 1, 12]; // (src/outfitters.js OUTFITTERS)
+// (the edge round: a start further than REACH from any road: its made two-track goes by these spots, a leg to each, then the
+// cheapest way on from the last. Grey Jay's (12), down the strip of land between Crane Lake and the wilderness's line, round
+// the lake's east bay, to Nelson Road)
+const BY = { 12: [[-92520, -25450], [-92650, -24900], [-92750, -23900], [-92300, -22950], [-91190, -22480], [-91250, -21450], [-92250, -21350]] };
 const NO_ROAD = new Set([1]);                   // the owner 2026-11-08: Trout Lake stays a boat-in lodge
 // the towns the roads lead to (lat, lon): the way out from a start heads toward the nearest
 const TOWNS = [['Ely', 47.9032, -91.8671], ['Tower', 47.8055, -92.2746], ['Crane Lake', 48.2669, -92.4896], ['Isabella', 47.6169, -91.3557],
@@ -235,19 +239,20 @@ if (!has('--no-heights') && fs.existsSync(dataDir + 'tiles')) ground = await loa
 
 // ---- a made two-track (round 4): the cheapest way over the ground from a start to a drivable way, or out to the map's
 // edge toward its real road; { pts, to (the OSM node it meets, or null at the edge), wet (m of water crossed), m } or null
-function madeTrack(S, avoid) {
+function madeTrack(S, avoid, goal = null) { // (goal [x, z]: a leg to this spot, not to a road)
   const R = REACH, n = Math.ceil((2 * R) / GRID) + 1, ox = S.x - R, oz = S.z - R, N = n * n;
   const cx = (i) => ox + i * GRID, cz = (j) => oz + j * GRID;
   const target = new Map(); // cell -> { i (node), extra }
   const rb = Math.ceil(R / BIN), bx0 = Math.floor(S.x / BIN), bz0 = Math.floor(S.z / BIN);
-  for (let dz = -rb; dz <= rb; dz++) for (let dx = -rb; dx <= rb; dx++) for (const i of bins.get(`${bx0 + dx},${bz0 + dz}`) || []) {
+  if (goal) target.set(Math.round((goal[1] - oz) / GRID) * n + Math.round((goal[0] - ox) / GRID), { i: null, extra: 0 });
+  else for (let dz = -rb; dz <= rb; dz++) for (let dx = -rb; dx <= rb; dx++) for (const i of bins.get(`${bx0 + dx},${bz0 + dz}`) || []) {
     const q = nodes[i]; if (q.made || q.rank > 7 || !q.adj.length) continue;
     const ci = Math.round((q.x - ox) / GRID), cj = Math.round((q.z - oz) / GRID);
     if (ci < 0 || cj < 0 || ci >= n || cj >= n || edgeDist(q.x, q.z) < EDGE_IN) continue;
     const extra = q.rank >= 7 ? 150 : q.rank >= 6 ? 40 : 0, k = cj * n + ci, t = target.get(k);
     if (!t || extra < t.extra) target.set(k, { i, extra });
   }
-  const nearEdge = edgeDist(S.x, S.z) < R;
+  const nearEdge = !goal && edgeDist(S.x, S.z) < R;
   const sdA = new Float32Array(N).fill(NaN), hA = new Float32Array(N);
   const G = (k) => { if (sdA[k] !== sdA[k]) { const g = ground.coarse(cx(k % n), cz((k / n) | 0)); sdA[k] = g.sd; hA[k] = g.h; } return k; };
   const blocked = (x, z) => edgeDist(x, z) < EDGE_IN - GRID || avoid.some((a) => Math.hypot(x - a[0], z - a[1]) < a[2]);
@@ -316,6 +321,17 @@ function madeTrack(S, avoid) {
   }
   return { pts, to: best.to, wet, m };
 }
+// by the start's own spots (BY), leg by leg, then on to a road
+function trackBy(S, avoid) {
+  const by = BY[S.key]; if (!by) return madeTrack(S, avoid);
+  let at = S; const out = { pts: [[S.x, S.z]], to: null, wet: 0, m: 0 };
+  for (const g of [...by, null]) {
+    const t = madeTrack(at, avoid, g); if (!t) return null;
+    out.pts.push(...t.pts.slice(1)); out.wet += t.wet; out.m += t.m; out.to = t.to;
+    const e = t.pts[t.pts.length - 1]; at = { x: e[0], z: e[1] };
+  }
+  return out;
+}
 // lay a made two-track into the graph: nodes every DENSE m along its line, the first one the start's own
 function layTrack(pts, endNode) {
   const first = node(pts[0][0], pts[0][1]);
@@ -368,7 +384,7 @@ for (const S of starts) {
     track = { pts: [[S.x, S.z], [nodes[sn.i].x, nodes[sn.i].z]], to: sn.i, wet: 0, m: sn.d };
     s0 = layTrack(track.pts, sn.i);
   } else if ((!(sn.d <= 12) || (S.keep && sn.d > 3)) && ground) { // (a lot: always its own way out past its sign and box)
-    track = madeTrack(S, S.keep ? avoidAll.concat([S.keep.sign, S.keep.box].filter(Boolean).map((q) => [q[0], q[1], 2.6])) : avoidAll);
+    track = trackBy(S, S.keep ? avoidAll.concat([S.keep.sign, S.keep.box].filter(Boolean).map((q) => [q[0], q[1], 2.6])) : avoidAll);
     if (track) { s0 = layTrack(track.pts, track.to); drive = true; }
   } else if (!(sn.d <= 12) && sn.i >= 0 && sn.d <= 300) { // (no ground: the straight two-track of old, flat)
     track = { pts: [[S.x, S.z], [nodes[sn.i].x, nodes[sn.i].z]], to: sn.i, wet: 0, m: sn.d };

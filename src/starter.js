@@ -35,10 +35,11 @@ import { absDay } from './trip.js';
 import { miles } from './units.js';
 import BIG_ROUTES from './starter-routes.json';
 import SMALL_ROUTES from './small/starter-routes.json';
-import { SMALL } from './scale.js'; // the small map
+import { SMALL, sx } from './scale.js'; // the small map
+import { zoneAt, ZONE, EDGE } from './edge.js';
 const ROUTES = SMALL ? SMALL_ROUTES : BIG_ROUTES;
 
-const NS = 'starter';
+const NS = 'starter', WAY_R = sx(300);
 export const STARTER = {
   pay: 20,           // $ for the site looked over (a carry on the way: CARRY more)
   carry: 5,
@@ -81,7 +82,8 @@ export class Starter {
     // (the release the routes were picked on: another one's site indices mean other sites)
     if (ROUTES.for && w.meta && w.meta.source && w.meta.source.baked && ROUTES.for !== w.meta.source.baked) return null;
     const site = w.campsites[r.site];
-    return site ? { ...r, ep: Number(ep), siteRec: site } : null;
+    // (the edge round: a first night is in the wilderness or it is not suggested)
+    return site && (!EDGE.ready || zoneAt(site.x, site.z) === ZONE.WILD) ? { ...r, ep: Number(ep), siteRec: site } : null;
   }
   // a route to suggest here: one this season has not answered yet (not a co-op guest's: their host's season). r3 replay:
   // a suggestion escaped before any answer is made again (every onboarding talk can be escaped and picked up)
@@ -147,6 +149,18 @@ export class Starter {
     const t = this.taskOf(ep);
     if (t) return t.status === 'open' || t.status === 'done';
     return this.nowH - at < STARTER.noteH;
+  }
+  // on a pencilled way that stands, or within WAY_R of it (edge.js EdgeWatch: the notice is not put up over it)
+  onWay(x, z) {
+    if (!this.state) return false;
+    for (const k of Object.keys(this.state.offered)) {
+      const r = this.route(k); if (!r || !Array.isArray(r.way) || !this.standing(k)) continue;
+      for (let i = 1; i < r.way.length; i++) {
+        const [ax, az] = r.way[i - 1], dx = r.way[i][0] - ax, dz = r.way[i][1] - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(ax + dx * u - x, az + dz * u - z) < WAY_R) return true;
+      }
+    }
+    return false;
   }
   // the pencilled ways on your map: { kind: 'starter', label, text, x, z, r, ep, by, way: [[x, z], ...] }
   notes() {

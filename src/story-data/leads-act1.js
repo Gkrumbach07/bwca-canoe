@@ -76,7 +76,7 @@ export const LEADS = [
     ring: { by: null, ask: 'keeper:any' }, walt: 'w.door.guiding', closes: 'f:door.guiding.open' },
   { id: 'boys', born: 'f:door.boys.named', subject: { place: 'sawbill38' },
     ring: { by: null, ask: 'keeper:any' }, walt: 'w.door.boys', closes: 'f:door.boys.open' },
-  { id: 'family', born: 'f:door.family.named', subject: { person: 'aili', where: { store: 12, words: 'at Crane Lake, the motel next to the Little Vermilion store' } },
+  { id: 'family', born: 'f:door.family.named', subject: { person: 'aili', where: { store: 12, words: 'up past Crane Lake, the motel next to the Little Vermilion store' } },
     ring: { by: null, ask: 'keeper:any' }, walt: 'w.door.family', closes: 'f:door.family.open' },
   { id: 'mining', born: 'f:door.mining.named', subject: { person: 'tauno', where: { store: 31, hours: '6-11', words: 'mornings, on the porch at Farm' } },
     ring: { by: null, ask: 'keeper:any' }, walt: 'w.door.mining', closes: 'f:door.mining.open' },

@@ -545,6 +545,7 @@ function fetchTarget(T, c, ranges, { water = false } = {}) {
     const d = Math.hypot(e.x - L.x, e.z - L.z);
     if (d < ranges[0] * 1000 || d > ranges[1] * 1000) continue;
     const r = reach.get(T.basinOf(e.lake));
+    if (r && !T.inTime({ kind: 'fetch', from: c.ep, to: e.ep })) continue; // (the edge round: there and back in its days)
     cands.push({ e, d, hops: r ? r.hops : null });
   }
   const wet = cands.filter((x) => x.hops != null), pool = wet.length ? wet : water ? [] : cands;
@@ -1071,7 +1072,9 @@ const PARTY_LORE = {
   solo: ['Just me. I like the quiet, and nobody argues about where to camp.', 'People ask if I get lonely. The loons talk enough for two.'],
 };
 async function siteErrand(P, v, c, who) {
-  const H = new HintWriter(P, c.ep, c.rng), s = H.camp(1500) || H.camp(600); // an errand worth the paddle
+  const H = new HintWriter(P, c.ep, c.rng);
+  // an errand worth the paddle, to a site in the wilderness you can get to in its days (the edge round: tasks.js pastNotice)
+  let s = null; for (let k = 0; k < 6 && !s; k++) { s = H.camp(k < 4 ? 1500 : 600); if (s && P.tasks.pastNotice({ kind: 'npc', from: c.ep, site: { x: s.site.x, z: s.site.z, lake: s.site.lake }, lakeId: s.site.lake })) s = null; }
   if (!s) return null;
   const km = +(Math.hypot(s.site.x - c.landing.x, s.site.z - c.landing.z) / KM).toFixed(1);
   if (who === 'lost') {

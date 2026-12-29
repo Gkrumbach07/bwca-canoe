@@ -2252,6 +2252,7 @@ export function onYard(fn) { yardFns.push(fn); }
 export function clearGround(T, Y) {
   if (yards.some((q) => q.ep === Y.ep)) return;
   yards.push(Y);
+  for (const fn of yardFns) fn([Y.x - Y.r - 2, Y.z - Y.r - 2, Y.x + Y.r + 2, Y.z + Y.r + 2]); // (the near ring planted again without it, as at a store)
   for (const e of T.tiles.values()) if (e.state === 'ready') clearYards(e, [Y], T.world.tileMetres);
 }
 export function yardOf(ep) { return yards.find((Y) => Y.ep === Number(ep)) || null; }

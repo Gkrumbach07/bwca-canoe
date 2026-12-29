@@ -21,7 +21,7 @@ const ROWS = [
   ['kit:vermcover', 1, 'Vermilion spray cover', 'cover', { stability: 1.16 }, 65, 1.5, 'Snap-down canvas, three panels'],
   ['kit:vermkneel', 1, 'Resort kneeling pads', 'kneelers', { effort: 0.96 }, 16, 0.5, 'Sheepskin over felt, the resort’s brand burnt in'],
   ['kit:slimtump', 6, 'Echo Trail tumpline', 'tump', { carry: 0.87 }, 19, 0.4, 'Moosehide strap, braided ends'],
-  ['kit:slimnet', 6, 'Burntside landing net', 'net', { snap: 1.12 }, 22, 0.8, 'Ash hoop, a deep cotton bag'],
+  ['kit:slimnet', 6, 'Slim Lake landing net', 'net', { snap: 1.12 }, 22, 0.8, 'Ash hoop, a deep cotton bag'],
   ['kit:crnleaders', 12, 'Border steel leaders', 'leaders', { snap: 1.09 }, 7, 0.05, 'Steel wire, twisted by hand · twelve to a card'],
   ['kit:crnyoke', 12, 'Beatty Portage yoke', 'yoke', { carry: 0.82 }, 36, 1.6, 'White cedar, the hollows carved deep'],
   ['kit:sioukneel', 16, 'Sioux River kneeling pads', 'kneelers', { effort: 0.95 }, 18, 0.5, 'Sheepskin over felt, cut to a canoe’s floor'],
