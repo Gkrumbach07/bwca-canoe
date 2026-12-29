@@ -66,7 +66,7 @@ try {
       g.step(1 / 60, 1);
       const see = (k, y, f, w) => { const l = last.get(k); if (l && l.i === i - 1) { const d = Math.abs(wrap(y - l.y)) * D; if (d > o[f]) { o[f] = d; o[f === 'people' ? 'who' : 'kind'] = w; } } last.set(k, { y, i }); };
       for (const b of g.npcs.bodies) if (b.who && !b.lent && b.rig && b.group.visible) { o.bodies = Math.max(o.bodies, g.npcs.bodies.filter((q) => q.who).length); see(`${b.pid && b.pid.key || b.pid}`, b.rig.rotation.y, 'people', b.who.person.name); }
-      if (C) for (const a of C.list) { o.seen = Math.max(o.seen, C.list.length); if (a.state !== 'climb' && !a.hide && !(a.d.air)) see(a.id, a.dh ?? a.heading, 'critters', `${a.kind} ${a.state}`); }
+      if (C) for (const a of C.list) { o.seen = Math.max(o.seen, C.list.length); const near = !a.hide && !a.d.air && a.state !== 'climb' && Math.hypot(a.x - g.player.x, a.z - g.player.z) < 60; if (near && (a.dh !== undefined || !('dh' in a))) see(a.id, a.dh ?? a.heading, 'critters', `${a.kind} ${a.state}`); }
     } return o;
   });
   put('crowd', crowd);
