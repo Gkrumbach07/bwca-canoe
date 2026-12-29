@@ -441,6 +441,7 @@ export class Poser {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+const REACH = new THREE.Sphere();
 export function buildFigure(mat, cols = FIGURE_COLORS) {
   const P = bindPositions();
   const bones = {}, joints = {};
@@ -471,7 +472,9 @@ export function buildFigure(mat, cols = FIGURE_COLORS) {
   }
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.castShadow = true; mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
+  // in the view, or a shadow map's, by where the pelvis is (the mesh's own bounds are the bind pose's: a paddler sits
+  // away from them). It was drawn always: everyone about, behind you too, in the view and both shadow maps
+  mesh.intersectsFrustum = (f) => f.intersectsSphere(REACH.set(REACH.center.setFromMatrixPosition(bones.root.matrixWorld), 2.6));
   group.add(bones.root, mesh);
   group.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(BONES.map((n) => bones[n])));

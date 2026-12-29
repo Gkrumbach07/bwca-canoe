@@ -39,6 +39,7 @@ export class SunLightShadow extends THREE.LightShadow {
     // Ultra's frame, some millions of triangles, for shadows a few pixels across). On a held frame holdFar is up: its
     // frustum meets nothing, and the map's scissor keeps the clear to the near half.
     this.every = 4; this.slack = 0.06;
+    this.busy = null; // () => whether this frame has drawn the water's mirror: the far cascade waits for the next (main.js)
     this.holdFar = false; this._age = Infinity; this._size = 0; this._farAt = 0;
     this._fitDir = new THREE.Vector3(); this._fitCentre = new THREE.Vector3();
     this._none = new THREE.Frustum(); for (const p of this._none.planes) { p.normal.set(0, 0, 0); p.constant = -Infinity; }
@@ -53,7 +54,11 @@ export class SunLightShadow extends THREE.LightShadow {
 
   updateMatrices(light, camera) {
     _dir.setFromMatrixPosition(light.matrixWorld).normalize();
-    const far = Math.min(this.camera.far, camera.far), near = camera.near;
+    // On a wide screen the view's far corners lie much farther off than its middle, and the far cascade is fitted round
+    // them: at 21:9 it covered 1.6 times the ground it does at 16:9, with every tree on it, for the same texels. So it
+    // reaches as far to the corners as at 16:9, and a little less far ahead.
+    const k = (a) => Math.sqrt(1 + (a * a + 1) * Math.tan(THREE.MathUtils.DEG2RAD * camera.fov * 0.5) ** 2);
+    const far = Math.min(this.camera.far, camera.far) * Math.min(1, k(16 / 9) / k(camera.aspect)), near = camera.near;
     const splitAt = Math.max(near + 1, far * this.split), nearFade = splitAt * (1 - this.fade);
     this._cascadeData[0].set(near, splitAt, nearFade, 1);
     this._cascadeData[1].set(nearFade, far, far * (1 - this.fade * 0.5), this.farBiasScale);
@@ -81,7 +86,7 @@ export class SunLightShadow extends THREE.LightShadow {
 
   // whether the far cascade as last drawn still serves: young enough, the same sun and size, the view's slice inside it
   _holds(camera, a, b) {
-    if (!this.map || this._age >= this.every || this._size !== this.mapSize.x || this._farAt !== b || this._fitDir.dot(_dir) < 0.9999995) return false;
+    if (!this.map || this._age >= this.every + (this.busy && this.busy() ? 1 : 0) || this._size !== this.mapSize.x || this._farAt !== b || this._fitDir.dot(_dir) < 0.9999995) return false;
     const [c, R] = this._sphere(camera, a, b);
     _centre.set(0, 0, -c).applyMatrix4(camera.matrixWorld);
     return _centre.distanceTo(this._fitCentre) + R < this._radius[1] * 0.995;

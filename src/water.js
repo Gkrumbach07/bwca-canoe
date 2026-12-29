@@ -2,6 +2,7 @@ import { SMALL } from './scale.js'; // the small map
 import { rockUniforms } from './rock-paint.js';
 import { QH, QS } from './scale.js'; // the small map
 import * as THREE from 'three';
+import { Held } from './held.js';
 import { glslWaves, glslRipples, waveHeight, windWeights, windHeight, N as WAVE_DIRS, CHOP, CHOP_W, CHOP_PH } from './waves.js';
 import { glslNoise } from './shading.js';
 import { fogState } from './fog.js';
@@ -447,6 +448,9 @@ const frag = /* glsl */ `
   uniform float uDirW[${WAVE_DIRS}];   // (the chop's weights by direction: the whitecaps break on its crests)
   uniform vec4 uRip[${RIPPLES * 2}];
   uniform sampler2D uReflection;
+  uniform highp sampler2D uReflDepth;
+  uniform vec4 uReflShift, uReflRow; // a held mirror (renderReflection): the eye's way since, and how its depth reads
+  uniform vec3 uReflLens;            // 1 / its projection's x and y; what is nearer than z metres came along with the eye
   uniform vec2 uPatchLocal;
   uniform float uPatchHalf;
   varying vec3 vLocal;
@@ -715,7 +719,14 @@ const frag = /* glsl */ `
       // print; bands too thin for a few pixels lie still
       float bandF = log2(max(cosv, 1e-3)) * 9.0, bandK = clamp(1.6 - fwidth(bandF) * 6.0, 0.0, 1.0) * (1.0 - smoothstep(60.0, 260.0, dist));
       float sway = sin(6.2831853 * bandF + uTime * 0.6) + 0.6 * sin(6.2831853 * bandF * 0.37 - uTime * 0.43 + 1.7);
-      vec2 uv = vReflectUv.xy / vReflectUv.w + (n.xz - n0.xz * 0.5) * (0.012 + 1.2 / dist) * (1.0 - smoothstep(60.0, 220.0, dist)) + vec2(sway * mix(0.0024, 0.006, gale) * bandK * live, 0.0);
+      vec2 at = vReflectUv.xy / vReflectUv.w;
+      if (uReflShift != vec4(0.0)) {
+        // how far off the thing mirrored here stands says how much it slid as the eye moved on
+        vec2 q = (at * 2.0 - 1.0) * uReflLens.xy;
+        float near = (texture2D(uReflDepth, at).x * 2.0 - 1.0 - dot(uReflRow.xy, q) + uReflRow.z) / uReflRow.w; // 1 / metres
+        if (near > 0.0 && near * uReflLens.z < 1.0) at = (at + uReflShift.xy * near) / (1.0 + uReflShift.w * near);
+      }
+      vec2 uv = at + (n.xz - n0.xz * 0.5) * (0.012 + 1.2 / dist) * (1.0 - smoothstep(60.0, 220.0, dist)) + vec2(sway * mix(0.0024, 0.006, gale) * bandK * live, 0.0);
       // the roughness the ripples no longer resolve far off still smears the image: a breeze blurs the far
       // shore's reflection into a soft band, a blow all but wipes it
       float unresolved = min(1.0, uRippleAmt * mix(${LEE.calm.toFixed(3)}, 1.0, vLee) + uRain * 0.6) * (1.0 - lookFade(0.84, px));
@@ -904,6 +915,7 @@ export class WaterSystem {
       uStain: { value: new THREE.Color(1.0, 0.74, 0.4) },
       uReflection: { value: null },
       uReflOn: { value: 0 },
+      uReflDepth: { value: null }, uReflShift: { value: new THREE.Vector4() }, uReflRow: { value: new THREE.Vector4(0, 0, 0, 1) }, uReflLens: { value: new THREE.Vector3(1, 1, 0) },
       uTextureMatrix: { value: new THREE.Matrix4() },
       uOrigin: { value: new THREE.Vector2(this.origin.x, this.origin.z) },
       uPatchLocal: { value: new THREE.Vector2(1e9, 1e9) },
@@ -961,6 +973,7 @@ export class WaterSystem {
     this.uniforms.uSpecStain = { value: COLUMN.stainSpec };
     this.uniforms.uWaterAbs = { value: COLUMN.waterAbs };
     this.uniforms.uReflection.value = this.reflection.target.texture;
+    this.uniforms.uReflDepth.value = this.reflection.target.depthTexture;
     this.uniforms.uShoreTex.value = this.shoreTex;
     this.uniforms.uLevelTex.value = this.levelTex;
     this.uniforms.uHeightTex.value = this.heightTex;
@@ -1297,17 +1310,28 @@ export class WaterSystem {
   // are the main pass's from the last frame (a frame-old canoe is well inside a mirror's blur), which spares the
   // scene a second walk. Off (the reflections setting), or well inland, there is no pass and the water mirrors the
   // sky alone.
+  // Every other frame (held.js) the last picture serves again, when the eye has hardly turned: the water looks it up by
+  // the view it was drawn in, from where the eye is now, and slides each thing by its distance (its depth says). The
+  // canoe comes along with the eye, so it is not slid. (2026-12-28: a third of the graphics chip's work on a wide screen.)
   renderReflection(renderer, scene, camera, level) {
     const u = this.uniforms, R = this.reflection;
+    this.mirrorDrew = false;
     // before any way out below, so tiles passed with the reflections off or inland are let go too
     if (++this._sweep % 240 === 0) this.dropGoneTiles();
     if (!this.reflectionsOn) { u.uReflOn.value = 0; return; }
     renderer.getDrawingBufferSize(_size).multiplyScalar(this.sceneScale || 1); // (temporal: the scene is drawn smaller than the canvas)
     const w = Math.max(16, Math.round(_size.x * REFLECTION.scale)), h = Math.max(16, Math.round(_size.y * REFLECTION.scale));
-    if (R.target.width !== w || R.target.height !== h) { R.target.setSize(w, h); u.uReflTexel.value.set(1 / w, 1 / h); }
+    if (R.target.width !== w || R.target.height !== h) { R.target.setSize(w, h); R.held.age = Infinity; u.uReflTexel.value.set(1 / w, 1 / h); }
     camera.getWorldPosition(_camPos);
     // walking well inland there is no water in view to mirror into
     if (this.world.shoreAt(_camPos.x, _camPos.z) > 150) { u.uReflOn.value = 0; return; }
+    // (drawn on the frames the view's trees are not looked through again: tiles.js beforeRender)
+    if (u.uReflOn.value === 1 && !(this.woods && this.woods.view.age === 0) && R.held.serves(camera, level, 0)) {
+      R.held.age++; R.shift(camera, level, u, this.boat && this.boat() ? 14 : 0);
+      return;
+    }
+    u.uReflShift.value.set(0, 0, 0, 0);
+    this.mirrorDrew = true;
     this.tagTiles();
     const saved = this._saved;
     saved.length = 0;
@@ -1343,9 +1367,20 @@ const _clear = new THREE.Color();
 export class WaterReflection {
   constructor(w, h) {
     // linear light, as the scene pass is: the shore's lit tops and the sun on the hull run past 1
-    this.target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) });
     this.camera = new THREE.PerspectiveCamera();
     this.textureMatrix = new THREE.Matrix4();
+    this.held = new Held();
+    this._turn = new THREE.Matrix4(); this._eye = new THREE.Vector3(); // the last picture's view without its place (to the texture), and the place
+  }
+  // the last picture, for the eye where it is now. near: what is nearer than this moves with the eye
+  shift(camera, level, u, near) {
+    const pm = this.camera.projectionMatrix.elements, e = camera.matrixWorld.elements;
+    _view.set(e[12], 2 * level - e[13], e[14]);
+    this.textureMatrix.copy(this._turn).multiply(_rot.makeTranslation(-_view.x, -_view.y, -_view.z));
+    u.uReflShift.value.set(_view.x - this._eye.x, _view.y - this._eye.y, _view.z - this._eye.z, 0).applyMatrix4(this._turn);
+    u.uReflRow.value.set(pm[2], pm[6], pm[10], pm[14]);
+    u.uReflLens.value.set(1 / pm[0], 1 / pm[5], near);
   }
   // mask: the layers the mirror sees (a bit mask, as Layers.mask)
   render(renderer, scene, camera, level, mask) {
@@ -1363,8 +1398,10 @@ export class WaterReflection {
     cam.far = camera.far;
     cam.layers.mask = mask;
     cam.updateMatrixWorld();
-    cam.projectionMatrix.copy(camera.projectionMatrix);
+    cam.projectionMatrix.copy(this.held.take(camera, level, 0));
     this.textureMatrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    this._eye.copy(_view);
+    this._turn.copy(this.textureMatrix).multiply(cam.projectionMatrix).multiply(_rot.copy(cam.matrixWorldInverse).setPosition(0, 0, 0));
     this.textureMatrix.multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
     _plane.setFromNormalAndCoplanarPoint(_normal, _planePoint).applyMatrix4(cam.matrixWorldInverse);
     _clip.set(_plane.normal.x, _plane.normal.y, _plane.normal.z, _plane.constant);

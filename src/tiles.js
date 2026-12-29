@@ -10,6 +10,7 @@ import { meshHeightAt } from './terrain-build.js';
 import { cascadeHooks } from './sunlight.js';
 import { memory, note, hiddenNow, listed } from './occlude.js';
 import { REFLECT_SHORE_LAYER } from './water.js';
+import { Held } from './held.js';
 import { burnDate } from './burns.js';
 import { setMireExclusions } from './mire-relief.js';
 import { DetailStreamer } from './detail.js'; // the LiDAR detail near the player (docs/detail.md)
@@ -80,6 +81,7 @@ export const CULL = {
   occlude: true,     // what stands behind the woods in front is not drawn (occlude.js; the shadows and the mirror keep it)
   occludeBudget: 1.5, // milliseconds a frame for asking (occlude); the next depth waits till all have been
   budget: 2,         // milliseconds a frame may spend preparing meshes
+  farLow: true,      // the far shadows are cast by the far twins (cascades)
   understoryShadow: true, // round A-C: the understory casts into the cascades (main.js: off at half the undergrowth, Low)
 };
 const UNDERSTORY = new Set([7, 10, 11, 12, 13, 20, 22, 24]); // shrub, hazel, alder, sapling, fern, talus, a burn's regrowth, the bog's leatherleaf mat (placement.js SPECIES)
@@ -416,6 +418,8 @@ class InstanceCuller {
     this.asking = null; this.asked = 0; this.askFar = 0;
     this.ground = [];        // the quarters of the fine terrain, asked about too
     this.mirrored = [];      // the bins the mirror gave to its pools this frame
+    this.kept = []; this.version = 0; this.how = -1; // the tiles whose lists are in managed and far; moves when those do
+    this.view = new Held(); // what the view's pools were last filled for
     this.frame = 0;
     this._stage = 0;
     const culler = this, prev = scene.onBeforeRender;
@@ -424,13 +428,13 @@ class InstanceCuller {
   }
 
   // the pool that draws D's instances in a pass ('v', 'c0', 'c1'); P: the proxy staging them (its own pool, CULL.pool off)
-  pool(D, pass, P) {
+  pool(D, pass, P, geometry = D.geometry) {
     if (!CULL.pool && P && P.id === undefined) P.id = ++this._stage;
-    const key = CULL.pool ? D.geometry.id + ':' + D.material.id + ':' + pass : 's' + P.id + ':' + D.geometry.id;
+    const key = CULL.pool ? geometry.id + ':' + D.material.id + ':' + pass : 's' + P.id + ':' + geometry.id + ':' + pass;
     let q = this.pools.get(key);
     if (!q) {
       const W = D.matrixWorld.elements;
-      q = new Pool(this.scene, D.geometry, D.material, pass === 'v' || pass === 'm' ? pass : 's', D.customDepthMaterial, [W[12], W[13], W[14]], D);
+      q = new Pool(this.scene, geometry, D.material, pass === 'v' || pass === 'm' ? pass : 's', D.customDepthMaterial, [W[12], W[13], W[14]], D);
       q.key = key; q.kind = pass;
       this.pools.set(key, q);
     }
@@ -467,35 +471,57 @@ class InstanceCuller {
   // After the LOD pass: which meshes are drawn through proxies (the costly ones: full geometry, or casting shadows,
   // and the variant groups beside them), preparing the ones that are not yet within the frame's budget; and which
   // far bins the view's pools draw whole (each tile's list worked out again only when its LOD was: e.farDirty).
+  // (2026-12-28: each tile keeps its own list, made again only when something in it changed. It walked every bin of every
+  // tile each frame, a tenth of the processor's work.)
   update(tiles, world, camPos) {
     this.tiles = tiles;
-    const list = [], wait = [], far = [];
+    const wait = [], half = world.tileMetres / 2, reach = MANAGE_REACH * Math.max(1, LOD_SCALE.value);
+    const how = (CULL.enabled ? 1 : 0) + (CULL.pool ? 2 : 0) + (CULL.plants ? 4 : 0);
     this.frame++;
+    let changed = this.how !== how;
     for (const e of tiles.values()) {
       if (e.state !== 'ready' || !e.group.visible) continue;
-      if (CULL.pool) {
-        if (e.farDirty !== false || !e.far) { e.far = e.veg.filter(isFar); e.farDirty = false; }
-        for (const m of e.far) far.push(m);
+      const dx = Math.max(0, Math.abs(camPos.x - e.ox - half) - half), dz = Math.max(0, Math.abs(camPos.z - e.oz - half) - half);
+      const near = dx * dx + dz * dz <= reach * reach;
+      let K = e.cullKept;
+      if (!K) K = e.cullKept = { list: [], wait: [], near: null, veg: null, seen: 0 };
+      let again = this.how !== how || e.farDirty !== false || !e.far || K.near !== near || K.veg !== e.veg.length || K.wait.length > 0 || K.seen !== this.frame - 1;
+      if (!again) for (const D of K.list) if (!D.userData.cull.ready) { again = true; break; }
+      K.seen = this.frame;
+      if (again) {
+        changed = true;
+        e.far = CULL.pool ? e.veg.filter(isFar) : []; e.farDirty = false;
+        const old = K.list, list = K.list = [];
+        K.wait.length = 0; K.near = near; K.veg = e.veg.length;
+        if (near) for (const m of e.veg) {
+          const l = m.userData.lod;
+          if (!l || !l.placed) continue;
+          if (m.userData.sp === undefined) { if (m.userData.plants) this.manage(m, CULL.enabled && CULL.plants && m.visible, list, K.wait); continue; } // the lake plants: a region's worth a mesh, most of it out of the view
+          this.manage(m, CULL.enabled && m.visible && (m.geometry === l.full || m.castShadow), list, K.wait);
+          const G = l.groups;
+          if (G && G.meshes && m.userData.cull && m.userData.cull.ready) for (const k of G.meshes) { k.userData.cullSp = m.userData.sp; k.userData.cullLow = l.low; this.manage(k, CULL.enabled && k.visible, list, K.wait); }
+        }
+        // what left the list (out of reach, or no longer costly) draws itself again
+        for (const D of old) if (D.userData.cull.on && D.userData.cull.seen !== this.frame) this.manage(D, false);
       }
-      const dx = Math.max(0, Math.abs(camPos.x - e.ox - world.tileMetres / 2) - world.tileMetres / 2), dz = Math.max(0, Math.abs(camPos.z - e.oz - world.tileMetres / 2) - world.tileMetres / 2);
-      const reach = MANAGE_REACH * Math.max(1, LOD_SCALE.value);
-      if (dx * dx + dz * dz > reach * reach) continue;
-      for (const m of e.veg) {
-        const l = m.userData.lod;
-        if (!l || !l.placed) continue;
-        if (m.userData.sp === undefined) { if (m.userData.plants) this.manage(m, CULL.enabled && CULL.plants && m.visible, list, wait); continue; } // the lake plants: a region's worth a mesh, most of it out of the view
-        this.manage(m, CULL.enabled && m.visible && (m.geometry === l.full || m.castShadow), list, wait);
-        const G = l.groups;
-        if (G && G.meshes && m.userData.cull && m.userData.cull.ready) for (const k of G.meshes) { k.userData.cullSp = m.userData.sp; this.manage(k, CULL.enabled && k.visible, list, wait); }
-      }
+      for (const D of K.wait) wait.push(D);
     }
-    // the far bins leave layer 0 (the pools draw them; the mirror still draws them on its own layer); the ones that
-    // left the list draw themselves again, unless the culler took them
-    for (const D of far) { D.userData.farAt = this.frame; D.layers.disable(0); }
-    for (const D of this.far) if (D.userData.farAt !== this.frame && !(D.userData.cull && D.userData.cull.on)) D.layers.enable(0);
-    this.far = far;
-    // the meshes that left the list (their tile out of reach or gone, or no longer costly) draw themselves again
-    for (const D of this.managed) if (D.userData.cull.on && D.userData.cull.seen !== this.frame) this.manage(D, false);
+    this.how = how;
+    for (const e of this.kept) if (e.cullKept.seen !== this.frame) { // (a tile gone, or out of sight)
+      changed = true;
+      for (const D of e.cullKept.list) if (D.userData.cull.on) this.manage(D, false);
+      e.cullKept.list = [];
+    }
+    if (changed) {
+      this.version++;
+      const list = [], far = [], kept = [];
+      for (const e of tiles.values()) if (e.cullKept && e.cullKept.seen === this.frame) { kept.push(e); for (const D of e.cullKept.list) list.push(D); for (const D of e.far) far.push(D); }
+      // the far bins leave layer 0 (the pools draw them; the mirror still draws them on its own layer); the ones that
+      // left the list draw themselves again, unless the culler took them
+      for (const D of far) { D.userData.farAt = this.frame; D.layers.disable(0); }
+      for (const D of this.far) if (D.userData.farAt !== this.frame && !(D.userData.cull && D.userData.cull.on)) D.layers.enable(0);
+      this.kept = kept; this.far = far; this.managed = list;
+    }
     // prepare the waiting ones, nearest first, within the budget (at least one a frame)
     if (wait.length) {
       const key = (D) => { const p = D.userData.lod; return p ? Math.hypot(p.cx - camPos.x, p.cz - camPos.z) : 0; };
@@ -514,10 +540,9 @@ class InstanceCuller {
         prepare(D, true);
       }
     }
-    this.managed = list;
     // pools empty for a while (a geometry no longer near, the A/B's own) are let go
     if (this.frame % 120 === 0) for (const [k, q] of this.pools) if (this.frame - q.lastUsed > POOL_IDLE) { this.scene.remove(q.mesh); q.mesh.dispose(); this.pools.delete(k); }
-    this.stats.managed = list.length; this.stats.waiting = wait.length; this.stats.farBins = far.length; this.stats.pools = this.pools.size;
+    this.stats.managed = this.managed.length; this.stats.waiting = wait.length; this.stats.farBins = this.far.length; this.stats.pools = this.pools.size;
   }
 
   // whether a whole bin stands behind the far woods, for the water's mirror (water.js renderReflection)
@@ -597,13 +622,15 @@ class InstanceCuller {
   beforeRender(camera, renderer) {
     for (const q of this.pools.values()) if (q.pass === 's') q.mesh.visible = false;
     if (!(camera.layers.mask & 1)) { if (camera.layers.mask & (1 << REFLECT_SHORE_LAYER)) this.reflect(camera); return; } // the water's mirror
-    _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    const planes = planesOf(_frustum.setFromProjectionMatrix(_pm), _planes[0]);
-    const E = camera.matrixWorld.elements, ex = E[12], ey = E[13], ez = E[14];
+    const E = camera.matrixWorld.elements, ex = E[12], ey = E[13], ez = E[14], H = this.view;
     // the far bins in view first (they hold still, so a pool's refill starts after them), then what the view keeps of
     // the near
     const g = this.grid, on = CULL.occlude && g && g.enabled, odo = on ? g.odo : -1;
-    if (g) { g.poll(renderer, camera, !!this.asking && on); if (on) this.occlude(); }
+    if (g) g.poll(renderer, camera, !!this.asking && on);
+    // every other frame what the pools hold serves again, and the new depth is asked about instead
+    if (H.serves(camera, this.version, on ? 1 : 0)) { H.age++; if (on) this.occlude(); return; }
+    if (on && !(H.age > 0 && H.age < Infinity)) this.occlude(); // (filled two frames running, a quick turn: asked about all the same)
+    const planes = planesOf(_frustum.setFromProjectionMatrix(_pm.multiplyMatrices(H.take(camera, this.version, on ? 1 : 0), camera.matrixWorldInverse)), _planes[0]);
     for (const m of this.ground) m.userData.behind = on && hiddenNow(m.userData.occ.m, 0, g.odo);
     const gone = (D) => on && D.userData.occ && D.userData.occ.box && hiddenNow(D.userData.occ.m, 0, g.odo);
     let farKept = 0;
@@ -632,6 +659,8 @@ class InstanceCuller {
     this.stats.instances = inst; this.stats.view = kept;
   }
 
+  // (the far cascade's texels are a quarter to half a metre: a tree there is its far twin, the same everywhere in it, so
+  // nothing changes shape as you come nearer; where it hands over to the near one the two are blended)
   cascades(shadow, camera) {
     const f0 = shadow.getFrustum(0), f1 = shadow.getFrustum(1), p0 = planesOf(f0, _planes[1]), p1 = planesOf(f1, _planes[2]);
     const E = camera.matrixWorld.elements, ex = E[12], ey = E[13], ez = E[14];
@@ -646,7 +675,7 @@ class InstanceCuller {
       const k0 = fill(D, D.count, p0, ex, ey, ez, P0, keep, 0, 0);
       const k1 = hold ? 0 : fill(D, D.count, p1, ex, ey, ez, P1, keep, CULL.farSmall, CULL.farSmallFrom);
       if (k0) this.pool(D, 'c0', P0).add(P0.M, null, k0, P0.userData.ver, D.matrixWorld.elements);
-      if (k1) this.pool(D, 'c1', P1).add(P1.M, null, k1, P1.userData.ver, D.matrixWorld.elements);
+      if (k1) this.pool(D, 'c1', P1, CULL.farLow ? D.userData.cullLow || (D.userData.lod && D.userData.lod.low) || D.geometry : D.geometry).add(P1.M, null, k1, P1.userData.ver, D.matrixWorld.elements);
       near += k0; far += k1;
     }
     this.commit('s', hold);
