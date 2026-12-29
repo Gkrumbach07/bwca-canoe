@@ -1163,7 +1163,7 @@ async function main() {
     // Waters a notice stays up until you are back (edge.js), and the map says it too (hud.edgeState); Quetico is
     // out like the rest (the owner: "DLC for now"). Per player: a co-op friend reads their own spot, no relay message.
     {
-      const edgeWatch = new EdgeWatch({ permits, trip, hud });
+      const edgeWatch = new EdgeWatch({ permits, trip, hud, errand: (x, z) => tasks.onErrand(x, z) || starter.onWay(x, z) });
       window.__game.edge = edgeWatch;
       hud.edgeState = () => edgeWatch.state;
       const tu = trip.update.bind(trip);

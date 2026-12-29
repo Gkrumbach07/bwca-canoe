@@ -10,6 +10,7 @@
 // needs to know about slots: the slot is mounted before anything reads.
 import { pack, unpack } from './lzw.js';
 import { kv } from './store.js';
+import { STORES } from './store-edition.js';
 
 const PREFIX = 'bwca-canoe:';
 
@@ -52,7 +53,7 @@ export class TripSaver {
   }
   snapshot() {
     const p = this.player, d = this.day, drop = p.mode === 'walk' && p.carry && p.carry.drop; // on foot: where the canoe lies
-    return { v: 1, x: p.x, z: p.z, heading: p.heading, mode: p.mode, drop: drop ? { x: drop.x, z: drop.z, heading: drop.heading } : null, year: d.year, doy: d.doy, hours: d.hours, running: d.running, camera: this.chase.mode, savedAt: Date.now() }; // (one speed: no timeScale; an old save's is ignored on loading)
+    return { v: 1, stores: STORES, x: p.x, z: p.z, heading: p.heading, mode: p.mode, drop: drop ? { x: drop.x, z: drop.z, heading: drop.heading } : null, year: d.year, doy: d.doy, hours: d.hours, running: d.running, camera: this.chase.mode, savedAt: Date.now() }; // (one speed: no timeScale; an old save's is ignored on loading)
   }
   write() { if (!this.player.teleporting) { this.failed = !save.write('trip', this.snapshot()); if (!this.failed) this.savedAt = Date.now(); } }
   clear() { save.clear('trip'); }

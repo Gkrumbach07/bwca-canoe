@@ -18,7 +18,8 @@
 //               the portages only, never across other dry land nor Quetico, from its put-in or dock to the band, 250 m
 //               wide, and the water within 700 m of it), the road from each lot 1.5 km toward town and the walk from a
 //               lot to its road, the roads between lots that sit close (the owner: "lots joined by the road corridor"),
-//               and every road of src/roads.json (the made two-tracks, a lot's road out to the map's edge)
+//               and every road of src/roads.json (the made two-tracks, a lot's road out to the map's edge), and each
+//               outfitter's first-night way (src/starter-routes.json), and the way to the story's site on Sand Point
 //   3 quetico   Quetico Provincial Park (and 400 m round it on the Canadian side), more than 60 m past the BWCAW's
 //               own line (the border lakes' slop). (The owner's later call: Quetico is out of bounds for now, as any
 //               land past the band; src/edge.js decides what the zone shows)
@@ -287,10 +288,11 @@ const carry10 = new Uint8Array(GW * GH);
 const inBand = (k) => bw[k] || dBW[k] <= (BAND / CELL) ** 2;
 const c10x = (i) => X0 + (i + 0.5) * C10, c10z = (j) => Z0 + (j + 0.5) * C10;
 const wet10 = (i, j) => D10.lakeAt(c10x(i), c10z(j)) > 0;
-function waterWay(x, z, maxM = 40000) {
+// (goal: to a spot instead of to the wilderness)
+function waterWay(x, z, maxM = 40000, goal = null) {
   const k50 = (i, j) => cj(c10z(j)) * W + ci(c10x(i));
   const s = Math.floor((z - Z0) / C10) * GW + Math.floor((x - X0) / C10);
-  if (s < 0 || s >= GW * GH || bw[k50(s % GW, (s / GW) | 0)]) return null;
+  if (s < 0 || s >= GW * GH || (!goal && bw[k50(s % GW, (s / GW) | 0)])) return null;
   const dist = new Map([[s, 0]]), prev = new Map(), heap = [[0, s]];
   const push = (e) => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
@@ -298,7 +300,7 @@ function waterWay(x, z, maxM = 40000) {
     const [d, k] = pop(); if (d > (dist.get(k) ?? Infinity)) continue;
     const i = k % GW, j = (k / GW) | 0, K = k50(i, j);
     // (the wilderness's own water: the band's water may not lead on into it)
-    if (bw[K] && wet10(i, j)) { const pts = []; for (let q = k; q != null; q = prev.get(q)) pts.push([c10x(q % GW), c10z((q / GW) | 0)]); return { pts: pts.reverse(), m: d }; }
+    if (goal ? Math.hypot(c10x(i) - goal[0], c10z(j) - goal[1]) < 90 && wet10(i, j) : bw[K] && wet10(i, j)) { const pts = []; for (let q = k; q != null; q = prev.get(q)) pts.push([c10x(q % GW), c10z((q / GW) | 0)]); return { pts: pts.reverse(), m: d }; }
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue; const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= GW || jj >= GH) continue;
       const q = jj * GW + ii, Q = k50(ii, jj);
@@ -333,6 +335,19 @@ for (const e of eps) {
   }
 }
 console.log(`ways in by water: ${ways.join(', ') || 'none needed'}`);
+// each outfitter's first night (src/starter-routes.json's way, the edge round): the notice never up over the way the
+// keeper pencilled on your map (Poplar Lake to Caribou Lake passes 420 m of it)
+{
+  let t = null; try { t = JSON.parse(fs.readFileSync('src/starter-routes.json', 'utf8')); } catch { /* none */ }
+  for (const r of Object.values((t && t.routes) || {})) stampLine(r.way, WATER_HALF);
+}
+// the one place the story sends you that lies past the band: Walt's starred site on Sand Point Lake (walt-sites.js ws.c2063,
+// Grey Jay's own: beats-by-outfitter.js b12.1): it and the way to it by water from that store's dock
+for (const S of [{ ep: 12, at: [-94782, -30282] }]) {
+  const e = eps.find((q) => q.ep === S.ep), from = e && (e.dock || [e.x, e.z]), r = from && waterWay(from[0], from[1], 40000, S.at);
+  if (r) { stampLine([...r.pts, S.at], WATER_HALF); stamp(S.at[0], S.at[1], 250); console.log(`the story's site from EP ${S.ep}: ${(r.m / 1000).toFixed(1)} km`); }
+  else console.log(`!! no way by water from EP ${S.ep} to the story's site ${S.at}`);
+}
 // the made two-tracks and every road of src/roads.json (round 4: a lot's road out to the map's edge), stamped as roads
 {
   let t = null; try { t = JSON.parse(fs.readFileSync('src/roads.json', 'utf8')); } catch { /* none */ }

@@ -15,7 +15,8 @@
 //   familyCast.staged() · familyCast.debug { stage(who), chase(o), porch(), can(), carp(), danielle(), state() }
 import * as THREE from 'three';
 import { SceneRun, T } from './topics.js';
-import { storeLayout } from './props.js';
+import { storeLayout, clearGround } from './props.js';
+import { chainsNear } from './roads.js';
 import { propMaterial } from './prop-kit.js';
 import { registerSensor } from './story-cond.js';
 import { CAST } from './story-data/cast.js';
@@ -111,23 +112,35 @@ class FamilyCast {
   warn(what, e) { if (!this.warned) { this.warned = true; console.warn('family:', what, e); } }
 
   // --- the motel ----------------------------------------------------------------------------------------------------------
-  // beside the store on its own lot: tried at either side, 16 and 22 m out, on dry ground; its back to the water
+  // by the store on its own lot, on dry ground clear of the road, its back to the water: tried at either side, 16 to 28 m
+  // out, then behind it (the narrows' valley has no level ground beside the store); the first level enough (LEVEL), else
+  // the levellest. Its floor over the ground of the coffee room's end, the last of a slope let under it
   site(L) {
     if (this.siteOf && this.siteOf.L === L) return this.siteOf.at;
     const w = this.c.world, A = L.axes.a, B = L.axes.b, C0 = L.centre;
     const dock = L.dockDeck || L.dockFoot || C0, back = { x: C0.x - dock.x, z: C0.z - dock.z }, bl = Math.hypot(back.x, back.z) || 1;
     const fz = { x: back.x / bl, z: back.z / bl }, fx = { x: fz.z, z: -fz.x }; // the motel's front (+z) faces away from the water; +x along it (a mesh turned by rotation.y = atan2(-fx.z, fx.x) has exactly these axes)
     const dry = (x, z) => !(w && typeof w.isWater === 'function' && w.isWater(x, z));
-    let best = null;
-    for (const side of [1, -1]) for (const dist of [16 + L.size.hW, 22 + L.size.hW, 28 + L.size.hW]) {
-      const o = { x: C0.x + A.x * side * dist, z: C0.z + A.z * side * dist };
-      let ok = true;
-      for (const [u, v] of [[-9, -4], [9, -4], [-9, 4], [9, 4], [6.5, -7]]) if (!dry(o.x + fx.x * u + fz.x * v, o.z + fx.z * u + fz.z * v)) { ok = false; break; }
-      if (ok) { best = o; break; }
-    }
+    const roads = []; for (const c of chainsNear(w, C0.x, C0.z)) for (let i = 1; i < c.n; i++) { const s = [c.p[i * 4 - 4], c.p[i * 4 - 3], c.p[i * 4], c.p[i * 4 + 1]]; if (Math.hypot(s[0] - C0.x, s[1] - C0.z) < 90) roads.push(s); }
+    const gap = (x, z) => { let d = Infinity; for (const [ax, az, bx, bz] of roads) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z)); } return d; };
+    let best = null, least = Infinity; const LEVEL = 0.6;
+    // (a spot tried: how far its ground stands off the level at the worst, wet or on the road never)
+    const tryAt = (o) => {
+      if (least <= LEVEL) return;
+      const y0 = this.ground(o.x, o.z); let off = 0;
+      for (const [u, v] of [[-9, -4], [0, -4], [9, -4], [-9, 4], [0, 4], [9, 4], [6.5, -7], [6.5, 6]]) {
+        const x = o.x + fx.x * u + fz.x * v, z = o.z + fx.z * u + fz.z * v;
+        if (!dry(x, z) || gap(x, z) < 4.5) return;
+        off = Math.max(off, Math.abs(this.ground(x, z) - y0));
+      }
+      if (off < least) { best = o; least = off; }
+    };
+    for (const side of [1, -1]) for (const dist of [16 + L.size.hW, 22 + L.size.hW, 28 + L.size.hW]) tryAt({ x: C0.x + A.x * side * dist, z: C0.z + A.z * side * dist });
+    for (const back of [16, 17, 18, 19, 20]) for (const along of [2, 3, 4, 5, 6, 7, 8]) tryAt({ x: C0.x + fz.x * back + fx.x * along, z: C0.z + fz.z * back + fx.z * along });
     if (!best) best = { x: C0.x + A.x * (16 + L.size.hW), z: C0.z + A.z * (16 + L.size.hW) };
     void B;
-    const at = { ...best, fx, fz, y: this.ground(best.x, best.z), rot: Math.atan2(-fx.z, fx.x) };
+    const g = (u, v) => this.ground(best.x + fx.x * u + fz.x * v, best.z + fx.z * u + fz.z * v), hi = (us) => Math.max(...us.flatMap((u) => [-3.5, 0, 3.5].map((v) => g(u, v))));
+    const at = { ...best, fx, fz, y: Math.max(hi([4, 6.5, 9]) - 0.05, hi([-9, -4, 0]) - 0.25), rot: Math.atan2(-fx.z, fx.x) };
     this.siteOf = { L, at };
     return at;
   }
@@ -140,6 +153,9 @@ class FamilyCast {
     this.dropMotel();
     const sc = this.c.scene; if (!sc) return;
     const at = this.site(L);
+    // its own clearing: no tree or rock through it, a strip of yard out front, and open behind it down to Jon's
+    // board and the store's yard (props.js clearGround, as finds.js)
+    if (this.c.tiles) clearGround(this.c.tiles, { ep: `a4.motel:${Math.round(at.x)}:${Math.round(at.z)}`, x: at.x, z: at.z, ax: at.fx.x, az: at.fx.z, bx: at.fz.x, bz: at.fz.z, rects: [[-11, 11, -15, 8]], r: 18.7 });
     this.motel = { L, at, mesh: null, board: null, key: '' };
     const k = fkit('cleanBoard'), r = k && k.build({ rng: rngFor('a4.board') });
     if (r && r.geo) { const m = new THREE.Mesh(r.geo, propMaterial()), q = this.W(MOTEL.dock.x, MOTEL.dock.z + 3, at); m.position.set(q.x, this.ground(q.x, q.z), q.z); m.rotation.y = at.rot; m.matrixAutoUpdate = false; m.updateMatrix(); m.updateMatrixWorld(true); sc.add(m); this.motel.board = m; }

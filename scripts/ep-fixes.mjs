@@ -30,7 +30,8 @@
 //             dock stands on, or { nearLot: lake } the water of `lake` nearest the head's lot (a lot clipped at the edge);
 //             written as the row's x, z, lake (world.js applyEpFixes: the spot the store is built from, props.js
 //             landingPlan), `storeMoved` the store's old spot (the saves standing there are moved: outfitters.js); `was`
-//             [[x, z], ...] the spots it has stood at since (round 5), written as the row's storeWas
+//             [[x, z], ...] the spots it has stood at since (round 5), written as the row's storeWas; `from` [x, z] the old
+//             spot when the store did not stand by the release's own put-in (src/store-edition.js: raise it with a move)
 // PORTAGES: renames and posted rods. LAKES: names the release has wrong.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,11 +45,16 @@ const LOT_DRY = 12, LOT_SEARCH = 160, CLIP_IN = 170; // (CLIP_IN: a clipped lot 
 export const SPEC = {
   1: { name: 'Trout Lake', start: 'paddle', head: { put: [47.88938, -92.37867], lake: 2 } }, // Moccasin Point access; the store by the portages stays
   4: { name: 'Crab Lake & Cummings Lake', start: 'portage', drop: 'boat', lot: [47.92957, -92.03128], open: { i: 591, lake: 0, mode: 'join', posted: 360 } },
-  6: { name: 'Slim Lake', start: 'portage', head: { lot: [47.99543, -91.9589], open: { i: 453, lake: 0, mode: 'join', posted: 90 } } },
+  // the edge round (2026-12-28, the owner: "outfitters are on lakes that are not in the boundary waters ... on the edge"):
+  // Thimbleberry goes from Burntside Lake, a 130-rod carry short of the wilderness, to the south tip of Slim Lake, 50 m
+  // outside the line, a two-track in from the North Arm Road; the entry point's own lot and carry stay as they were
+  6: { name: 'Slim Lake', start: 'portage', store: { put: [47.98995, -91.98011], lake: 264, from: [-55236, 10564] }, head: { lot: [47.99543, -91.9589], open: { i: 453, lake: 0, mode: 'join', posted: 90 } } },
   7: { name: 'Big Lake', start: 'paddle' },
   8: { name: 'Moose River South', start: 'river' },
   9: { name: 'Little Indian Sioux River South', start: 'river' },
-  12: { name: 'Little Vermilion Lake', start: 'lake' },
+  // the edge round: Grey Jay goes from the town of Crane Lake (8.5 km of open lake short of the wilderness) to the bay at the
+  // north end of the Little Vermilion Narrows, 700 m by water outside the line; the entry point's landing is its landing
+  12: { name: 'Little Vermilion Lake', start: 'lake', store: { put: [48.32181, -92.45286], lake: 311 } },
   14: { name: 'Little Indian Sioux River North', start: 'portage', lot: [48.14645, -92.21108], open: { i: 851, mode: 'new', to: 1117, posted: 40, name: 'Little Indian Sioux River North Portage' } },
   // round 4: the store at the road end, on the Moose River's low east bank by Forest Road 206 (outside the line, 25 m
   // short of it; the river north of it is the wilderness: the west bank and the reach south of the road stand 7-9 m
@@ -206,6 +212,21 @@ function trailhead(ep, S) {
   return R;
 }
 
+function storeRow(e, S, row, R) { // round 4: the store's landing at the road end
+  let w = null;
+  if (S.store.put) { const [x, z] = P(S.store.put); w = D.waterNear(x, z, 120, S.store.lake || 0, 0.5) || D.waterNear(x, z, 120, S.store.lake || 0, 0); }
+  else if (S.store.nearLot && R.lot) { // (the water nearest the lot that is as far in from the map's edge as the lot)
+    for (let dz = -400; dz <= 400; dz += 10) for (let dx = -400; dx <= 400; dx += 10) {
+      const x = R.lot.x + dx, z = R.lot.z + dz, d = Math.hypot(dx, dz);
+      if (d > 400 || z > bottom - CLIP_IN + 10 || D.lakeAt(x, z) !== S.store.nearLot || (w && d >= w.d)) continue;
+      w = { x: Math.floor((x - D.grid.originX) / 10) * 10 + D.grid.originX + 5, z: Math.floor((z - D.grid.originZ) / 10) * 10 + D.grid.originZ + 5, lake: S.store.nearLot, d };
+    }
+  }
+  if (!w) throw new Error(`EP ${e.ep}: no water for the store at its road end`);
+  Object.assign(row, { x: w.x, z: w.z, lake: w.lake, storeMoved: S.store.from ? { x: S.store.from[0], z: S.store.from[1] } : { x: e.x, z: e.z } });
+  if (S.store.was) row.storeWas = S.store.was.map(([x, z]) => ({ x, z })); // (round 5: the spots it stood at since)
+}
+
 for (const e of I.entryPoints) {
   const S = SPEC[e.ep];
   if (!S) { report.push([e.ep, e.name, 'no spec']); continue; }
@@ -218,21 +239,9 @@ for (const e of I.entryPoints) {
   } else if (S.head) {
     const R = trailhead(e.ep, S.head);
     row.head = { x: R.put ? R.put.x : e.x, z: R.put ? R.put.z : e.z, lake: R.put ? R.put.lake : e.lake, ...(R.lot ? { lot: R.lot } : {}), ...(R.open ? { open: R.open } : {}) };
-    if (S.store) { // round 4: the store's landing at the road end
-      let w = null;
-      if (S.store.put) { const [x, z] = P(S.store.put); w = D.waterNear(x, z, 120, S.store.lake || 0, 0.5) || D.waterNear(x, z, 120, S.store.lake || 0, 0); }
-      else if (S.store.nearLot && R.lot) { // (the water nearest the lot that is as far in from the map's edge as the lot)
-        for (let dz = -400; dz <= 400; dz += 10) for (let dx = -400; dx <= 400; dx += 10) {
-          const x = R.lot.x + dx, z = R.lot.z + dz, d = Math.hypot(dx, dz);
-          if (d > 400 || z > bottom - CLIP_IN + 10 || D.lakeAt(x, z) !== S.store.nearLot || (w && d >= w.d)) continue;
-          w = { x: Math.floor((x - D.grid.originX) / 10) * 10 + D.grid.originX + 5, z: Math.floor((z - D.grid.originZ) / 10) * 10 + D.grid.originZ + 5, lake: S.store.nearLot, d };
-        }
-      }
-      if (!w) throw new Error(`EP ${e.ep}: no water for the store at its road end`);
-      Object.assign(row, { x: w.x, z: w.z, lake: w.lake, storeMoved: { x: e.x, z: e.z } });
-      if (S.store.was) row.storeWas = S.store.was.map(([x, z]) => ({ x, z })); // (round 5: the spots it stood at since)
-    }
-  } else if (S.lot || S.put) {
+    if (S.store) storeRow(e, S, row, R);
+  } else if (S.store) storeRow(e, S, row, {}); // (its own landing is the store's)
+  else if (S.lot || S.put) {
     const R = trailhead(e.ep, S);
     if (R.put) Object.assign(row, { x: R.put.x, z: R.put.z, lake: R.put.lake });
     if (R.lot) row.lot = R.lot;

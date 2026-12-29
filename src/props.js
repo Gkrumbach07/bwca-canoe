@@ -5,7 +5,7 @@ import { mulberry32, hash2 } from './rng.js';
 import { surfaceAt, meshHeightAt } from './terrain-build.js';
 import { withoutRamps } from './ramps.js'; // round ramps
 import { rockGeometry, makeRockMaterial, makeToonMaterial } from './rocks.js';
-import { outfitterName, isOutfitter, trailheadName, outfitterProfile, notePlace } from './outfitters.js'; // (the game-loop round: the fourteen outfitters, the rest trailheads)
+import { outfitterName, isOutfitter, trailheadName, outfitterProfile, notePlace, placeOf } from './outfitters.js'; // (the game-loop round: the fourteen outfitters, the rest trailheads)
 import { setTrailhead, LOT_R } from './trailhead.js';
 import { headRecs, anchorOf } from './ep-start.js'; // round 2: the entry points as they start in real life (a lot, a carry first)
 import { bedding, seatRock, ROCK_FOOT, ROCK_KIND, TRAIL } from './placement.js';
@@ -98,6 +98,9 @@ export function exclusionsFor(world) {
     }
   }
   for (const ep of world.entryPoints) segs.push([ep.x, ep.z, ep.x, ep.z, isOutfitter(ep.ep) ? -36 : -14]); // the mown yard around an outfitter's dock (a trailhead's landing: a smaller one; its lot is a yard, buildTrailhead)
+  // (the edge round: Grey Jay's stands on wet ground: no tuft under its floor, the fen's grass came up through the boards.
+  // A segment, 8 m: no point, which site.js reads as a campsite, and no trail's tunnel, placement.js trailSide)
+  { const P = placeOf(12, world); if (P && P.store) segs.push([P.store.x, P.store.z, P.door ? P.door.x : P.store.x + 2, P.door ? P.door.z : P.store.z, 8]); }
   // the brooks' stony beds (creeks.js): the trees and brush kept off the line the bed is drawn on
   if (world.creeks) for (const b of world.creeks.brooks) { const pts = rounded(b.pts); for (let i = 1; i < pts.length; i++) if (pts[i - 1][0] !== pts[i][0] || pts[i - 1][1] !== pts[i][1]) segs.push([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], BROOK.clear]); } // (never a point: site.js reads those as campsites)
   // stream E3: each road's cut through the forest (roads.js ROAD_CLEAR past its half width), a lawn: the grass through
@@ -2252,6 +2255,7 @@ export function onYard(fn) { yardFns.push(fn); }
 export function clearGround(T, Y) {
   if (yards.some((q) => q.ep === Y.ep)) return;
   yards.push(Y);
+  for (const fn of yardFns) fn([Y.x - Y.r - 2, Y.z - Y.r - 2, Y.x + Y.r + 2, Y.z + Y.r + 2]); // (the near ring planted again without it, as at a store)
   for (const e of T.tiles.values()) if (e.state === 'ready') clearYards(e, [Y], T.world.tileMetres);
 }
 export function yardOf(ep) { return yards.find((Y) => Y.ep === Number(ep)) || null; }

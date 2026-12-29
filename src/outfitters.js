@@ -37,6 +37,7 @@
 // portages (and lakeName, or the lake records' names).
 import { KM, SMALL, sx } from './scale.js'; // the small map
 import { mulberry32, hash2 } from './rng.js';
+import { STORES } from './store-edition.js';
 import { PREMIUM_BY_HOST, SPECIALTY } from './outfitter-kit.js';
 import { miles, fmtDepth } from './units.js';
 import BIG_PLACES from './outfitter-places.json'; import SMALL_PLACES from './small/outfitter-places.json'; // round 2 markers: where each store stands (scripts/r2-outfitter-places.mjs)
@@ -142,7 +143,7 @@ export function placeOf(ep, world) {
 // (a copy), or null when it was not at an old store.
 export const MOVED_REACH = 120;
 export function fromMovedStore(world, t) {
-  if (!t || !world || !world.entryPoints) return null;
+  if (!t || !world || !world.entryPoints || t.stores >= STORES) return null; // (saved since the last move: it stands where it says)
   for (const e of world.entryPoints) {
     // (round 5: storeWas, the spots a store has stood at since its first move: a trip saved at any of them)
     const o = [e.storeMoved, ...(e.storeWas || [])].find((q) => q && Math.hypot(t.x - q.x, t.z - q.z) <= MOVED_REACH);
@@ -746,7 +747,7 @@ const HAND = {
       hello: ['Morning, hon. Did you eat? There’s muffins by the till.', 'There you are! The Echo Trail didn’t eat you, then.'],
       stranger: ['Well, hello. I’m Joanne. Thirty years a nurse in Ely and now I sell leeches. Food’s on the shelf, the board’s by the door.'],
       goodbye: ['Drink your water and mind your feet on the carries. I’ve seen the ankles.'],
-      chat: ['The paintings on North Hegman are old as anyone can say. Look from the canoe; don’t touch.', 'Angleworm’s a two-mile carry. People do it once for the story and twice because they’re stubborn.', 'Crab Lake’s off Burntside. Three hundred and sixty rods in, and the walleye think you earned it.'],
+      chat: ['The paintings on North Hegman are old as anyone can say. Look from the canoe; don’t touch.', 'Angleworm’s a two-mile carry. People do it once for the story and twice because they’re stubborn.', 'Slim Lake’s right off the dock, and it’s wilderness before you’ve warmed up. Take the first night easy.'],
     } },
   12: { kind: 'trout camp', keeper: 'René Belanger', manner: 'gruff', priceMul: 1.25,
     sig: { family: 'blanket', name: 'Crane Lake trade blanket', price: 30, words: 'Heavy wool, four stripes at the end. My grandfather traded for them at the Hudson’s Bay post. These I buy in Winnipeg.' },

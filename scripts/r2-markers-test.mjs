@@ -110,7 +110,8 @@ try {
   const labels = [...homes.map((h) => h.name), ...rows.map((r) => r.name || '')];
   result('4 no outfitter name holds a number; each says which entry point it is near in words', labels.every((s) => s && !/\d/.test(s)) && homes.every((h) => /^near entry point \d+, \S/.test(h.near || '')), { names: homes.map((h) => h.name).join(' | '), ep6: (homes.find((h) => h.ep === 6) || {}).near });
   const r6 = rows.find((r) => r.ep === 6);
-  result('5 Slim Lake (6): the store\'s marker is at the store, not the put-in', r6 && r6.sheet <= 15 && r6.epFar > 500, { storeFromEp: r6 && r6.epFar, sheet: r6 && r6.sheet });
+  // (the edge round: the store stands on Slim Lake at its own put-in now; it was at Burntside's dock, over 500 m off)
+  result('5 Slim Lake (6): the store\'s marker is at the store, the store at its put-in', r6 && r6.sheet <= 15 && r6.epFar <= 150, { storeFromEp: r6 && r6.epFar, sheet: r6 && r6.sheet });
 
   // rides: from Loon Narrows (25) to 6 and 51
   const rides = [];

@@ -3,7 +3,7 @@
 // outfitter's store (with its porch, steps and canoe rack), placed exactly as the game places them (props.js
 // landingPlan, loaded through Vite so the game's own code runs) and sampled on the release's tiles.
 //
-//   node scripts/landing-check.mjs [--data public/data] [--ep 30,25] [--ground 10|2] [--json out.json] [--quiet] [--search] [--doy 244]
+//   node scripts/landing-check.mjs [--data public/data] [--ep 30,25] [--ground 10|2] [--json out.json] [--quiet] [--search] [--doy 244] [--map small]
 //
 // --doy: the water on that day of the year (the season round: water-build.js lowCreeks and flowageBeds, as the tile
 // worker builds it), and two more fails: the put-in or the dock's end in less than 0.1 m of water that day (where a
@@ -42,6 +42,7 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { small, onMap } from './on-map.mjs'; // --map small
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -62,6 +63,7 @@ globalThis.document = globalThis.document || { createElement: () => ({ width: 0,
 const vite = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
 let props, gridMod, terrain, detailBuild, waterBuild;
 try {
+  if (small) (await vite.ssrLoadModule('/src/scale.js')).setScale(true); // (before any module works out a position)
   props = await vite.ssrLoadModule('/src/props.js');
   gridMod = await vite.ssrLoadModule('/src/grid.js');
   terrain = await vite.ssrLoadModule('/src/terrain-build.js');
@@ -71,6 +73,7 @@ try {
 const { TileGrid, GridQueries } = gridMod;
 
 const index = JSON.parse(fs.readFileSync(dataDir + 'index.json', 'utf8'));
+await onMap(vite, index, root);
 const g = index.grid;
 const desc = { cell: g.cell, originX: g.originX, originZ: g.originZ, tile: g.tile, halo: g.halo, fields: index.version >= 4 ? index.fields : undefined };
 const levelById = new Float32Array(index.lakes.length + 1);
@@ -117,6 +120,7 @@ class WorldGrid extends GridQueries {
   levelOf(id) { return levelById[id]; }
   tileOrigin(tx, ty) { return [g.originX + tx * this.tileMetres, g.originZ + ty * this.tileMetres]; }
   isReady() { return true; }
+  portagesPublic() { return this.portages; }
 }
 const world = new WorldGrid();
 const cache = new Map();
@@ -283,7 +287,7 @@ function outfitterChecks(B, ctx, F, P, S, ep, fails, notes) {
 const rows = [];
 // round 4: the entry points as the game has them (src/ep-fixes.json: a store moved to its road end is built from its row)
 const epFix = (() => { try { const f = JSON.parse(fs.readFileSync(path.join(root, 'src/ep-fixes.json'), 'utf8')); return f.for === (index.source && index.source.baked) ? f : null; } catch { return null; } })();
-const fixedEps = index.entryPoints.map((e) => { const r = epFix && epFix.entryPoints.find((q) => q.ep === e.ep); return r && Number.isFinite(r.x) && Number.isFinite(r.z) && index.lakes[r.lake - 1] ? { ...e, x: r.x, z: r.z, lake: r.lake } : e; });
+const fixedEps = small ? index.entryPoints : index.entryPoints.map((e) => { const r = epFix && epFix.entryPoints.find((q) => q.ep === e.ep); return r && Number.isFinite(r.x) && Number.isFinite(r.z) && index.lakes[r.lake - 1] ? { ...e, x: r.x, z: r.z, lake: r.lake } : e; });
 for (const mode of grounds) for (const ep of fixedEps) {
   if (only && !only.has(ep.ep)) continue;
   H = mode === '2' ? H2 : H10;

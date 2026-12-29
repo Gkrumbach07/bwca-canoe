@@ -30,6 +30,7 @@
 // store comes back on its floor (updateArrival).
 import { kv } from './store.js'; // the saves' store (IndexedDB, read into memory before the boot)
 import { outfitterName, trailheadName, isOutfitter, hostOf, roadOf, placeOf, fromMovedStore } from './outfitters.js';
+import { STORES } from './store-edition.js';
 import { trailheadLayout, trailheadAt, trailheadDist } from './trailhead.js';
 import { esc, plural, word } from './hud.js';
 import { drawCounterMap, markerAt } from './counter-map.js';
@@ -1061,7 +1062,7 @@ export class Outfitter {
   // --- persistence -------------------------------------------------------------------------------------------
   save() {
     const p = this.player;
-    const data = { v: 3, trip: this.trip, pos: { x: p.x, z: p.z, heading: p.heading }, energy: this.energy.serialize(), tasks: this.tasks ? this.tasks.serialize() : null };
+    const data = { v: 3, trip: this.trip, pos: { x: p.x, z: p.z, heading: p.heading, stores: STORES }, energy: this.energy.serialize(), tasks: this.tasks ? this.tasks.serialize() : null };
     if (this.core) data.core = this.core.serialize();
     if (this.via != null) data.via = this.via; // (the game-loop round: who saw you off, for the pickups)
     // in or about a store: where on its floor, so a reload puts you back there (boot, updateArrival)

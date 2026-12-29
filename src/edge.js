@@ -145,7 +145,8 @@ export class EdgeWatch {
   update(dt, player) {
     if (!player || !EDGE.ready) return this.state;
     const z = zoneAt(player.x, player.z); this.raw = z;
-    const want = this.stateOf(z);
+    let want = this.stateOf(z);
+    if (want === 'out' && typeof this.t.errand === 'function' && this.t.errand(player.x, player.z)) want = 'in'; // (sent here: a job taken, the way pencilled on your map)
     if (want !== this.want) { this.want = want; this.held = 0; }
     this.held += dt;
     const jump = this.lastX != null && Math.hypot(player.x - this.lastX, player.z - this.lastZ) > 200;
