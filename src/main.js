@@ -272,7 +272,7 @@ async function main() {
   tiles.culler.grid = post.grid; water.woods = tiles.culler;
   sun.shadow.busy = () => water.mirrorDrew;
   water.boat = () => player.mode === 'paddle';
-  post.temporal.follow = () => (canoe.rig.visible ? { matrix: canoe.rig.matrixWorld, kind: player.mode === 'paddle' ? 'paddle' : 'walk' } : null); // what moves with you (temporal.js) // what the woods in front hide is not drawn (occlude.js)
+  post.temporal.follow = () => (canoe.rig.visible ? canoe.rig : null); // what moves with you (temporal.js) // what the woods in front hide is not drawn (occlude.js)
   const { lat, lon } = world.toLatLon(start.x, start.z);
   const day = new DayCycle({ scene, sun, hemi, moon, sky, clouds, water, post, stars, mist, ripples, hullFoam: canoe.rig.userData.foam.material, moonDisc }, { lat, lon });
   const faunaCtx = { player, world, water, day, camera, ripples, audio };
@@ -356,7 +356,7 @@ async function main() {
     if (e.target && e.target.tagName === 'SELECT') return;
     if (trip.sandbox) { if (e.code === 'Comma') wind.nudgeSpeed(-1); if (e.code === 'Period') wind.nudgeSpeed(1); if (e.code === 'Slash') wind.nudgeDirection(30); if (e.code === 'Semicolon') wind.release(); } // trip core A: the wind keys are Sandbox's
   });
-  window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); post.resize(window.innerWidth, window.innerHeight); });
+  window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); post.resize(window.innerWidth, window.innerHeight); settings.refit(); });
   // trip core B: the packs and the portages (packs.js): where each pack is, the load you carry, the double portage
   const packs = new Packs({ world, player, canoe, day, energy, hud, trip });
   packs.veil = veil; // the fetch fades through the same card as the evacuation and the night

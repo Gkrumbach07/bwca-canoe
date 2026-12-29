@@ -4,16 +4,16 @@
 // are now. It smooths edges as multisampling does, and the inside of the leaves too, for less than either costs.
 //
 // What can go wrong is a trail: a thing that moved, looked up where it was not. So
-//   - the picture so far is looked up through the depth: the land and the water by the camera's motion, what is inside
-//     the box round the player (the canoe, the paddler, the load) by that box's own;
+//   - the picture so far is looked up through the depth: the land and the water by the camera's motion, what travels with
+//     you (the canoe, the paddler, the paddle, the load) each piece by its own (movers.js);
 //   - and it is held to the range of colours this frame has round the pixel, so what is no longer there goes at once
 //     (the water, the leaves in the wind and the animals, whose motion is not known, rest on this alone).
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { VIEW } from './coverage.js';
+import { Movers } from './movers.js';
 
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
-const BOX = { paddle: [new THREE.Vector3(-2.9, 0.02, -0.95), new THREE.Vector3(2.9, 1.7, 0.95)], walk: [new THREE.Vector3(-0.9, 0.06, -0.6), new THREE.Vector3(0.9, 2.2, 0.6)] };
 
 export class TemporalPass extends Pass {
   constructor(camera) {
@@ -21,8 +21,8 @@ export class TemporalPass extends Pass {
     this.needsSwap = false;
     this.enabled = false;
     this.camera = camera;
-    this.box = BOX;
-    this.follow = null;           // () => { matrix, kind }: the frame that moves with the player (main.js)
+    this.follow = null;           // () => what moves with the player (main.js)
+    this.movers = new Movers();
     const target = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.now = target(); this.then = target();
     this.index = 0; this.fresh = true;
@@ -30,19 +30,17 @@ export class TemporalPass extends Pass {
     this.uniforms = {
       tNow: { value: null }, tDepth: { value: null }, tThen: { value: null },
       uLow: { value: new THREE.Vector2() }, uFull: { value: new THREE.Vector2() }, uJitter: { value: this.jitter },
-      uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uPrevBox: { value: new THREE.Matrix4() },
-      uToBox: { value: new THREE.Matrix4() }, uBoxA: { value: new THREE.Vector3() }, uBoxB: { value: new THREE.Vector3() },
+      uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, tMove: { value: null },
       uKeep: { value: 0 }, uYield: { value: 0.35 },
     };
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D tNow, tThen;
+        uniform sampler2D tNow, tThen, tMove;
         uniform highp sampler2D tDepth;
         uniform vec2 uLow, uFull, uJitter;
-        uniform mat4 uInv, uPrev, uPrevBox, uToBox;
-        uniform vec3 uBoxA, uBoxB;
+        uniform mat4 uInv, uPrev;
         uniform float uKeep, uYield;
         varying vec2 vUv;
         // bright things are weighed down while frames are mixed, or one glint would outweigh ten frames of shade
@@ -65,6 +63,7 @@ export class TemporalPass extends Pass {
           ivec2 at = ivec2(floor(q)), top = ivec2(uLow) - 1;
           vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(1e4), hi = vec3(-1e4);
           float wsum = 0.0, best = 0.0, zNear = 1.0;
+          ivec2 front = clamp(at, ivec2(0), top);
           for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
             ivec2 s = clamp(at + ivec2(i, j), ivec2(0), top);
             vec3 c = toY(squash(max(texelFetch(tNow, s, 0).rgb, 0.0)));
@@ -72,15 +71,16 @@ export class TemporalPass extends Pass {
             float w = exp(-2.3 * dot(d, d));
             sum += c * w; wsum += w; best = max(best, w);
             m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c);
-            zNear = min(zNear, texelFetch(tDepth, s, 0).x);  // the nearest thing round it: an edge moves with what is in front
+            float z = texelFetch(tDepth, s, 0).x;
+            if (z < zNear) { zNear = z; front = s; }         // the nearest thing round it: an edge moves with what is in front
           }
           vec3 cur = sum / wsum;
           vec4 h = uInv * vec4(vUv * 2.0 - 1.0, zNear * 2.0 - 1.0, 1.0);
           vec3 w = h.xyz / h.w;                // from the eye, along the world's axes
-          vec3 b = (uToBox * vec4(w, 1.0)).xyz;
-          bool mine = all(greaterThan(b, uBoxA)) && all(lessThan(b, uBoxB));
-          vec4 o = (mine ? uPrevBox : uPrev) * vec4(w, 1.0);
+          vec4 o = uPrev * vec4(w, 1.0);
           vec2 was = o.xy / o.w * 0.5 + 0.5;
+          vec4 own = texelFetch(tMove, front, 0);
+          if (own.z > 0.5) { was = vUv - own.xy; o.w = 1.0; }
           float age = 0.0;
           vec3 c = cur;
           if (uKeep > 0.0 && o.w > 0.0 && all(greaterThan(was, vec2(0.0))) && all(lessThan(was, vec2(1.0)))) {
@@ -108,7 +108,7 @@ export class TemporalPass extends Pass {
     });
     this.quad = new FullScreenQuad(this.material);
     this._full = new THREE.Vector2();
-    this._was = { pv: new THREE.Matrix4(), eye: new THREE.Vector3(), box: new THREE.Matrix4(), kind: null, look: new THREE.Vector3() };
+    this._was = { pv: new THREE.Matrix4(), eye: new THREE.Vector3(), look: new THREE.Vector3() };
     this._m = new THREE.Matrix4(); this._n = new THREE.Matrix4(); this._e = new THREE.Vector3(); this._l = new THREE.Vector3();
   }
 
@@ -143,17 +143,9 @@ export class TemporalPass extends Pass {
     u.uInv.value.copy(M).invert();
     const dx = eye.x - W.eye.x, dy = eye.y - W.eye.y, dz = eye.z - W.eye.z;
     u.uPrev.value.copy(W.pv).multiply(N.makeTranslation(dx, dy, dz));
-    const f = this.follow ? this.follow() : null;
-    if (f) {
-      // the box's frame, its place from the eye; its own motion: into the frame now, out of it as it was
-      const B = N.copy(f.matrix); B.elements[12] -= eye.x; B.elements[13] -= eye.y; B.elements[14] -= eye.z;
-      u.uToBox.value.copy(B).invert();
-      u.uBoxA.value.copy(this.box[f.kind][0]); u.uBoxB.value.copy(this.box[f.kind][1]);
-      if (W.kind === f.kind) u.uPrevBox.value.copy(W.pv).multiply(W.box).multiply(u.uToBox.value); else u.uPrevBox.value.copy(u.uPrev.value);
-      W.box.copy(B); W.kind = f.kind;
-    } else { u.uBoxA.value.set(1, 1, 1); u.uBoxB.value.set(0, 0, 0); W.kind = null; }
+    cam.projectionMatrix.elements[8] = P8; cam.projectionMatrix.elements[9] = P9; // (drawn over the scene, so shifted as it was)
+    u.tMove.value = this.movers.render(renderer, cam, this.follow ? this.follow() : null, readBuffer.depthTexture, M, eye, W.pv, W.eye, this.fresh);
     W.pv.copy(M); W.eye.copy(eye); W.look.copy(look);
-    cam.projectionMatrix.elements[8] = P8; cam.projectionMatrix.elements[9] = P9;
     u.tNow.value = readBuffer.texture; u.tDepth.value = readBuffer.depthTexture; u.tThen.value = this.then.texture;
     u.uLow.value.set(readBuffer.width, readBuffer.height); u.uFull.value.copy(this._full);
     u.uKeep.value = this.fresh ? 0 : 1;
@@ -162,5 +154,5 @@ export class TemporalPass extends Pass {
     this.quad.render(renderer);
   }
 
-  dispose() { this.now.dispose(); this.then.dispose(); this.material.dispose(); this.quad.dispose(); }
+  dispose() { this.now.dispose(); this.then.dispose(); this.movers.dispose(); this.material.dispose(); this.quad.dispose(); }
 }

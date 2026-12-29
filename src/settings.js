@@ -99,7 +99,12 @@ export const SECTIONS = [
 ];
 export const SCHEMA = SECTIONS.flatMap((s) => [{ group: s.label }, ...s.rows.filter((r) => r.key in DEFAULTS)]);
 
-const TEMPORAL_SCALE = 0.65;
+// A big picture (an ultrawide, a 4K or a Retina screen) at High or Ultra is gathered over the frames (temporal.js) from a
+// scene drawn at about two million pixels, whatever the screen's size: at 3440 x 1440 multisampling every pixel took
+// twice the frame (2026-12-28). A smaller one keeps its samples.
+const BIG_PICTURE = 3e6, DRAWN = 2.1e6;
+const pictureSize = () => { const r = Math.min(window.devicePixelRatio || 1, 2); return window.innerWidth * window.innerHeight * r * r; };
+const temporalScale = () => Math.min(0.8, Math.max(0.5, Math.round(Math.sqrt(DRAWN / Math.max(1, pictureSize())) * 20) / 20));
 export class Settings {
   constructor() {
     const stored = save.read('settings', {}) || {};
@@ -121,8 +126,8 @@ export class Settings {
     // a display row changed by hand: the quality is now the player's own
     if (!this.presetting && PRESET_KEYS.has(k) && this.values.quality !== 'custom') this.set('quality', 'custom');
     // Temporal gathers a scene drawn smaller: picked by hand it brings its own render scale, and takes it away again
-    if (!this.presetting && k === 'antialias' && v === 'temporal' && this.values.renderScale > TEMPORAL_SCALE) this.set('renderScale', TEMPORAL_SCALE);
-    else if (!this.presetting && k === 'antialias' && was === 'temporal' && this.values.renderScale === TEMPORAL_SCALE) this.set('renderScale', 1);
+    if (!this.presetting && k === 'antialias' && v === 'temporal' && this.values.renderScale > temporalScale()) this.set('renderScale', temporalScale());
+    else if (!this.presetting && k === 'antialias' && was === 'temporal' && this.values.renderScale < 1) this.set('renderScale', 1);
   }
   toggle(k) { this.set(k, !this.values[k]); }
   reset() {
@@ -132,7 +137,8 @@ export class Settings {
 
   // --- the quality presets (quality.js) ----------------------------------------------------------------------
   applyPreset(name) {
-    const p = PRESETS[name]; if (!p) return;
+    let p = PRESETS[name]; if (!p) return;
+    if ((name === 'high' || name === 'ultra') && pictureSize() > BIG_PICTURE) p = { ...p, antialias: 'temporal', renderScale: temporalScale() };
     this.presetting = true;
     try { for (const k of Object.keys(p)) this.set(k, p[k]); } finally { this.presetting = false; }
   }
@@ -158,6 +164,14 @@ export class Settings {
       if (document.visibilityState !== 'visible' || !c || c.width < 320 || c.height < 200) { this.scheduleAuto(2000); return; }
       this.runAuto();
     }, delay);
+  }
+  // the window changed its size, or went to another screen: the preset as it is for this one
+  refit() {
+    clearTimeout(this.fitTimer);
+    this.fitTimer = setTimeout(() => {
+      const q = this.values.quality, name = q === 'auto' ? this.values.autoPick : q;
+      if (this.t && PRESETS[name]) { this.applyPreset(name); this.apply('renderScale'); }
+    }, 300);
   }
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
 
