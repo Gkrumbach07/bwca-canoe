@@ -30,6 +30,8 @@ function motel({ opts = {} }) {
   const b = new PropBuilder(), { L, D, H, room } = MOTEL, hl = L / 2, hd = D / 2, t = 0.09;
   // floor, walls (a door gap on the front of the coffee room and of each of the six rooms), roof
   box(b, 0, 0.05, 0, hl, 0.05, hd, TILE.WOOD, COL.floor);
+  // the skirt under it, down the slope it stands on
+  for (const s of [-1, 1]) { box(b, 0, -0.6, s * hd, hl, 0.6, t, TILE.WOOD, COL.siding); box(b, s * hl, -0.6, 0, t, 0.6, hd, TILE.WOOD, COL.siding); }
   const wall = (x0, x1, z, gaps = []) => { let a = x0; for (const [g0, g1] of [...gaps, [x1, x1]]) { if (g0 > a) box(b, (a + g0) / 2, H / 2, z, (g0 - a) / 2, H / 2, t, TILE.WOOD, COL.siding); if (g1 > g0) box(b, (g0 + g1) / 2, H - 0.3, z, (g1 - g0) / 2, 0.3, t, TILE.WOOD, COL.siding); a = g1; } };
   const doors = []; for (let k = 0; k < 6; k++) { const x = -hl + 0.9 + k * ((L - room) / 6); doors.push([x, x + 0.9]); }
   wall(-hl, hl, hd, [...doors, [hl - room + 1.6, hl - room + 2.6]]);
