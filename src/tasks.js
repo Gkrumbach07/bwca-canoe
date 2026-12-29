@@ -573,7 +573,7 @@ export class Tasks {
     if (!t) return false;
     const pts = [], errand = this.isErrand(t);
     const add = (q, area = false) => { if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) pts.push({ x: q.x, z: q.z, r: area || (q.r > 0 && !q.tight) ? q.r || AREA[1] : 0 }); };
-    add(this.spotOf(t)); add(t.at); add(t.hint, true); add(t.station);
+    add(this.spotOf(t)); add(t.spot); add(t.target); add(t.at); add(t.hint, true); add(t.station);
     for (const d of t.dams || []) add({ x: d.x, z: d.z });
     for (const q of t.pts || []) add({ x: q.x, z: q.z });
     const tt = { status: 'open', ...t };
