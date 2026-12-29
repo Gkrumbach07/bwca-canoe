@@ -75,7 +75,7 @@ import * as THREE from 'three';
 import { buildFigure } from './figure.js';
 import { FolkBody, warmFolk } from './people-bodies.js'; // the people's own bodies, in the Unity game's shapes
 import { folkFor } from './people-looks.js';
-import { makeBody, makeGait, newState, sitPose, placeFigure, makeLife, poseSnap, fadeStep, snapArms, blendArms } from './poses.js'; // r2: the people's own gait
+import { turnTo, makeBody, makeGait, newState, sitPose, placeFigure, makeLife, poseSnap, fadeStep, snapArms, blendArms } from './poses.js'; // r2: the people's own gait
 import { Mesher, V3, ringPts, loft } from './loft.js';
 import { registerKind, KINDS } from './tasks.js';
 import { outfitterProfile, keeperLine, placeFacts, abundanceOf, KEEPER_FROM, OUTFITTER_EPS } from './outfitters.js';
@@ -437,7 +437,7 @@ export class Body {
     this.state = newState({ mode: 'walk' });
     this.pb = makeBody(this.fig, this.frame, this.state, { ground: (x, z) => this.footGround(x * this.sc, z * this.sc) / this.sc, life: makeLife(1) });
     this.gait = makeGait(this.pb);
-    this.fade = null; this.kind = null; this.armW = 0; this.hd = 0; this.px = NaN; this.pz = NaN; this.vv = 0;
+    this.fade = null; this.kind = null; this.armW = 0; this.job = null; this.hd = 0; this.turn = { yaw: 0, w: 0 }; this.mvx = 1; this.mvz = 0; this.px = NaN; this.pz = NaN; this.vv = 0;
     return this.rig;
   }
   // what a foot stands on: the ground; on a floor or a deck (the figure's own height well over the ground under it)
@@ -452,7 +452,7 @@ export class Body {
     const pid = f.key || f;
     this.fig.setPfd(false); // r4 body: ashore no one wears the life jacket (a keeper never: the actors' layer puts it on in a boat)
     if (this.pid !== pid) { // (a new person in this body: their own seed, the feet planted afresh)
-      this.pid = pid; this.gait.heal(); this.fade = null; this.kind = null; this.armW = 0; this.hd = f.heading + this.s.turn; this.px = NaN; this.py = NaN;
+      this.pid = pid; this.gait.heal(); this.fade = null; this.kind = null; this.armW = 0; this.hd = this.turn.yaw = f.heading + this.s.turn; this.turn.w = 0; this.state.lookYaw = 0; this.px = NaN; this.py = NaN;
       this.pb.life = makeLife(hashSeed(String(pid))); this.pb.idle.watch = null;
     }
     this.G = G; this.sc = sc;
@@ -470,11 +470,10 @@ export class Body {
     this.py = f.y;
     // the heading eased round (a new job's facing turned to, never snapped), the speed from how far they really went
     const L = this.pb.life, want = f.heading + this.s.turn + (L ? L.oh : 0);
-    const e = Math.atan2(Math.sin(want - this.hd), Math.cos(want - this.hd));
-    this.hd += Math.max(-4 * dt, Math.min(4 * dt, e * Math.min(1, dt * 8)));
-    if (!(dt > 0)) this.hd = want;
+    if (!(dt > 0)) { this.turn.yaw = want; this.turn.w = 0; }
+    this.hd = turnTo(this.turn, want, 8, dt, 4); // (begun and ended softly: poses.js)
     const px = f.x + (L ? L.ox : 0), pz = f.z + (L ? L.oz : 0);
-    if (Number.isFinite(this.px) && dt > 0) { const d = Math.hypot(f.x - this.px, f.z - this.pz) / dt; this.vv += ((d < 6 ? d : 0) - this.vv) * Math.min(1, dt * 12); }
+    if (Number.isFinite(this.px) && dt > 0) { const mx = f.x - this.px, mz = f.z - this.pz, m = Math.hypot(mx, mz), d = m / dt; this.vv += ((d < 6 ? d : 0) - this.vv) * damp(12, dt); if (m > 1e-4) { this.mvx = mx / m; this.mvz = mz / m; } }
     this.px = f.x; this.pz = f.z;
     const yb = f.y + 0.1;
     R.position.set(px, yb, pz); R.rotation.set(0, this.hd, 0); R.scale.setScalar(sc);
@@ -485,25 +484,33 @@ export class Body {
     if (this.kind && this.kind !== kind) { this.fade = poseSnap(this.fig, this.fade); this.fade.dur = 0.45; }
     this.kind = kind;
     // the head toward what they look at (look(): you, near by; else their own glance) and the job's own pitch
-    this.pb.idle.watch = { yaw: this.s.yaw, pitch: -(this.s.pitch + (spec.pitch || 0)) };
+    // (a look well to the side is the chest's too, not all the neck's: state.lookYaw)
+    {
+      const y = this.s.yaw, a = Math.abs(y), far = Math.sign(y) * Math.max(0, a - 0.45), w = this.watch || (this.watch = { yaw: 0, pitch: 0 });
+      w.yaw = y - far; w.pitch = -(this.s.pitch + (spec.pitch || 0)); this.pb.idle.watch = w; st.lookYaw = far;
+    }
     if (kind === 'sit') {
       sitPose(this.pb, this.gait, dt, (f.y + (spec.seat || 0.45)) / sc);
     } else {
       const raw = this.vv, walking = raw > 0.12;
-      st.speed += (raw - st.speed) * Math.min(1, dt * 12);
-      st.walkSpeed += ((walking ? 1 : 0) - st.walkSpeed) * Math.min(1, dt * 8);
-      st.moveFwd += ((walking ? 1 : 0) - st.moveFwd) * Math.min(1, dt * 10); st.moveLat *= 1 - Math.min(1, dt * 10);
+      st.speed += (raw - st.speed) * damp(12, dt);
+      st.walkSpeed += ((walking ? 1 : 0) - st.walkSpeed) * damp(8, dt);
+      // (the legs go the way he does: one stepping aside for you had walked ahead on the spot, sliding)
+      const ch = Math.cos(this.hd), sh = Math.sin(this.hd), km = damp(10, dt);
+      st.moveFwd += ((walking ? this.mvx * ch - this.mvz * sh : 0) - st.moveFwd) * km; st.moveLat += ((walking ? this.mvx * sh + this.mvz * ch : 0) - st.moveLat) * km;
       st.walk += raw * dt * 4.2;
       st.crouch = spec.pose === 'stoop' ? 1 : 0;
       st.lean = spec.pose === 'counter' ? (spec.lean || 0.12) : spec.pose === 'stoop' ? 0 : (spec.lean || 0.02);
       st.held = null; st.mode = 'walk';
-      const busy = spec.pose === 'counter' || spec.hands === 'front' || spec.pose === 'browse' || spec.wave > 0.01;
+      const busy = spec.pose === 'counter' || spec.hands === 'front' || (spec.pose === 'browse' && this.s.reach > 0) || spec.wave > 0.01;
       this.pb.handsBusy = busy;
       placeFigure(this.pb, 0, 0, 0);
       this.gait.walk(dt, null, null);
       // the hands at the job, eased in over the gait's: on the counter, out to a shelf, in front (a rod, a cup), a wave
       this.armW = Math.max(0, Math.min(1, this.armW + (busy && !walking ? dt * 3 : -dt * 3)));
-      if (this.armW > 0.01) { snapArms(this.fig); this.jobArms(spec, sc); blendArms(this.fig, this.armW * this.armW * (3 - 2 * this.armW)); }
+      // (the job just left is the one the arms ease out of: they had dropped from the counter in a frame as it was left)
+      if (busy) this.job = spec; else if (this.armW <= 0.01) this.job = null;
+      if (this.armW > 0.01 && this.job) { snapArms(this.fig); this.jobArms(this.job, sc); blendArms(this.fig, this.armW * this.armW * (3 - 2 * this.armW)); }
     }
     fadeStep(this.fig, this.fade, dt);
   }
@@ -514,7 +521,7 @@ export class Body {
       const sh = J['arm' + k].p;
       if (spec.pose === 'counter') { P.arm(k, V(spec.counter, fy(spec.top + 0.04), sg * 0.21), V(0, 0, 1), V(sh.x - 0.25, sh.y - 0.35, sh.z + sg * 0.45), V(0, -1, 0)); continue; }
       if (spec.hands === 'front') { P.arm(k, V(0.34, fy(0.98), sg * 0.1), V(1, 0, -sg * 0.15).applyQuaternion(cq), V(sh.x - 0.3, sh.y - 0.2, sh.z + sg * 0.35), V(0, 0, -sg).applyQuaternion(cq)); continue; }
-      if (spec.pose === 'browse' && k === 'R' && s.reach > 0.05) { const rr = Math.min(1, s.reach); P.arm(k, V(sh.x + 0.25 + 0.3 * rr, sh.y - 0.42 + 0.3 * rr, sh.z + 0.05), V(1, 0, -sg * 0.15).applyQuaternion(cq), V(sh.x - 0.3, sh.y - 0.2, sh.z + sg * 0.35), V(0, 0, -sg).applyQuaternion(cq)); }
+      if (spec.pose === 'browse' && k === 'R') { const r0 = Math.min(1, Math.max(0, s.reach)), rr = r0 * r0 * (3 - 2 * r0); P.arm(k, V(sh.x + 0.25 + 0.3 * rr, sh.y - 0.42 + 0.3 * rr, sh.z + 0.05), V(1, 0, -sg * 0.15).applyQuaternion(cq), V(sh.x - 0.3, sh.y - 0.2, sh.z + sg * 0.35), V(0, 0, -sg).applyQuaternion(cq)); }
     }
     if (spec.wave > 0.01) {
       const w = Math.min(1, spec.wave), sh = J.armR.p, t = s.breath * 3.4;
@@ -1851,7 +1858,7 @@ export class People {
   }
   // and those within APART of a walker eased off to either side of them (the walker steps round, never through)
   keepApart(figs, dt) {
-    const k = Math.min(1, dt * 10);
+    const k = damp(10, dt);
     for (let i = 0; i < figs.length; i++) for (let j = i + 1; j < figs.length; j++) {
       const a = figs[i][1], b = figs[j][1], wa = !!(a.path && a.path.length), wb = !!(b.path && b.path.length);
       if (!wa && !wb) continue;
@@ -2185,17 +2192,21 @@ export class People {
     if (f.spec.pose === 'walk' || f.held) s.turn *= 1 - damp(4, dt);
     if (f.spec.pose === 'walk') { s.yaw += (0 - s.yaw) * damp(4, dt); s.pitch += (0.08 - s.pitch) * damp(4, dt); s.look = 0; return; }
     const h = f.heading + s.turn;
+    // two talking between themselves look at, and turn to, each other (murmur: they had said it to the shelves)
+    const o = f.chat && this.clock < f.chat.until ? f.chat.to : null, chat = !!o && Math.hypot(o.x - f.x, o.z - f.z) < 5;
+    if (chat) eye = V(o.x, o.y + (o.spec && o.spec.pose === 'sit' ? (o.spec.seat || 0.45) + 0.78 : 1.62), o.z);
     const dx = eye.x - f.x, dz = eye.z - f.z, d = Math.hypot(dx, dz);
     const lx = (dx * Math.cos(h) - dz * Math.sin(h)), lz = (dx * Math.sin(h) + dz * Math.cos(h));
     const reach = v.keeper ? (inStore ? KEEPER_LOOK_R : LOOK_R) : LOOK_R;
     let ty = 0, tp = 0, k = 3;
     const ang = Math.atan2(-lz, lx);
-    if (d < reach && (Math.abs(ang) < 2.0 || v.keeper)) {
+    if (d < reach && (Math.abs(ang) < (s.look > 0 ? 2.35 : 2.0) || v.keeper || chat)) { // (one looking keeps you a little further round: no in and out at the edge)
       const headY = f.y + (f.spec.pose === 'sit' ? f.spec.seat + 0.78 : 1.66) * sc;
-      ty = clamp(ang, -1.25, 1.25); tp = clamp(Math.atan2(headY - eye.y, Math.max(0.3, d)), -0.45, 0.5); k = 5;
+      ty = clamp(Math.abs(ang) > 2.2 && ang * s.yaw < 0 ? -ang : ang, -1.25, 1.25); // (right behind: over the shoulder he is already looking over)
+      tp = clamp(Math.atan2(headY - eye.y, Math.max(0.3, d)), -0.45, 0.5); k = 5;
       s.look = Math.min(1, s.look + dt);
       // standing visitors turn their feet to you when you stay near and to one side
-      if (!v.keeper && f.spec.pose === 'stand' && d < TALK_R + 1 && Math.abs(ang) > 0.85 && s.look >= 1) s.turn = wrapPi(s.turn + Math.sign(ang) * Math.min(Math.abs(ang) - 0.6, 1.1 * dt));
+      if (!v.keeper && f.spec.pose === 'stand' && (chat || (d < TALK_R + 1 && s.look >= 1)) && Math.abs(ang) > 0.85) s.turn = wrapPi(s.turn + Math.sign(ang) * Math.min(Math.abs(ang) - 0.6, 1.1 * dt));
     } else {
       s.look = 0;
       if ((s.glanceT -= dt) <= 0) {
@@ -2406,6 +2417,7 @@ export class People {
         const fresh2 = talk.filter(([a2, c2]) => !this.said.has(a2[1]) && !this.said.has(c2[1])); // content B: not twice in a visit
         if (!fresh2.length) continue;
         const [a, c] = pickR(Math.random, fresh2);
+        { const A = v.figs[a[0]], C = v.figs[c[0]]; if (A && C && A !== C) { const until = this.clock + 10; A.chat = { to: C, until }; C.chat = { to: A, until }; } }
         this.bark(v, a[0], a[1], PRI.ambient, { sp: this.speakerOf(v, c[0]), text: c[1], room: v.ep, pri: PRI.ambient + 0.4 });
       }
     }

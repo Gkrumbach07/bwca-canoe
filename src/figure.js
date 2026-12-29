@@ -355,11 +355,13 @@ export class Poser {
   // For a grip held from frame to frame (the paddle): fingers, the way they would lie for choice, and rate, the most the
   // hand, the elbow and the forearm's roll turn this frame (rad) about the grip and the arm's line: the fist stays on the
   // bar exactly, and nothing swings round in one frame where the arm folds or lies along the bar.
-  arm(s, target, axis, pole, palmHint = null, fingers = null, rate = Infinity) {
+  // fore: the way the forearm lies, when it is known (a bent arm's shoulder-to-hand line can lie along the axis, and the
+  // hand turned over there).
+  arm(s, target, axis, pole, palmHint = null, fingers = null, rate = Infinity, fore = null) {
     const sg = s === 'L' ? -1 : 1, mirror = -sg; // palm = mirror * (d x a)
     const sh = this.j['arm' + s].p, H = this.held[s];
     const a = _aa.copy(axis).normalize();
-    const d = _ad.subVectors(target, sh); d.addScaledVector(a, -d.dot(a));
+    const d = _ad; if (fore) d.copy(fore); else d.subVectors(target, sh); d.addScaledVector(a, -d.dot(a));
     if (d.lengthSq() < 1e-8) d.set(0, -1, 0);
     d.normalize();
     const fing = fingers ? fingers.clone().addScaledVector(a, -fingers.dot(a)).multiplyScalar(0.6) : null;

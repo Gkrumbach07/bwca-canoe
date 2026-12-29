@@ -291,6 +291,9 @@ export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const wrapAngle = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 // turn `a` toward `b` by at most `rate` radians
 export const turnToward = (a, b, rate) => { const d = wrapAngle(b - a); return a + (Math.abs(d) < rate ? d : Math.sign(d) * rate); };
+// a heading as it is drawn: after the one the animal's mind set, the short way round, at k a second (a fright turns the
+// mind in a frame, and the animal with it had spun like a weathercock)
+export const easeHeading = (a, b, k, dt) => (Number.isFinite(a) ? a + wrapAngle(b - a) * (1 - Math.exp(-k * dt)) : b);
 // the heading (model +x turned by yaw) that points along world (dx, dz)
 export const headingOf = (dx, dz) => Math.atan2(-dz, dx);
 

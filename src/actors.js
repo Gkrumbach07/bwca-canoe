@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildFigure } from './figure.js';
 import { buildHullGeometry, buildLidGeometry, buildPackGeometry, buildFarHullGeometry, HULL_PALETTES, PACK_AT, PACK2_AT, PACKS, SEATS, floorAt, keelAt, HULL } from './hull.js';
 import { paddleMesher } from './gear.js';
-import { FLOAT_OFFSET, makeBody, makeGait, makeMoves, makeStroke, newState, placeFigure, wrapPi, swimPose, sitPose, rodArms, updateIdle, workArms, makeLife, poseSnap, fadeStep } from './poses.js';
+import { FLOAT_OFFSET, makeBody, makeGait, makeMoves, makeStroke, newState, placeFigure, wrapPi, turnTo, swimPose, sitPose, rodArms, updateIdle, workArms, makeLife, poseSnap, fadeStep } from './poses.js';
 import { PADDLE_PHYS, LIFE, CANOE } from './pace.js'; // r2: the parties' canoes near you paddle with the player's physics
 import { mulberry32 } from './rng.js';
 import { folkFor } from './people-looks.js';
@@ -348,13 +348,21 @@ class Person {
   }
   leaveBoat() { if (this.boat) { const b = this.boat; b.crew = b.crew.filter((c) => c !== this); this.boat = null; this.seat = null; if (this.mode === 'crew') this.mode = 'stand'; } }
   remove() { this.layer.drop(this); }
+  // round to a heading, the short way, the turn begun and ended softly (it had gone at one rate from the first frame to the
+  // last, a turntable's); what is left of it is the head's and the chest's to make up (state.lookYaw): he looks, then turns
+  turnBody(want, dt) {
+    const o = this.turn || (this.turn = { yaw: this.heading, w: 0 }), carry = this.mode === 'carry';
+    if (o.yaw !== this.heading) { o.yaw = this.heading; o.w = 0; } // (set by hand since: stood somewhere, a jump)
+    this.heading = turnTo(o, want, carry ? 4.5 : 8, dt, carry ? 1.6 : 4.2);
+    const e = carry || !(dt > 0) ? 0 : clamp(wrapPi(want - this.heading), -0.9, 0.9), st = this.state;
+    st.lookYaw = (st.lookYaw || 0) + (e - (st.lookYaw || 0)) * ease(9, dt);
+  }
   // the simulation, every frame wherever it is (cheap: a place along a line)
   tick(dt) {
     if (this.ext && this.mode !== 'crew') {
       // (p2 C) placed from outside: the heading eases round to the one wanted, the feet on the ground
       this.v = this.vExt || 0;
-      const e = wrapPi((this.want ?? this.heading) - this.heading), rate = this.mode === 'carry' ? 1.6 : 3.5;
-      this.heading = wrapPi(this.heading + clamp(e, -rate * Math.max(dt, 0), rate * Math.max(dt, 0)));
+      this.turnBody(this.want ?? this.heading, dt);
       if (!(dt > 0)) this.heading = this.want ?? this.heading;
       // (the ground under the feet only while drawn or near: a hundred people far off cost nothing a frame)
       // (a swimmer's y is the water's level, not the bed's)
@@ -371,7 +379,7 @@ class Person {
     const h = this.mover.step(dt);
     this.v = this.mover.v;
     this.x = this.mover.p[0]; this.z = this.mover.p[1];
-    if (h !== null) { const e = wrapPi(h - this.heading), rate = this.mode === 'carry' ? 1.6 : 3.5; this.heading = wrapPi(this.heading + clamp(e, -rate * dt, rate * dt)); }
+    this.turnBody(h !== null ? h : this.heading, dt);
     this.y = this.layer.ground(this.x, this.z);
   }
   // the pose of the frame (drawn only), as player.js writes the walker's state for canoe.js
@@ -397,7 +405,14 @@ class Person {
     const striding = raw > 0.12;
     st.walkSpeed += ((striding ? 1 : 0) - st.walkSpeed) * ease(8, dt);
     st.walk += raw * dt * 4.2;
-    st.moveFwd += ((striding ? 1 : 0) - st.moveFwd) * ease(10, dt); st.moveLat += (0 - st.moveLat) * ease(10, dt);
+    // (which way the legs go, from the ground covered: a friend who steps back or aside facing you had walked on ahead, the feet
+    // sliding the other way; so had anyone still turning)
+    {
+      const dx = this.x - (this.lx ?? this.x), dz = this.z - (this.lz ?? this.z), d = Math.hypot(dx, dz), k = ease(10, dt);
+      if (striding && d > 1e-4 && d < 1) { const c = Math.cos(this.heading), s = Math.sin(this.heading); this.gf = (dx * c - dz * s) / d; this.gl = (dx * s + dz * c) / d; }
+      st.moveFwd += ((striding ? this.gf ?? 1 : 0) - st.moveFwd) * k; st.moveLat += ((striding ? this.gl ?? 0 : 0) - st.moveLat) * k;
+      this.lx = this.x; this.lz = this.z;
+    }
     const air = !!(an && an.air);
     st.air = air; st.airT = air ? an.airT || 0 : 0; st.vy = air ? an.vy || 0 : 0;
     st.land = an && Number.isFinite(an.land) ? an.land : Math.max(0, st.land - dt * 3); st.stagger = Math.max(0, st.stagger - dt * 1.6);

@@ -9,6 +9,7 @@ import { clamp, lerp, smoothstep } from './rng.js';
 import { windHeight } from './waves.js';
 import { GROUND, surfaceAt } from './terrain-build.js';
 import { HULL, keelAt, section, SEATS, floorAt } from './hull.js'; // (wetlands round 2: SEATS, floorAt, the haul's walk through the hull)
+import { bodyYaw } from './poses.js';
 import { paceOf, LIFE, CANOE, MAX_LAPSE, SWIM_LAPSE, canoeLapse, footSeen, PADDLE_PHYS } from './pace.js';
 import { burnLook } from './burns.js';
 import { CarryBalance, BALANCE } from './balance.js'; // the canoe's balance on the shoulders (the owner, 2026-10-31)
@@ -1087,10 +1088,19 @@ export class Player {
     return { x, z, tx: tx / L, tz: tz / L };
   }
 
-  placeOnGround() {
+  // The way the figure is turned: the heading at once from his own eyes, at a rod or over a vault; seen from outside the body
+  // comes round after the look (poses.js bodyYaw: it had spun on the spot with the mouse, feet and all). How it looks only:
+  // the heading, the keys and what he can reach are as they were.
+  bodyTurn(dt, moving, exact) {
+    const o = this.turned || (this.turned = { yaw: this.heading, w: 0 }), st = this.canoe.state;
+    if (exact || !(dt > 0) || !Number.isFinite(o.yaw)) { o.yaw = this.heading; o.w = 0; st.lookYaw = 0; return o.yaw; }
+    return bodyYaw(st, o, this.heading, moving, dt);
+  }
+
+  placeOnGround(yaw = this.bodyTurn(0, false, true)) {
     const rig = this.canoe.rig;
     rig.position.set(this.x, (this.foot ? this.foot.y : this.groundAt(this.x, this.z)) + 0.1, this.z);
-    rig.rotation.set(0, this.heading, 0);
+    rig.rotation.set(0, yaw, 0);
     this.canoe.state.mode = this.carry && this.carry.drop ? 'walk' : 'carry';
   }
 
@@ -1390,7 +1400,7 @@ export class Player {
     ft.y = this.footGround(this.x, this.z); ft.air = false; ft.vy = 0; ft.land = Math.max(0, ft.land - dt * 3); ft.peak = ft.y;
     st.air = false; st.land = ft.land; st.stagger = 0; st.hustle = false;
     // the gait: the walk to the seat strides, the rest stands
-    const moved = Math.hypot(this.x - x0, this.z - z0), raw = dt > 0 && moved < 1 ? Math.min(5, moved / dt) : 0;
+    const moved = Math.hypot(this.x - x0, this.z - z0), raw = dt > 0 && moved < 1 ? Math.min(8, moved / dt) : 0;
     st.speed += (raw - st.speed) * (1 - Math.exp(-dt * 12));
     st.walkSpeed += ((raw > 0.12 ? 1 : 0) - st.walkSpeed) * (1 - Math.exp(-dt * 8));
     st.walk += raw * dt * 4.2;
@@ -1698,7 +1708,7 @@ export class Player {
     // the gait from the ground the feet actually cover (a trunk or a wall holds you while `speed` still walks; a vault
     // or a climb is not a stride)
     const moved = Math.hypot(this.x - (this._fx ?? this.x), this.z - (this._fz ?? this.z));
-    const raw = dt > 0 && moved < 1 ? Math.min(5, moved / dt) : 0;
+    const raw = dt > 0 && moved < 1 ? Math.min(8, moved / dt) : 0;
     st.speed += (raw - st.speed) * (1 - Math.exp(-dt * 12));
     const striding = !this.act && raw / Math.max(1, this.boost) > 0.12;
     st.walkSpeed += ((striding ? 1 : 0) - st.walkSpeed) * (1 - Math.exp(-dt * 8));
@@ -1706,9 +1716,10 @@ export class Player {
     this._fx = this.x; this._fz = this.z; st.hustle = hustle;
     // which way the legs are going, in the body's frame, for the rig: ahead (1) or back (-1), and across to
     // the right (1) or left (-1); the pose blends a stride, a back-step and a side-step from these
-    const goF = moving ? mx * f.x + mz * f.z : 0, goL = moving ? mx * -f.z + mz * f.x : 0, kd = 1 - Math.exp(-dt * 10);
+    const yaw = this.bodyTurn(dt, striding, st.eyes || !!this.act || rodUp), fx = Math.cos(yaw), fz = -Math.sin(yaw);
+    const goF = moving ? mx * fx + mz * fz : 0, goL = moving ? mx * -fz + mz * fx : 0, kd = 1 - Math.exp(-dt * 10);
     st.moveFwd += (goF - st.moveFwd) * kd; st.moveLat += (goL - st.moveLat) * kd;
-    this.placeOnGround();
+    this.placeOnGround(yaw);
     // the move, for the figure
     const depth = this.depthAt(this.x, this.z, ft.y), A = this.act;
     if (A) { /* set in updateAct */ }
@@ -2161,8 +2172,8 @@ export class Player {
     this.x = fx; this.z = fz; this.heading = H.fig.heading;
     const gy = this.haulGround(H, fx, fz), depth = Math.max(0, w.levelAt(fx, fz) - gy);
     c.rig.position.set(fx, gy + 0.1, fz); c.rig.rotation.set(0, H.fig.heading, 0);
-    st.mode = 'walk'; st.crouch = crouch; st.air = false; st.stagger = 0; st.hustle = false;
-    const moved = Math.hypot(fx - prev.x, fz - prev.z), raw = dt > 0 && moved < 1 ? Math.min(5, moved / dt) : 0;
+    st.mode = 'walk'; st.crouch = crouch; st.air = false; st.stagger = 0; st.hustle = false; st.lookYaw = 0;
+    const moved = Math.hypot(fx - prev.x, fz - prev.z), raw = dt > 0 && moved < 1 ? Math.min(8, moved / dt) : 0;
     st.speed += (raw - st.speed) * (1 - Math.exp(-dt * 12));
     st.walkSpeed += ((raw > 0.12 ? 1 : 0) - st.walkSpeed) * (1 - Math.exp(-dt * 8));
     st.walk += raw * dt * 4.2;
