@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from './rng.js';
 import { loonModels } from './fauna-models.js';
-import { makeFaunaMaterials, Parts, frameMatrix, partMatrix, deeper, waterRun, smooth, clamp, turnToward, headingOf, lightOf, emit } from './fauna-kit.js';
+import { makeFaunaMaterials, Parts, frameMatrix, partMatrix, deeper, waterRun, smooth, clamp, turnToward, easeHeading, headingOf, lightOf, emit } from './fauna-kit.js';
 
 // Common loons. Six adults and two chicks live round the player: pairs on their territories from ice-out to
 // August (a chick riding a parent's back in early July, swimming beside it later in the summer), loose rafts in
@@ -362,6 +362,7 @@ export class Loons {
       } else {
         pitch = 0.02 * Math.sin(l.t * 1.3 + l.i);
       }
+      l.dh = l.state === 'under' || (l.state === 'surface' && l.t <= dt) ? l.heading : easeHeading(l.dh, l.heading, 5, dt); // (as drawn: a fright's turn comes round)
       l.y += (y - l.y) * (l.state === 'swim' ? Math.min(1, dt * 4) : 1); l.pitch = pitch;
       if (l.state === 'under' || Math.hypot(l.x - cx, l.z - cz) > 700) continue;
 
@@ -374,7 +375,7 @@ export class Loons {
       l.peerFor = (l.peerFor || 0) - dt;
       l.peer += ((l.peerFor > 0 ? 1 : 0) - l.peer) * Math.min(1, dt * 3);
       const lv = this.levelOf(l);
-      frameMatrix(_m, l.x, lv + l.y, l.z, l.heading, l.pitch);
+      frameMatrix(_m, l.x, lv + l.y, l.z, l.dh, l.pitch);
       P.body.push(_m);
       partMatrix(_h, _m, NECK[0], NECK[1], NECK[2], 0, l.headYaw, -1.05 * l.peer - (l.state === 'run' ? 0.25 : 0), 'YZX');
       P.head.push(_h);

@@ -31,6 +31,25 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const damp = (k, dt) => 1 - Math.exp(-k * dt);
 export const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const frac = (x) => x - Math.floor(x);
+// A turn as a body makes it: o.yaw follows `want` the short way round as a critically damped spring (w rad/s), so it
+// starts and stops softly at any frame rate and never overshoots; o.w is its rate (rad/s), at most `max`.
+export function turnTo(o, want, w, dt, max = Infinity) {
+  if (!Number.isFinite(o.yaw)) { o.yaw = want; o.w = 0; return o.yaw; }
+  if (!(dt > 0)) return o.yaw;
+  const e = wrapPi(o.yaw - want), ex = Math.exp(-w * dt), b = (o.w || 0) + w * e;
+  let to = (e + b * dt) * ex, v = ((o.w || 0) - w * b * dt) * ex;
+  if (Math.abs(to - e) > max * dt) { v = Math.sign(to - e) * max; to = e + v * dt; }
+  o.yaw = wrapPi(want + to); o.w = v;
+  return o.yaw;
+}
+// The figure's own facing under a look that turns at once (the mouse; a friend's): the feet and hips come round after it,
+// quicker on the move than standing; state.lookYaw is what the chest and the head make up meanwhile, as far as a neck goes.
+export function bodyYaw(state, o, heading, moving, dt, lag = 1.15) {
+  turnTo(o, heading, moving ? 13 : 9, dt);
+  const e = Math.max(-lag, Math.min(lag, wrapPi(heading - o.yaw)));
+  state.lookYaw = (state.lookYaw || 0) + (e - (state.lookYaw || 0)) * damp(20, dt);
+  return o.yaw;
+}
 
 // a body rotation: yaw (+ turns left: the right shoulder comes forward), lean (+ forward), side (+ tips right)
 const _e = new THREE.Euler();
@@ -317,6 +336,7 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
   const pad = { B: V(0.6, 0.15, 1), D: V(0, 0, 1), N: V(0, 1, 0), side: 1, sw: 1, from: null, top: { L: 1, R: 0 } };
   const tgt = { B: V(), D: V(), N: V(), G: V() }, rest = { B: V(), D: V(), N: V(), G: V() };
   const blend = { sweep: 0, rev: 0, J: 1 };
+  const lead = { was: 0, rate: 0 }; // the stroke's pace (cycles a second), eased
 
   // the paddle pose for this frame (figure space), and which hand is on top
   function paddleTargets(dt) {
@@ -325,15 +345,18 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
     blend.sweep += ((turning && state.drive === 0 ? 1 : 0) - blend.sweep) * damp(5, dt);
     blend.rev += ((state.drive < 0 ? 1 : 0) - blend.rev) * damp(5, dt);
     blend.J += ((turning ? 0.3 : 1) - blend.J) * damp(4, dt);
-    strokePose(state.stroke, s, blend.J, blend.sweep, blend.rev, tgt);
+    // the paddle drawn follows its target a 1/18 s behind (below): the target is taken that much ahead in the stroke, so the
+    // blade is in the water with the thrust and the shoulders, not after them
+    { const d = frac(state.stroke - lead.was); lead.was = state.stroke; if (dt > 0.001) lead.rate += ((d < 0.3 ? Math.min(2, d / dt) : 0) - lead.rate) * damp(8, dt); }
+    strokePose(frac(state.stroke + Math.min(0.09, lead.rate / 18)), s, blend.J, blend.sweep, blend.rev, tgt);
     restPose(s, rest);
     const r = 1 - p;
     tgt.B.lerp(rest.B, r); tgt.D.lerp(rest.D, r).normalize(); tgt.N.lerp(rest.N, r);
     tgt.N.addScaledVector(tgt.D, -tgt.N.dot(tgt.D)).normalize();
     // the side changed: lift the paddle across in front of the body while the hands change over
-    if (s !== pad.side) { pad.from = { B: pad.B.clone(), D: pad.D.clone(), N: pad.N.clone() }; pad.sw = 0; pad.side = s; }
+    if (s !== pad.side) { pad.from = { B: pad.B.clone(), D: pad.D.clone(), N: pad.N.clone() }; pad.sw = 0; pad.side = s; pad.topFrom = pad.top.L; }
     if (pad.sw < 1) {
-      pad.sw = Math.min(1, pad.sw + dt / 0.6);
+      pad.sw = Math.min(1, pad.sw + dt / 0.72);
       const u = ease(pad.sw);
       // across in front: the grip held before the chest while the blade swings over the bow
       const mid = { G: V(0.5, 0.42, 0), D: V(1.5, 0.12, 0), N: V(0, 1.5, 0) };
@@ -347,7 +370,8 @@ export function makeStroke(body, { seatX = SEATS.stern.x } = {}) {
     pad.N.addScaledVector(pad.D, -pad.N.dot(pad.D)).normalize();
     // the top hand: the off side (paddling on the right, the left hand is on the grip)
     const topL = s > 0 ? 1 : 0;
-    pad.top.L += (topL - pad.top.L) * damp(7, dt); pad.top.R = 1 - pad.top.L;
+    // (the hands change over with the paddle, begun and ended softly: they had leapt at it in the first frame)
+    pad.top.L = pad.topFrom === undefined ? topL : lerp(pad.topFrom, topL, smooth(0.06, 0.94, pad.sw)); pad.top.R = 1 - pad.top.L;
   }
 
   // the hands on the paddle: top hand round the T, lower hand on the shaft; during a switch the hands slide
@@ -500,7 +524,8 @@ export function makeGait(body) {
   let wadeK = 0;   // wading (player.move 'wade'), eased: the knees lifted high out of the water, the arms out from the sides
   let mireK = 0;   // the wetlands underfoot (player.js state.mire, 0..1), eased: each boot pulled up out of the muck (a higher
                    // knee, a slower step), the body rolling over the foot that takes it and the arms a little out for balance
-  const loco = { init: false, phase: 0, hipY: HIP_H - 0.1, hipW: NaN, hipYaw: 0, stepping: false, moving: false, mw: 0, feet: {}, rigPos: V(), h: 0, grade: 0, tilt: 0, want: HIP_H - 0.05 };
+  const loco = { init: false, phase: 0, hipY: HIP_H - 0.1, hipW: NaN, hipYaw: 0, stepping: false, moving: false, mw: 0, feet: {}, rigPos: V(), h: 0, grade: 0, tilt: 0, want: HIP_H - 0.05,
+    sp: 0, jog: 0, hustle: 0, back: 0, dx: 1, dz: 0, airW: 0, leap: 0, lead: 'L', off: 0 };
   for (const h of ['L', 'R']) loco.feet[h] = { pos: V(), yaw: 0, lift: V(), liftYaw: 0, target: V(), targetYaw: 0, swing: false, s: 0, dur: 0.3, cyc: -1, planted: 1, clear: 0.05, slope: 0, sl: 0, pitch: 0 };
   const toWorld = (local, out = V()) => { const h = rig.rotation.y, c = Math.cos(h), s = Math.sin(h); return out.set(rig.position.x + local.x * c + local.z * s, rig.position.y + local.y, rig.position.z - local.x * s + local.z * c); };
   const toLocal = (world, out = V()) => { const h = rig.rotation.y, c = Math.cos(h), s = Math.sin(h), dx = world.x - rig.position.x, dz = world.z - rig.position.z; return out.set(dx * c - dz * s, world.y - rig.position.y, dx * s + dz * c); };
@@ -556,25 +581,64 @@ export function makeGait(body) {
     return bump;
   }
 
-  // In a hop or a fall: the feet leave the ground and follow the body, pushed off with the toes down, tucked up under
-  // the hips at the top, reaching down again as it falls; planted afresh where they land.
+  // In a hop or a fall. The jump itself starts on the press (player.js), so the wind-up is in the push: for its first
+  // tenth of a second the hips lag the rise (standingBody) and the feet stay on the ground, rolling up onto the toes, so
+  // the legs are seen to drive him up. Then, from a stand, the knees come up under him and the feet reach down again to
+  // land; on the move it is a leap (loco.leap): the leg that was coming through goes ahead with its knee up, the one that
+  // pushed trails and folds, and the lead foot reaches for the ground (land, below, runs on from it).
   function airFeet(dt) {
-    loco.air = true; loco.stepping = false;
-    loco.mw += (0 - loco.mw) * damp(6, dt);
-    const T = state.airT, rising = state.vy > 0;
-    const tuck = rising ? smooth(0.04, 0.2, T) : smooth(-2.6, -0.5, state.vy); // up after the push-off, down again to land
-    for (const [k, sg] of [['L', -1], ['R', 1]]) {
-      const f = loco.feet[k];
+    const T = state.airT || 0, vy = state.vy || 0;
+    if (!loco.air) {
+      const F = loco.feet, mag = Math.hypot(state.moveFwd, state.moveLat), al = (f) => { const a = toLocal(f.pos, _v2); return a.x * loco.dx + a.z * loco.dz; };
+      loco.air = true; loco.stepping = false; loco.pushed = T < 0.1;
+      loco.leap = mag > 0.3 ? smooth(1.2, 3, state.speed) : 0;
+      loco.lead = F.L.swing && F.L.s > 0.25 ? 'L' : F.R.swing && F.R.s > 0.25 ? 'R' : al(F.L) >= al(F.R) ? 'L' : 'R';
+      for (const k of ['L', 'R']) F[k].hold = loco.pushed && !F[k].swing; // (on the ground at the press: it pushes)
+    }
+    const lp = loco.leap, up = loco.pushed ? smooth(0.05, 0.24, T) : 1, down = smooth(0.4, -2.5, vy);
+    for (const k of ['L', 'R']) {
+      const f = loco.feet[k], ahead = k === loco.lead;
       f.swing = false;
       const local = restLocal(k, 0, _v3);
-      local.x += (rising ? -0.06 * (1 - tuck) : 0.04) + 0.06 * tuck + (sg < 0 ? 0.03 : -0.03) * tuck;
-      local.y = -0.1 + 0.2 * tuck;
-      const pitch = rising ? lerp(-0.6, -0.15, tuck) : lerp(0.12, -0.1, tuck);
-      toWorld(local, f.pos); f.yaw = rig.rotation.y + (k === 'L' ? 0.08 : -0.08); f.pitch = pitch;
+      // from a stand: under the hips, one a little ahead of the other
+      let x = lerp(-0.04, ahead ? 0.07 : -0.03, up) + 0.05 * down, y = lerp(-0.08, ahead ? 0.1 : 0.05, up), pitch = lerp(-0.7, -0.35, up);
+      y = lerp(y, -0.1, down); pitch = lerp(pitch, -0.12, down);
+      if (lp > 0) {
+        const lx = ahead ? lerp(0.12, 0.4, up) - 0.1 * down : lerp(-0.34, -0.42, up) + 0.16 * down;
+        const ly = ahead ? lerp(lerp(0.02, 0.17, up), -0.1, down) : lerp(-0.02, 0.14, up) + 0.1 * down;
+        const lq = ahead ? lerp(-0.3, 0.08, up) : lerp(-0.75, -1.1, up) + 0.25 * down;
+        x = lerp(x, lx, lp); y = lerp(y, ly, lp); pitch = lerp(pitch, lq * (1 - 0.7 * loco.back), lp);
+      }
+      local.x += x * lerp(1, loco.dx, lp); local.z += x * loco.dz * lp; local.y = y;
+      f.yaw += wrapPi(rig.rotation.y + (k === 'L' ? 0.08 : -0.08) - f.yaw) * damp(14, dt);
+      if (f.hold) {
+        // still on the ground, rolling onto the toes, till the leg is out of reach of it
+        ankleAt(f.pos, f.yaw, -0.9 * smooth(0, 0.09, T), ankles[k]);
+        if (T < 0.12 && reachOf(k) > loco.hipY - 0.015) { f.pitch = -0.9 * smooth(0, 0.09, T); footFrameQ(f.yaw, f.pitch, fq[k]); footFrameQ(f.yaw, 0, tq[k]); continue; }
+        f.hold = false; if (f.at) f.at.air = null; // (from here it is drawn up: eased from where it was)
+      }
+      f.pitch = pitch; (f.airAt || (f.airAt = V())).copy(local);
+      toWorld(local, f.pos);
       ankleAt(f.pos, f.yaw, pitch, ankles[k]);
       footFrameQ(f.yaw, pitch, fq[k]); tq[k].copy(fq[k]);
     }
-    return { v: Math.max(0, state.speed), sp: 0, hustle: 0, jog: 0, moving: false, mw: loco.mw, backF: false, mx: 1, mz: 0, fs: 0.5, phase: loco.phase, amp: 1, air: true, tuck };
+    const kd = damp(9, dt);
+    loco.mw += (0 - loco.mw) * damp(6, dt); loco.sp += (0 - loco.sp) * kd; loco.jog += (0 - loco.jog) * kd; loco.hustle += (0 - loco.hustle) * kd;
+    return { v: Math.max(0, state.speed), sp: loco.sp, hustle: loco.hustle, jog: loco.jog, run: 0, moving: false, mw: loco.mw, back: loco.back, mx: loco.dx, mz: loco.dz, fs: 0.5, phase: loco.phase, amp: 1, air: true, up, down };
+  }
+  // Down again. Standing, both feet stay where they came down (a settle step tidies them); on the move the lead foot is
+  // planted where it landed and the other, already behind, comes through: the stride runs on instead of starting afresh.
+  function land(moving) {
+    loco.air = false; loco.hipW = NaN; loco.landLeap = moving ? 1 : 0;
+    const F = loco.feet, lead = loco.lead, off = lead === 'L' ? 'R' : 'L';
+    for (const k of ['L', 'R']) { const f = F[k]; if (f.hold) f.hold = false; f.swing = false; f.s = 0; f.planted = 0; plantAt(f, f.pos, f.yaw); f.sl = 0; }
+    if (!moving) { loco.moving = false; for (const k of ['L', 'R']) F[k].planted = 1; return; }
+    loco.phase = Math.ceil(loco.phase) + 2 - OFF[lead];
+    F[lead].cyc = Math.floor(loco.phase + OFF[lead]) - 1;
+    // (the trailing foot: lifted from where it is in the air, half through its swing)
+    const f = F[off]; toWorld(_v3.copy(f.airAt || restLocal(off)), f.pos);
+    f.cyc = Math.floor(loco.phase + OFF[off]); f.swing = true; f.s = 0.12; f.dur = 0.34; f.clear = 0.12; f.lift.copy(f.pos); f.liftYaw = f.yaw; f.fresh = true;
+    loco.moving = true;
   }
 
   // advance the feet; returns the gait numbers the upper body uses
@@ -582,7 +646,8 @@ export function makeGait(body) {
     if (state.air && !carry) { loco.rigPos.copy(rig.position); loco.h = rig.rotation.y; return airFeet(dt); }
     // (r2: a jump across the ground starts the feet afresh; the ground itself rising or falling under a body standing
     // there, a finer tile or a LiDAR chunk come in, does not: the feet re-step to it and the hips follow it eased)
-    if (!loco.init || loco.air || Math.hypot(rig.position.x - loco.rigPos.x, rig.position.z - loco.rigPos.z) > 1.5 || Math.abs(rig.position.y - loco.rigPos.y) > 4) { initFeet(); loco.air = false; }
+    if (!loco.init || Math.hypot(rig.position.x - loco.rigPos.x, rig.position.z - loco.rigPos.z) > 1.5 || Math.abs(rig.position.y - loco.rigPos.y) > 4) { initFeet(); loco.air = false; }
+    else if (loco.air) land(state.walkSpeed > 0.25 && state.speed > 0.8 && Math.hypot(state.moveFwd, state.moveLat) > 0.1);
     loco.rigPos.copy(rig.position); loco.h = rig.rotation.y;
     // (r2 verify: for the people the game drives, a planted foot the ground has moved under by more than 0.25 m, walking
     // as well as standing, is planted afresh where it stands: a finer tile come in under a party on a steep bank had left
@@ -596,13 +661,16 @@ export function makeGait(body) {
     mireK += ((state.mire || 0) - mireK) * damp(3, dt);
     const v = Math.max(0, state.speed);
     const mf = state.moveFwd, ml = state.moveLat, mag = Math.hypot(mf, ml);
-    const moving = state.walkSpeed > 0.25 && v > 0.12 && mag > 0.1;
-    const mx = mag > 0.05 ? mf / mag : 1, mz = mag > 0.05 ? ml / mag : 0;
+    // (going from ahead to back the eased way passes through nothing: he is still moving, the last way kept till it has turned)
+    const moving = state.walkSpeed > 0.25 && v > 0.12 && (mag > 0.1 || loco.moving);
+    if (mag > 0.1) { loco.dx = mf / mag; loco.dz = ml / mag; }
+    const mx = loco.dx, mz = loco.dz;
     const th = Math.atan2(mz, mx);
     const backF = Math.abs(th) > 1.75;
     let hy = backF ? -(th - Math.sign(th) * Math.PI) / 2 : -th / 2;
     hy = Math.max(-0.7, Math.min(0.7, hy));
     loco.hipYaw += ((moving ? hy : 0) - loco.hipYaw) * damp(6, dt);
+    loco.back += ((backF && moving ? 1 : 0) - loco.back) * damp(9, dt);
     const sp = smooth(0.3, 2.2, v), hustle = smooth(2.5, 3.1, v);
     // the jog, from the walk by speed: the stride lengthens rather than the step quickening, and the stance shortens
     // under half the cycle, so between one foot's push-off and the other's landing both are off the ground
@@ -612,12 +680,12 @@ export function makeGait(body) {
     // times too quick, so every step came out some 0.45 m long and a 4.8 km/h walk read as a shuffle at half that:
     // the owner, 2026-10-23, "you say its 4.8 but it feels like 2.4".)
     let c, fs, clear;
-    if (carry) { c = 0.55 + 0.3 * v; fs = 0.6; clear = 0.05 + 0.02 * sp + 0.06 * mireK; }
+    if (carry) { c = lerp(0.6 + 0.3 * v, 1.4 + 0.075 * v, smooth(1.5, 3, v)); fs = 0.6; clear = 0.05 + 0.03 * sp + 0.06 * mireK; }
     else {
-      // the jog upright, the knee lifting lightly: a shorter flight and a lower swing than the sprinter's it had been
-      c = lerp(0.6 + 0.24 * v, 1.2 + 0.08 * v, jog);
-      fs = lerp(lerp(0.58, 0.5, hustle), 0.36, jog);
-      clear = lerp(0.06 + 0.05 * sp + 0.03 * hustle, 0.16, jog) + 0.12 * wadeK + 0.09 * mireK;
+      // the jog: the heel comes up behind and the knee drives through, higher the faster he goes
+      c = lerp(0.6 + 0.24 * v, 1.2 + 0.1 * v, jog);
+      fs = lerp(lerp(0.58, 0.5, hustle), 0.38, jog);
+      clear = lerp(0.06 + 0.05 * sp + 0.03 * hustle, lerp(0.19, 0.29, smooth(2.8, 6, v)), jog) + 0.12 * wadeK + 0.09 * mireK;
     }
     c *= 1 - 0.14 * mireK; // (the muck: fewer, heavier steps; player.js slows the walk itself)
     fs = Math.min(0.7, fs + 0.06 * mireK); // (and longer on each foot)
@@ -637,6 +705,16 @@ export function makeGait(body) {
     }
     const steep = Math.min(1, Math.abs(loco.grade) / SLOPE.full);
     c *= 1 + (loco.grade < 0 ? SLOPE.strideDown : SLOPE.stride) * steep * (1 - jog); // (down a hill shorter still: the foot ahead lands lower)
+    // How far the body goes over a planted foot (E = fs v / c) is no more than the legs reach. The speeds he is seen at
+    // (pace.js: 3.5 to 6 m/s, 4 and 5 under the canoe) had asked for up to 1.4 m of it from a leg that reaches 0.42 m
+    // either side: the feet hung in the air ahead and dragged behind, a stiff split. Past the reach the steps come a little
+    // quicker and each foot is down for less of the cycle, the rest of the ground covered in flight, as people run.
+    {
+      const most = carry ? 0.68 : lerp(lerp(lerp(0.86, 0.8, jog), 0.62, loco.back), 0.58, Math.abs(mz)), r = (fs * v) / c / most;
+      if (r > 1) { c = Math.min(Math.max(c, 2.1), c * Math.min(r, lerp(1.28, 1, jog))); fs = Math.max(0.2, Math.min(fs, (most * c) / Math.max(0.1, v))); }
+    }
+    const run = smooth(0.5, 0.41, fs); // 1: both feet off the ground between steps, whatever the way he goes
+    clear += 0.05 * run * (1 - jog); // (a quick back-step, a side-step, the trot under the canoe: clear of the ground)
     state.cadence = moving ? c : 0;
     const L = v / c, E = fs * L;
     const vx = moving ? (mx * ch + mz * shh) * v : 0, vz = moving ? (-mx * shh + mz * ch) * v : 0;
@@ -647,12 +725,14 @@ export function makeGait(body) {
     const uOf = (k) => loco.phase + OFF[k] - Math.floor(loco.phase + OFF[k]);
     // where a foot is, along the way the body goes (+ ahead of the hips)
     const along = (f) => { const a = toLocal(f.pos, _v2); return a.x * mx + a.z * mz; };
+    const wasPh = loco.phase + loco.off;
     if (moving && !loco.moving) {
       // setting off: the phase is set so the first step comes now, by the foot further back (or the one already in the air)
       let lead = F.L.swing ? 'L' : F.R.swing ? 'R' : null;
       if (!lead) lead = along(F.L) <= along(F.R) ? 'L' : 'R';
       const u0 = F[lead].swing ? fs + F[lead].s * (1 - fs) : fs + 1e-4;
       loco.phase = Math.ceil(loco.phase) + 2 + frac(u0 - OFF[lead]);
+      { const d = frac(wasPh - loco.phase); loco.off = loco.mw > 0.05 ? (d > 0.5 ? d - 1 : d) : 0; }
       for (const k of ['L', 'R']) {
         const f = F[k];
         if (k === lead) {
@@ -674,7 +754,7 @@ export function makeGait(body) {
         // (fb2 E) behind and lower, down a slope's length, so that its reach would hold the hips under where they want to be
         // (on the flat the hips' dip at double support is about 0.07 m; that slack is let go only as the ground steepens)
         const slack = lerp(0.13, SLOPE.slack, smooth(0.15, 0.6, steep));
-        const behind = -along(f), far = behind > Math.min(E / 2 + 0.24, 0.6) || (jog < 0.5 && behind > 0.12 && reachOf(k) < loco.want - slack), late = far && (!o.swing || jog > 0.5);
+        const behind = -along(f), far = behind > Math.min(E / 2 + 0.24, 0.6) || (run < 0.5 && behind > 0.12 && reachOf(k) < loco.want - slack), late = far && (!o.swing || run > 0.5);
         if ((u >= fs && f.cyc !== cy) || late) { f.cyc = cy; startSwing(f, late && u < fs ? (1 - fs) / c : (1 - u) / c, clear); }
         else if (far && o.swing && o.s < 1) o.dur = Math.min(o.dur, 0.1 / (1 - o.s)); // the other foot down quickly, so this one can go
       }
@@ -700,11 +780,14 @@ export function makeGait(body) {
       const toe = k === 'L' ? 0.08 : -0.08;
       if (f.swing) {
         if (moving) f.dur = Math.min(f.dur, Math.max(0.12, (1 - fs) / c)); // a step begun slow, setting off, quickens with the pace
+        // the swing ends as its turn in the cycle does: running, the other foot's landing sets the clock while this one is in
+        // the air, and left to its own time each foot had knocked the other's out by a tenth of a cycle, every step
+        if (moving && f.s < 0.85 && f.cyc === cycOf(k)) f.dur += (Math.max(0.12, (1 - uOf(k)) / c / (1 - f.s)) - f.dur) * damp(12, dt);
         f.s = Math.min(1, f.s + dt / f.dur);
         const s = f.s;
         const tau = (1 - s) * f.dur;
         const land = restLocal(k, moving ? loco.hipYaw : 0, _v3);
-        if (moving) { land.x += mx * E / 2; land.z += mz * E / 2; }
+        if (moving) { const ahead = E / 2 - 0.06 * run; land.x += mx * ahead; land.z += mz * ahead; } // (running, the foot comes down nearer under him and leaves further behind)
         // where it will land, followed smoothly: the pace, the way or the step's timing changing under a swing (setting
         // off, a step hurried along) move the aim, never the foot in one frame
         const tw = toWorld(land, _aim);
@@ -717,13 +800,13 @@ export function makeGait(body) {
           f.swing = false; f.planted = 0; plantAt(f, f.target, f.targetYaw);
           // the phase kept with the feet: a landing is the start of that foot's cycle (a step hurried or held back, setting
           // off or speeding up, would otherwise leave the cycle and the feet out of step)
-          if (moving) { const d = Math.round(loco.phase + OFF[k]) - OFF[k] - loco.phase; loco.phase += Math.max(-0.15, Math.min(0.15, d)); }
+          if (moving) { const d = Math.round(loco.phase + OFF[k]) - OFF[k] - loco.phase; const by = Math.max(-0.15, Math.min(0.15, d)); loco.phase += by; loco.off -= by; }
         }
       }
       if (f.swing) {
         const s = f.s;
         // a jogging foot stays back a moment as the heel comes up, then the knee brings it through
-        const e = lerp(ease(s), Math.pow(ease(s), 1.3), jog);
+        const e = lerp(ease(s), Math.pow(ease(s), 1.25), run);
         f.pos.lerpVectors(f.lift, f.target, e);
         // a step up (a log, a rock, the store's step): the knee lifts the foot over the edge early; a step down holds it
         // up until it is over the lower ground
@@ -732,12 +815,14 @@ export function makeGait(body) {
         const rise = f.target.y - f.lift.y, up = smooth(0.08, 0.2, rise) * edge, down = smooth(0.08, 0.2, -rise) * edge;
         const sy = lerp(lerp(s, Math.sin((Math.PI / 2) * Math.min(1, s * 1.25)), up), s * s, down);
         const cl = Math.max(f.clear, up * (0.45 * rise + 0.08), edge * (1 - up) * (bump + 0.04)); // (over a log on the level: its height)
-        f.pos.y = lerp(f.lift.y, f.target.y, sy) + cl * Math.pow(Math.sin(Math.PI * Math.pow(s, lerp(0.8, 0.6, jog))), 1.2);
+        f.pos.y = lerp(f.lift.y, f.target.y, sy) + cl * Math.pow(Math.sin(Math.PI * Math.pow(s, lerp(0.8, 0.62, jog))), 1.2);
         f.pos.y = Math.max(f.pos.y, ground(f.pos.x, f.pos.z) + 0.01 * Math.sin(Math.PI * s)); // never through a bump on the way
         f.yaw = f.liftYaw + wrapPi(f.targetYaw - f.liftYaw) * e;
         // toes down after the push-off, up again to meet the ground with the heel
         let pt = s < 0.3 ? lerp(-0.55, -0.2, s / 0.3) : s < 0.85 ? lerp(-0.2, 0.18, (s - 0.3) / 0.55) : lerp(0.18, 0.22, (s - 0.85) / 0.15);
-        pt *= amp * (backF ? -0.6 : 1);
+        // (jogging, the sole turned up behind as the heel comes up, the foot near level again to land)
+        if (jog > 0) pt = lerp(pt, s < 0.28 ? lerp(-0.55, -1.15, ease(s / 0.28)) : lerp(-1.15, 0.08, ease((s - 0.28) / 0.55)), jog);
+        pt *= amp * (1 - 1.6 * loco.back);
         f.pitch = pt;
         // the sole turns from the ground it left to the ground it comes down on as it goes (it had jumped at both ends)
         f.sl += (slopeAt(f.target, f.targetYaw) * smooth(0.4, 1, s) - f.sl) * damp(20, dt);
@@ -748,8 +833,8 @@ export function makeGait(body) {
         // planted: heel strike, flat, heel off (the other way on a back-step), the toes kept on the ground; standing, flat
         f.planted += dt;
         const sig = moving ? sat(f.planted * c / fs) : 0.4;
-        let pt = sig < 0.12 ? 0.22 * (1 - sig / 0.12) : sig < 0.6 ? 0 : -0.55 * Math.pow((sig - 0.6) / 0.4, 1.4);
-        pt *= amp * (backF ? -0.6 : 1) * loco.mw;
+        let pt = sig < 0.12 ? lerp(0.22, 0.08, jog) * (1 - sig / 0.12) : sig < 0.6 ? 0 : -0.55 * Math.pow((sig - 0.6) / 0.4, 1.4);
+        pt *= amp * (1 - 1.6 * loco.back) * loco.mw;
         f.pitch = pt;
         f.sl += (f.slope - f.sl) * damp(20, dt);
         ankleAt(f.pos, f.yaw, pt + f.sl, ankles[k]);
@@ -757,7 +842,10 @@ export function makeGait(body) {
         if (pt < 0) footFrameQ(f.yaw, f.sl, tq[k]); else tq[k].copy(fq[k]);
       }
     }
-    return { v, sp, hustle, jog, moving, mw: loco.mw, backF, mx, mz, fs, phase: loco.phase, amp, air: false, tuck: 0 };
+    // (the upper body's share of the pace eased: off the ground and back it had come and gone in a frame)
+    loco.off *= 1 - damp(9, dt); // (a landing's change of the phase reaches the hips, chest and arms over a few frames)
+    const ks = damp(14, dt); loco.sp += (sp - loco.sp) * ks; loco.jog += (jog - loco.jog) * ks; loco.hustle += (hustle - loco.hustle) * ks;
+    return { v, sp: loco.sp, hustle: loco.hustle, jog: loco.jog, run, moving, mw: loco.mw, back: loco.back, mx, mz, fs, phase: loco.phase + loco.off, amp, air: false, up: 0, down: 0 };
   }
 
   // the standing body over the feet: pelvis height from the ground under the feet and the legs' reach, the
@@ -769,21 +857,23 @@ export function makeGait(body) {
     const phi = g.phase, mw = g.mw, sp = g.sp * mw;
     const life = body.life || null, lw = life ? 1 - mw : 0; // (r2: an idle with life, standing)
     crouchK += ((carry || g.air ? 0 : Math.max(state.crouch || 0, life ? life.crouch : 0)) - crouchK) * damp(5, dt);
+    loco.airW += ((g.air ? 1 : 0) - loco.airW) * damp(g.air ? 16 : 9, dt);
     const ck = ease(crouchK);
     const twoPi = Math.PI * 2;
     // in the air the ground is where the feet are (the rig rides the hop); otherwise the ground under the body
     const gl = g.air ? -0.1 : toLocal(_v.set(rig.position.x, ground(rig.position.x, rig.position.z), rig.position.z)).y;
-    const jog = g.jog * mw;
+    const jog = g.jog * mw, run = g.run * mw;
     const bend = carry ? 0.05 + 0.02 * sp : lerp(0.018 + 0.02 * sp + 0.03 * g.hustle * mw, 0.04, jog);
     const bobA = (carry ? 0.012 : 0.01) + 0.008 * sp;
     // the walk: down after each contact, up at passing; the jog: lowest at mid-stance (half the stance after a
     // foot lands), highest in the flight between steps
     const bobW = -bobA * (0.5 + 0.5 * Math.cos(twoPi * 2 * (phi - 0.07))), bobJ = -0.03 * Math.cos(twoPi * 2 * (phi - g.fs / 2));
-    const bob = lerp(-0.006 * (0.5 + 0.5 * Math.sin(idle.breath)), lerp(bobW, bobJ, g.jog), mw);
+    const bob = lerp(-0.006 * (0.5 + 0.5 * Math.sin(idle.breath)), lerp(bobW, bobJ * (carry ? 0.6 : 1), g.run), mw);
     // a hop: the legs straight at the push-off, the knees up in the tuck; the landing sinks into them; a stagger
     // under the canoe dips
-    const airDrop = g.air ? 0.02 + 0.05 * g.tuck : 0;
-    let target = gl + HIP_H - bend + bob - airDrop - 0.16 * ease(state.land) - 0.06 * Math.sin(Math.PI * state.stagger) - 0.4 * ck;
+    // (off the press the hips lag the rise and then come up out of it: the legs drive him; down, they give, less at a run)
+    const airDrop = g.air ? (loco.pushed ? 0.15 * (1 - smooth(0.02, 0.15, state.airT)) : 0) + 0.03 * g.down : 0;
+    let target = gl + HIP_H - bend + bob - airDrop - lerp(0.2, 0.09, mw * (loco.landLeap || 0)) * ease(state.land) - 0.06 * Math.sin(Math.PI * state.stagger) - 0.4 * ck;
     // fb2 E: on a hill the knees stay a little bent (the hips lower by up to SLOPE.sink, by the ground's steepness whichever
     // way it falls: standing across a slope the lower foot holds them too), and that is where they want to be:
     // a foot whose reach would hold them under it steps (locomote)
@@ -796,7 +886,7 @@ export function makeGait(body) {
     let cap = Infinity;
     for (const [k, sg] of [['L', -1], ['R', 1]]) {
       const f = loco.feet[k];
-      if (f.swing && !g.air && (jog > 0.5 || f.s < 0.5)) continue;
+      if (g.air ? !f.hold : f.swing && (run > 0.5 || f.s < 0.5)) continue;
       const a = toLocal(ankles[k], _v2);
       const hx = Math.sin(yaw) * sg * 0.098, hz = Math.cos(yaw) * sg * 0.098;
       const horiz = Math.min(0.42, Math.hypot(a.x - hx, a.z - hz)), reach = (LT + LS) * 0.995;
@@ -808,7 +898,7 @@ export function makeGait(body) {
     // facets come through the body softly (in a hop the body rides the rig)
     const ry = rig.position.y;
     if (!g.air && Number.isFinite(loco.hipW)) loco.hipY = loco.hipW - ry;
-    loco.hipY += (target - loco.hipY) * damp(target < loco.hipY ? 22 : 12, dt);
+    loco.hipY += (target - loco.hipY) * damp(g.air ? 34 : target < loco.hipY ? 22 : 12, dt);
     loco.hipY = Math.min(loco.hipY, cap + 0.008); // never past what the planted legs reach
     loco.hipW = loco.hipY + ry;
     // standing: the weight drifts slowly from foot to foot, the hips rolling a touch over the one that takes it
@@ -816,15 +906,16 @@ export function makeGait(body) {
     const still0 = life ? 0.045 * life.shift : 0.014 * Math.sin(idle.shift), roll0 = life ? -0.06 * life.shift : -0.025 * Math.sin(idle.shift);
     const swayZ = lerp(still0, -(0.024 * sp + 0.03 * mireK) * Math.sin(twoPi * (phi - 0.03)), mw);
     const roll = lerp(roll0, (0.06 * sp + 0.07 * mireK) * Math.sin(twoPi * (phi - 0.03)), mw);
-    const pYaw = -0.11 * sp * Math.cos(twoPi * phi) * (g.backF ? -1 : 1);
+    const pYaw = -(0.11 + 0.05 * g.jog) * sp * Math.cos(twoPi * phi) * (1 - 2 * g.back);
     // the jog upright: a few degrees forward of the walk, no more
-    const lean = (carry ? 0.1 : 0.03) + mw * (g.backF ? -0.05 : 0.045 * g.sp + 0.025 * g.hustle + 0.035 * g.jog + SLOPE.lean * smooth(0.05, SLOPE.full, loco.grade)) + 0.01 * Math.sin(idle.breath) + 0.07 * wadeK + 0.04 * mireK
-      + 0.12 * ease(state.land) + (g.air ? 0.06 : 0) + 0.1 * Math.sin(Math.PI * state.stagger) + 0.45 * ck + (state.lean || 0) * (1 - mw); // (r2: state.lean, a lean of its own standing: over a counter)
+    const lean = (carry ? 0.1 : 0.03) + mw * lerp(0.045 * g.sp + 0.025 * g.hustle + (carry ? 0 : 0.09 * g.jog + 0.06 * smooth(3.5, 6, g.v)) + SLOPE.lean * smooth(0.05, SLOPE.full, loco.grade), -0.05, g.back) + 0.01 * Math.sin(idle.breath) + 0.07 * wadeK + 0.04 * mireK
+      + 0.12 * ease(state.land) + 0.1 * loco.airW * (g.air ? 1 - 0.6 * g.up : 0.4) + 0.1 * Math.sin(Math.PI * state.stagger) + 0.45 * ck + (state.lean || 0) * (1 - mw); // (r2: state.lean, a lean of its own standing: over a counter)
     const fy = fz ? (fz.bow ? fz.chest : 0.35 * (fz.yaw || 0)) : 0, fl = fz ? 0.6 * (fz.lean || 0) : 0, fh = fz ? -0.18 * (fz.look || 0) : 0;
     const pelvis = bodyQ(yaw + pYaw + 0.25 * fy, 0.03 + lean * 0.3, roll);
     const ly = life ? lw * (life.look + 0.25 * idle.yaw) : 0, lp = life ? lw * life.lookP : 0;
-    const chest = bodyQ(-0.6 * pYaw + idle.yaw * 0.15 + fy + ly, lean + fl + lp, -0.4 * roll + 0.04 * g.mz * sp);
-    const head = bodyQ(idle.yaw * 0.85 + (fz ? (fz.bow ? fz.yaw || 0 : 0.5 * (fz.yaw || 0) - 0.5 * fy) : 0) - 0.5 * ly, (carry ? 0.22 : 0.02) - idle.pitch + 0.15 * lean + 0.2 * ck + fh + (life && life.g && life.g.kind === 'watch' ? 0.35 * life.w : 0) - (life && life.g && life.g.kind === 'stretch' ? 0.25 * life.w : 0), 0);
+    const lk = fz ? 0 : state.lookYaw || 0; // (the look turned ahead of the feet: the chest part of the way, the head the rest)
+    const chest = bodyQ(-0.6 * pYaw + idle.yaw * 0.15 + fy + ly + 0.4 * lk, lean + fl + lp, -0.4 * roll + 0.04 * g.mz * sp);
+    const head = bodyQ(idle.yaw * 0.85 + 0.95 * lk + (fz ? (fz.bow ? fz.yaw || 0 : 0.5 * (fz.yaw || 0) - 0.5 * fy) : 0) - 0.5 * ly, (carry ? 0.22 : 0.02) - idle.pitch + 0.15 * lean + 0.2 * ck + fh + (life && life.g && life.g.kind === 'watch' ? 0.35 * life.w : 0) - (life && life.g && life.g.kind === 'stretch' ? 0.25 * life.w : 0), 0);
     const root = V(lean * 0.06, loco.hipY + ROOT_UP, swayZ);
     spine(P, root, pelvis, chest, head, { shrugL: 0.012 * Math.sin(idle.breath), shrugR: 0.012 * Math.sin(idle.breath) });
     // the legs to the feet, knees over the toes
@@ -848,28 +939,42 @@ export function makeGait(body) {
   // ('L', 'R'; all when null): under the canoe the hand with a thing in it hangs and swings so, the other is on a gunwale
   function swingArms(g, only = null) {
     const phi = g.phase, mw = g.mw, sp = g.sp * mw, jog = g.jog * mw;
-    // jogging, the arms are carried bent at about a right angle, a little forward, and swing higher
-    const A = lerp(0.32 + 0.22 * sp + 0.12 * g.hustle, 0.56, jog) * mw * (1 - 0.6 * Math.abs(g.mz)) * (g.backF ? 0.6 : 1);
-    const bend = lerp(0.32 + 0.25 * sp + 0.5 * g.hustle, 1.55, jog) + (g.air ? 0.5 : 0) + 0.4 * ease(state.land);
+    // jogging, the elbows are bent past a right angle and driven back, the hands coming up toward the middle of the chest
+    // ahead and past the hip behind (they had been held out in front at the hips, the forearms level: a waiter's)
+    const A = lerp(0.32 + 0.22 * sp + 0.12 * g.hustle, 0.62 + 0.12 * smooth(3, 6, g.v), jog) * mw * (1 - 0.6 * Math.abs(g.mz)) * (1 - 0.4 * g.back);
+    const bend = lerp(0.32 + 0.25 * sp + 0.5 * g.hustle * (1 - 0.7 * g.back), 1.72, jog) + 0.4 * ease(state.land) * (1 - jog);
     // crouched, the hands go down in front of the knees, working a little in turn (picking, gathering, the fire)
     const ck = ease(crouchK), work = 0.12 * ck * Math.sin(idle.breath * 7);
-    const fwd = 0.04 + 0.12 * jog + (g.air ? 0.25 * g.tuck : 0) + 0.75 * ck;
+    const fwd = lerp(0.04, -0.2, jog) + 0.75 * ck;
+    const aw = ease(loco.airW), T = state.airT || 0, lp = loco.leap;
     const cq = J.chest.q;
     for (const [k, sg] of [['L', -1], ['R', 1]]) {
       if (only && !only.includes(k)) continue;
       // a hand carrying something (stream A's state.held: the bucket, the tackle box, the rod) hangs straighter and swings less
       const held = state.held && state.held[k] ? 1 : 0;
-      const sw = A * (1 - 0.6 * held) * (k === 'L' ? -1 : 1) * Math.cos(Math.PI * 2 * phi) + fwd * (1 - 0.5 * held) + (k === 'L' ? work : -work) * (1 - held);
+      const cy = (k === 'L' ? -1 : 1) * Math.cos(Math.PI * 2 * phi);
+      let sw = A * (1 - 0.6 * held) * cy + fwd * (1 - 0.5 * held) + (k === 'L' ? work : -work) * (1 - held), bk = (bend + 0.3 * jog * cy) * (1 - 0.7 * held), out = 0.13 + 0.55 * wadeK + 0.18 * mireK, inw = lerp(0.06, -0.34, jog) + 0.3 * wadeK;
+      if (aw > 0.001) {
+        // off the ground: from a stand both arms are thrown up with the push and come down and out to steady the landing; on
+        // the move the arm across from the lead leg goes ahead, the other back, both wide
+        const up = g.air ? g.up : 1, down = g.air ? g.down : 1, opp = (k === 'L') !== (loco.lead === 'L');
+        const s0 = lerp(lerp(-0.45, 1.05, g.air && loco.pushed ? smooth(0, 0.2, T) : up), 0.4, down), b0 = lerp(1.05, 0.6, down), o0 = lerp(0.32, 0.55, down);
+        const s1 = lerp(opp ? 0.85 : -0.8, opp ? 0.4 : -0.45, down), b1 = opp ? 1.35 : 1.0, o1 = lerp(0.3, 0.42, down);
+        const w = aw * (1 - 0.7 * held);
+        sw = lerp(sw, lerp(s0, s1, lp), w); bk = lerp(bk, lerp(b0, b1, lp), w); out = lerp(out, lerp(o0, o1, lp), w); inw = lerp(inw, lerp(0.2, -0.05, lp), w);
+      }
       const sh = J['arm' + k].p;
-      const du = V(Math.sin(sw), -Math.cos(sw), sg * (0.13 + 0.55 * wadeK + 0.18 * mireK)).normalize().applyQuaternion(cq);
-      const df = V(Math.sin(sw + bend * (1 - 0.7 * held)), -Math.cos(sw + bend * (1 - 0.7 * held)), sg * (0.06 + 0.3 * wadeK)).normalize().applyQuaternion(cq);
+      const du = V(Math.sin(sw), -Math.cos(sw), sg * out).normalize().applyQuaternion(cq);
+      const df = V(Math.sin(sw + bk), -Math.cos(sw + bk), sg * inw).normalize().applyQuaternion(cq);
       const elbow = sh.clone().addScaledVector(du, 0.315);
       const target = elbow.clone().addScaledVector(df, 0.265 + 0.07);
-      const pole = elbow.clone().add(V(-0.3, 0, sg * 0.05).applyQuaternion(cq));
+      // (the elbow where it was just put: out from the line of the arm. A pole always behind it lay on the wrong side of a
+      // bent arm swung ahead, and the forearm turned over in a frame)
+      const pole = sh.clone().add(target).multiplyScalar(-2).addScaledVector(elbow, 5).add(V(-0.06, 0, sg * 0.01).applyQuaternion(cq));
       // (the thumb forward of the forearm however it is bent: straight ahead always, it lay along a runner's forearm and the
       // hand spun)
-      const th = sw + bend * (1 - 0.7 * held);
-      P.arm(k, target, V(Math.cos(th), Math.sin(th), -sg * 0.15).applyQuaternion(cq), pole, V(0, 0, -sg).applyQuaternion(cq));
+      const th = sw + bk;
+      P.arm(k, target, V(Math.cos(th), Math.sin(th), -sg * 0.15).applyQuaternion(cq), pole, V(0, 0, -sg).applyQuaternion(cq), null, Infinity, df);
     }
   }
 
@@ -938,7 +1043,7 @@ export function makeGait(body) {
   }
 
   function heal() {
-    Object.assign(loco, { init: false, air: false, phase: 0, hipY: HIP_H - 0.1, hipW: NaN, hipYaw: 0, stepping: false, moving: false, mw: 0, grade: 0, tilt: 0, want: HIP_H - 0.05 });
+    Object.assign(loco, { init: false, air: false, phase: 0, hipY: HIP_H - 0.1, hipW: NaN, hipYaw: 0, stepping: false, moving: false, mw: 0, grade: 0, tilt: 0, want: HIP_H - 0.05, sp: 0, jog: 0, hustle: 0, back: 0, dx: 1, dz: 0, airW: 0, leap: 0, off: 0 });
     for (const k of ['L', 'R']) Object.assign(loco.feet[k], { swing: false, s: 0, dur: 0.3, cyc: -1, planted: 1, slope: 0, pitch: 0 });
     crouchK = 0; wadeK = 0; mireK = 0;
   }
@@ -970,7 +1075,7 @@ export function sitPose(me, gait, dt, top, fz = null) { // fz: a bow drawn from 
   updateIdle(idle, dt, true);
   const gy = ground(rig.position.x, rig.position.z), seat = Number.isFinite(top) ? top : gy + 0.45;
   const br = Math.sin(idle.breath), hipY = seat + 0.1 - rig.position.y;
-  const bw = fz && fz.bow ? fz : null, pelvis = bodyQ(bw ? 0.2 * bw.chest : 0, -0.05, 0), chest = bodyQ(bw ? bw.chest : idle.yaw * 0.15, (bw ? 0.08 : 0.22) + 0.012 * br, 0), head = bodyQ(bw ? bw.yaw : idle.yaw * 0.85, 0.02 - (bw ? 0 : idle.pitch), 0);
+  const bw = fz && fz.bow ? fz : null, pelvis = bodyQ(bw ? 0.2 * bw.chest : 0, -0.05, 0), lk = me.state && me.state.lookYaw || 0, chest = bodyQ(bw ? bw.chest : idle.yaw * 0.15 + 0.4 * lk, (bw ? 0.08 : 0.22) + 0.012 * br, 0), head = bodyQ(bw ? bw.yaw : idle.yaw * 0.85 + 0.95 * lk, 0.02 - (bw ? 0 : idle.pitch), 0);
   spine(P, V(-0.06, hipY + ROOT_UP, 0), pelvis, chest, head, { shrugL: 0.012 * br, shrugR: 0.012 * br });
   const h = rig.rotation.y;
   const above = hipY + rig.position.y - gy, reach = (LT + LS) * 0.93;

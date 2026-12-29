@@ -869,10 +869,12 @@ class Bear {
     const p = this.player, near = Math.hypot(v.x - p.x, v.z - p.z) < 120;
     g.visible = near;
     if (!near) return;
-    const gy = this.tiles.groundAt(v.x, v.z), moving = v.state !== 'work';
-    g.position.set(v.x, gy + (moving ? Math.abs(Math.sin(v.gait)) * 0.02 : 0), v.z);
+    // (the legs' swing grows and dies with the ground covered: they had snapped straight as it reached the food)
+    const gy = this.tiles.groundAt(v.x, v.z), went = v.gait - (v.gait0 ?? v.gait); v.gait0 = v.gait;
+    v.sw = (v.sw || 0) + ((went > 1e-4 ? (v.state === 'flee' ? 0.65 : 0.38) : 0) - (v.sw || 0)) * (1 - Math.exp(-8 * (this.dt || 0)));
+    g.position.set(v.x, gy + Math.abs(Math.sin(v.gait)) * 0.05 * v.sw, v.z);
     g.rotation.set(0, v.h, 0);
-    LEGS.forEach(([, , , ph], i) => { this.legs[i].rotation.z = moving ? Math.sin(v.gait + ph) * (v.state === 'flee' ? 0.65 : 0.38) : 0; });
+    LEGS.forEach(([, , , ph], i) => { this.legs[i].rotation.z = Math.sin(v.gait + ph) * v.sw; });
     this.headPivot.rotation.set(0, v.headYaw, v.head, 'YXZ');
     g.updateMatrixWorld(true);
     this.eyeMat.opacity = this.eyeshine();
@@ -992,6 +994,7 @@ class Bear {
 
   // --- the frame ----------------------------------------------------------------------------------------------------------
   update(dt) {
+    this.dt = dt; // (for the drawing)
     if (!this.attached) return;
     this.realT += dt;
     this.seasonCheck();

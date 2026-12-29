@@ -666,7 +666,7 @@ export class PartyCamps {
         const f = D.figs[k]; if (!f.at || f.home == null || f.path) continue;
         const want = D.wave && D.wave.k === k && f.spec.pose === 'stand' ? headingTo(p.x - f.x, p.z - f.z) : f.home;
         const e = Math.atan2(Math.sin(want - f.heading), Math.cos(want - f.heading));
-        if (Math.abs(e) > 1e-3) f.heading += e * Math.min(1, dt * 4);
+        if (Math.abs(e) > 1e-3) f.heading += e * (1 - Math.exp(-dt * 4));
       }
       // passing within greetR by day: a greeting, once a day
       if (D.d < CAMPS.greetR + 30 && !this.quiet && this.greeted.get(D.party.id) !== T) {

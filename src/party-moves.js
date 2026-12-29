@@ -308,6 +308,13 @@ class Leg {
   }
 }
 
+// how far along (0..1) a walk of w seconds is at k (0..1) of its time, and its speed against the even one: from a
+// standstill up to pace and down to a stop over about 0.45 s each (at one speed throughout they set off and stopped dead)
+function stroll(k, w) {
+  const r = Math.min(0.4, 0.45 / w), v = 1 / (1 - r);
+  return k < r ? [(v * k * k) / (2 * r), (v * k) / r] : k > 1 - r ? [1 - (v * (1 - k) * (1 - k)) / (2 * r), (v * (1 - k)) / r] : [v * (k - r / 2), v];
+}
+
 export class PartyMoves {
   constructor({ world, parties, actors, tiles = null, player, day, camera = null, people = null, dialogue = null, partyCamps = null }) {
     Object.assign(this, { world, parties, actors, tiles, player, day, camera, people, dialogue, partyCamps });
@@ -678,7 +685,7 @@ export class PartyMoves {
     const r = mulberry32((hashStr(`${L.party.id}:${i}:job`) ^ 0x9e37) >>> 0), r1 = r(), r2 = r(), r3 = r(), r4 = r();
     const kind = lunch ? 'chat' : r1 < 0.62 ? 'ferry' : r1 < 0.84 ? 'load' : 'chat';
     const Hs = this.sideOf(L, seat.c, seat.seat, S, i), up = headingOf(S.L.ux, S.L.uz);
-    if (kind === 'chat' && from === 'hull') { const w0 = Math.max(1.6, Math.hypot(Hs.x - B.x, Hs.z - B.z) / 1.1); if (t < w0) { const k = t / w0; return { x: Hs.x + (B.x - Hs.x) * k, z: Hs.z + (B.z - Hs.z) * k, heading: headingOf(B.x - Hs.x, B.z - Hs.z), v: Math.hypot(B.x - Hs.x, B.z - Hs.z) / w0, mode: 'walk', pack: true, anim: null }; } }
+    if (kind === 'chat' && from === 'hull') { const w0 = Math.max(1.6, Math.hypot(Hs.x - B.x, Hs.z - B.z) / 1.1); if (t < w0) { const [k, vk] = stroll(t / w0, w0); return { x: Hs.x + (B.x - Hs.x) * k, z: Hs.z + (B.z - Hs.z) * k, heading: headingOf(B.x - Hs.x, B.z - Hs.z), v: (vk * Math.hypot(B.x - Hs.x, B.z - Hs.z)) / w0, mode: 'walk', pack: true, anim: null }; } }
     if (kind === 'chat') {
       // facing whoever of them stands nearest
       let best = null, bd = Infinity;
@@ -687,7 +694,7 @@ export class PartyMoves {
     }
     if (kind === 'load') {
       const T = 12 + 8 * r2, u = (t + r3 * T) % T;
-      if (from === 'bank' && t < 4) { const k = t / 4; return { x: B.x + (Hs.x - B.x) * k, z: B.z + (Hs.z - B.z) * k, heading: headingOf(Hs.x - B.x, Hs.z - B.z), v: Math.hypot(Hs.x - B.x, Hs.z - B.z) / 4, mode: 'walk', pack: false, anim: null }; }
+      if (from === 'bank' && t < 4) { const [k, vk] = stroll(t / 4, 4); return { x: B.x + (Hs.x - B.x) * k, z: B.z + (Hs.z - B.z) * k, heading: headingOf(Hs.x - B.x, Hs.z - B.z), v: (vk * Math.hypot(Hs.x - B.x, Hs.z - B.z)) / 4, mode: 'walk', pack: false, anim: null }; }
       return stand(Hs.x, Hs.z, Hs.face + (r4 - 0.5) * 0.7, u < T - 3 ? 0.85 : 0);
     }
     // ferry: [0, b) at their place up the bank (bending to a pack), [b, b + w) down to the hull with it, [.., + a) loading
@@ -696,7 +703,7 @@ export class PartyMoves {
     let u = (t + (from === 'hull' ? b + w : 0) + r4 * 0) % T;
     if (u < b) return stand(B.x, B.z, up, u > 0.6 && u < b - 0.4 ? 0.9 : 0);
     u -= b;
-    const walk = (P0, P1, k, pack) => ({ x: P0.x + (P1.x - P0.x) * k, z: P0.z + (P1.z - P0.z) * k, heading: headingOf(P1.x - P0.x, P1.z - P0.z), v: Math.hypot(P1.x - P0.x, P1.z - P0.z) / w, mode: 'walk', pack, anim: null });
+    const walk = (P0, P1, k0, pack) => { const [k, vk] = stroll(k0, w); return { x: P0.x + (P1.x - P0.x) * k, z: P0.z + (P1.z - P0.z) * k, heading: headingOf(P1.x - P0.x, P1.z - P0.z), v: (vk * Math.hypot(P1.x - P0.x, P1.z - P0.z)) / w, mode: 'walk', pack, anim: null }; };
     if (u < w) return walk(B, Hs, u / w, !unload);
     u -= w;
     if (u < a) return stand(Hs.x, Hs.z, Hs.face + (r4 - 0.5) * 0.7, u > 0.5 && u < a - 0.5 ? 0.9 : 0);

@@ -8,7 +8,7 @@
 // (the lowest id that has it, every two seconds; the others ease over), a fright is told at once and so is a kill. All of
 // them share one sense: how near, how fast you move, and what lands beside them. Otters, birds, owls, bats: wild.js.
 import * as THREE from 'three';
-import { Parts, Shape, V3, col, frameMatrix, partMatrix, headingOf, turnToward, smooth } from './fauna-kit.js';
+import { Parts, Shape, V3, col, frameMatrix, partMatrix, headingOf, turnToward, easeHeading, smooth } from './fauna-kit.js';
 import { bird, body, done, MOOSE, mooseModels, loonModels, beaverModels, BEAVER_TAIL, gullModels, eagleModels, ravenModels, fishModel } from './fauna-models.js';
 import { itemDef, defineItem } from './items.js';
 import { hold } from './hold.js';
@@ -189,6 +189,7 @@ export class Critters {
   noise(x, z, r) { for (const a of this.list) if (Math.hypot(a.x - x, a.z - z) < r) this.flee(a, x + (Math.random() - 0.5), z + (Math.random() - 0.5)); }
   walkTo(a, dt, v) {
     const w = this.world, dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz); if (d < 0.15) return true;
+    v = a.go = (a.go || 0) + ((v > 2 ? v : Math.min(v, 0.25 + 1.6 * d)) - (a.go || 0)) * (1 - Math.exp(-dt * (v > 2 ? 9 : 4))); // (off from a standstill and down to one, not in a frame)
     a.heading = turnToward(a.heading, headingOf(dx, dz), 6 * dt); const s = Math.min(d, v * dt), nx = a.x + (dx / d) * s, nz = a.z + (dz / d) * s, wet = w.shoreAt(nx, nz) < (a.d.swim ? -1 : a.kind === 'heron' ? -2 : 0.2);
     if (a.d.swim ? !wet : wet) return true;
     if ((a.look = (a.look || 0) - dt) <= 0) { a.look = 0.2; const f = 0.3 + a.d.r; a.block = !a.d.swim && this.tiles.treesNear(a.x + (dx / d) * f, a.z + (dz / d) * f, a.d.r * 0.7).some((t) => !t.log); }
@@ -196,7 +197,7 @@ export class Critters {
     a.speed = v; a.phase += dt * v / Math.max(0.12, a.d.r * 3.2); return false;
   }
   step(a, dt, v) {
-    const p = a.spook || this.player, d = a.spook ? 0 : Math.hypot(a.x - p.x, a.z - p.z), k = a.d; this.threat = p; a.t += dt; a.speed = 0;
+    const p = a.spook || this.player, d = a.spook ? 0 : Math.hypot(a.x - p.x, a.z - p.z), k = a.d; this.threat = p; a.t += dt; if (!(a.speed > 0)) a.go = 0; a.speed = 0;
     if (a.fix && !/^(fly|climb|flit|cling|perch|under|leap)$/.test(a.state)) { const q = Math.hypot(a.fix.x, a.fix.z) > 25 ? 1 : 1 - Math.exp(-1.2 * dt), x = a.fix.x * q, z = a.fix.z * q; a.x += x; a.z += z; a.fix.x -= x; a.fix.z -= z; }
     const pace = this.pace < 0.3 ? 0.4 : this.pace < 4.5 ? 1 : 1.5, see = k.see * pace, M = MINDS[a.kind];
     if (M && M.step) { const r = M.step(a, dt, this, d, a.spook ? Math.max(1, see) : see); a.spook = null; a.told = undefined; if (r !== undefined) return r; }
@@ -222,18 +223,23 @@ export class Critters {
   }
   scold(a) { const au = this.audio; if (au && au.ctx && au.enabled && this.squirrel) { const now = performance.now(); if (now - (this.scoldAt || 0) > 6000) { this.scoldAt = now; this.squirrel(au, { x: a.x, y: a.y + 0.5, z: a.z }); } } }
   whirr(a) { this.throwing.swish({ x: a.x, y: a.y + 0.3, z: a.z }, 0.2); for (let i = 1; i < 5; i++) setTimeout(() => this.throwing.swish({ x: a.x, y: a.y + 0.3 + i * 0.2, z: a.z }, 0.4), i * 70); }
-  draw(a) {
-    if (a.hide) return;
+  draw(a, dt) {
+    if (a.hide) { a.dh = undefined; return; }
+    // as drawn: the heading comes round, the legs' and the hop's swing grows and dies with the pace (they had cut in and
+    // out at full swing, the legs stopped wherever in a stride they were)
+    a.dh = a.state === 'climb' ? undefined : easeHeading(a.dh, a.heading, a.d.big ? 7 : 13, dt);
+    a.sv = (a.sv || 0) + ((a.still ? 0 : a.speed) - (a.sv || 0)) * (1 - Math.exp(-9 * dt));
+    const speed = a.sv;
     const kind = a.kind === 'hare' && (this.day.doy < 100 || this.day.doy > 325) ? 'harewhite' : a.kind, P = this.pool(kind), m = P.m, flying = a.fold < 0.5;
-    const hop = a.d.hop && a.speed > 0.2 ? Math.abs(Math.sin(a.phase * Math.PI)) * a.d.hop * Math.min(1, a.speed / a.d.v + 0.3) : 0;
+    const go = Math.min(1, speed * 3), hop = a.d.hop && go > 0.02 ? Math.abs(Math.sin(a.phase * Math.PI)) * a.d.hop * Math.min(1, speed / a.d.v + 0.3) * go : 0;
     a.y = a.abs !== undefined && a.state !== 'fly' ? a.abs : (a.state === 'climb' ? this.tiles.groundAt(a.tree.x, a.tree.z) : a.state === 'fly' && !a.d.swim ? (a.gy = Math.max(this.ground(a), (a.gy ?? -1e9) - 0.05)) : this.ground(a)) + a.up + (a.sink || 0);
     if (a.state === 'climb') { const vy = a.up >= a.goal ? 0.25 : 1.5; frameMatrix(_m, a.x, a.y, a.z, a.side + Math.PI, vy === 0.25 ? 1.2 : 1.5, 0); } else {
       const lift = m.leg || a.d.air || a.pitch > 1 ? 0 : a.d.swim ? 0.02 : m.hip * (flying ? 0.4 : 1);
-      frameMatrix(_m, a.x, a.y + hop + lift, a.z, a.heading, (a.pitch ?? (a.state === 'fly' ? 0.12 : 0)) + (hop ? 0.25 * Math.cos(a.phase * Math.PI * 2) * Math.min(1, a.d.hop * 4) : 0), a.roll || 0);
+      frameMatrix(_m, a.x, a.y + hop + lift, a.z, a.dh, (a.pitch ?? (a.state === 'fly' ? 0.12 : 0)) + (hop ? 0.25 * Math.cos(a.phase * Math.PI * 2) * Math.min(1, a.d.hop * 4) * go : 0), a.roll || 0);
     }
     P.body.push(_m);
     if (P.head) P.head.push(m.leg ? partMatrix(_p, _m, m.neckAt[0], m.neckAt[1], 0, 0, 0, a.state === 'look' ? -0.75 : a.head * (a.kind === 'deer' ? 1.5 : 0.8), 'YZX') : m.upright ? partMatrix(_p, _m, m.neckAt[0], m.neckAt[1], 0, 0, flying ? 0 : a.headYaw || 0, flying ? 0.9 : 0, 'YZX') : a.state === 'fly' ? partMatrix(_p, _m, -0.06, 0.02, 0, 0, 0, -0.5, 'YZX') : _m);
-    if (P.leg) { const sw = !a.still && a.speed > 0.05 ? Math.min(0.75, 0.3 + 0.4 * a.speed / a.d.v) : 0; m.legs.forEach((l, i) => (i > 1 && P.hind ? P.hind : P.leg).push(partMatrix(_p, _m, l[0], l[1], l[2], 0, 0, sw * Math.sin(a.phase * Math.PI * 2 + (a.d.hop && a.speed > 2 ? (i < 2 ? 0 : 2.4) : i === 0 || i === 3 ? 0 : Math.PI)) + (a.state === 'slide' ? (i < 2 ? -1.2 : -1.3) : 0), 'XYZ'))); }
+    if (P.leg) { const sw = Math.min(0.75, 0.3 + 0.4 * speed / a.d.v) * go; m.legs.forEach((l, i) => (i > 1 && P.hind ? P.hind : P.leg).push(partMatrix(_p, _m, l[0], l[1], l[2], 0, 0, sw * Math.sin(a.phase * Math.PI * 2 + (a.d.hop && speed > 2 ? (i < 2 ? 0 : 2.4) : i === 0 || i === 3 ? 0 : Math.PI)) + (a.state === 'slide' ? (i < 2 ? -1.2 : -1.3) : 0), 'XYZ'))); }
     if (P.legs && (!flying || a.legs) && !(a.pitch > 1)) P.legs.push(a.legs && flying ? partMatrix(_p, _m, 0, 0, 0, 0, 0, 0.5) : _m);
     if (P.wingR && flying) {
       const f = a.glide ? 0.1 : (a.tuck ? 0.1 : 0.75) * Math.sin(a.phase * Math.PI * 2) + (a.d.air ? 0.12 : 0), t = a.tuck ? 1.15 : 0;
@@ -339,7 +345,7 @@ export class Critters {
     if ((this.tellT -= d) <= 0) { this.tellT = 2; this.tell(); }
     for (const P of Object.values(this.pools)) for (const k of PARTS) if (P[k]) P[k].begin();
     this.list = this.list.filter((a) => { if (!this.world.isReady(a.x, a.z)) return false; const ok = this.step(a, d); if (!ok) this.gone.add(a.id); return ok; });
-    for (const a of this.list) this.draw(a);
+    for (const a of this.list) this.draw(a, d);
     for (const P of Object.values(this.pools)) for (const k of PARTS) if (P[k]) P[k].end();
     for (const P of Object.values(this.deadPools)) P.begin();
     for (const c of this.dead) { if (Math.hypot(c.x - p.x, c.z - p.z) > 150) continue; let P = this.deadPools[c.kind]; if (!P) { P = this.deadPools[c.kind] = new Parts(this.scene, whole(c.kind), this.fauna.materials.solid, 24, { shadow: true, name: `dead ${c.kind}` }); P.begin(); } P.push(frameMatrix(_m, c.x, this.tiles.groundAt(c.x, c.z), c.z, c.heading)); }
